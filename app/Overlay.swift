@@ -4,13 +4,14 @@ import SwiftUI
 final class OverlayModel: ObservableObject {
     @Published var state = "idle"
     @Published var text = ""
+    @Published var card = Card()
     @Published var level: CGFloat = 0
     @Published var expanded = false
     var pillFrame = CGRect.zero
     var press: (String) -> Void = { _ in }
 }
 
-private let orange = Color(red: 0.85, green: 0.47, blue: 0.34)
+let orange = Color(red: 0.85, green: 0.47, blue: 0.34)
 
 /// A hand-drawn orange burst. It grows with your voice, and while thinking a soft wave travels around it.
 struct Burst: View {
@@ -59,10 +60,30 @@ struct Pill: View {
     let text: String
     let level: CGFloat
     let time: Double
+    var card = Card()
     var expanded = false
     var press: (String) -> Void = { _ in }
 
     var body: some View {
+        content
+            .padding(.leading, 12)
+            .padding(.trailing, buttons.isEmpty ? 22 : 12)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Color(white: 0.09).opacity(0.94)))
+            .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(orange.opacity(edge), lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+            .frame(maxWidth: 600)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch state {
+        case "song": SongCard(card: card, time: time)
+        case "volume": VolumeCard(level: card.level)
+        default: message
+        }
+    }
+
+    private var message: some View {
         HStack(spacing: 12) {
             Burst(state: state, level: level, time: time)
             VStack(alignment: .leading, spacing: 3) {
@@ -86,13 +107,6 @@ struct Pill: View {
             }
             .padding(.leading, 4)
         }
-        .padding(.leading, 12)
-        .padding(.trailing, buttons.isEmpty ? 22 : 12)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Color(white: 0.09).opacity(0.94)))
-        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(orange.opacity(edge), lineWidth: 1))
-        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
-        .frame(maxWidth: 600)
     }
 
     private var words: some View {
@@ -162,7 +176,7 @@ struct OverlayView: View {
             if model.state != "idle" {
                 TimelineView(.animation) { context in
                     Pill(state: model.state, text: model.text, level: model.level,
-                         time: context.date.timeIntervalSinceReferenceDate, expanded: model.expanded, press: model.press)
+                         time: context.date.timeIntervalSinceReferenceDate, card: model.card, expanded: model.expanded, press: model.press)
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.pillFrame = $0 }
                 .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
