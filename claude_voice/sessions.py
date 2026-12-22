@@ -1,10 +1,12 @@
 """Finds the Claude sessions on this Mac, and opens closed ones."""
 import json
+import re
 import subprocess
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
-from .config import CLAUDE, CLOSED_SESSION_DAYS, DESKTOP_LINK, DESKTOP_SESSIONS, MAX_CLOSED, STATE
+from .config import CLAUDE, CLOSED_SESSION_DAYS, DESKTOP_LINK, DESKTOP_SESSIONS, MAX_CLOSED, STATE, TRANSCRIPTS
 
 
 @dataclass
@@ -77,6 +79,42 @@ def ago(then_ms, now_ms):
 
 def list_sessions():
     return merge(live_sessions(), desktop_records(), time.time() * 1000)
+
+
+def last_messages(session, count=12):
+    """What was said last in a session, open or closed, from Claude Code's own record."""
+    path = next(TRANSCRIPTS.glob(f"*/{session.id}.jsonl"), None)
+    if not path:
+        return []
+    with path.open("rb") as file:
+        file.seek(max(0, path.stat().st_size - 3_000_000))
+        lines = file.read().decode(errors="ignore").splitlines()
+    messages = []
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if record.get("type") not in ("user", "assistant") or record.get("isMeta") or record.get("isSidechain"):
+            continue
+        content = record["message"]["content"]
+        blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content
+        text = "\n".join(b["text"] for b in blocks if b.get("type") == "text")
+        text = re.sub(r"<system-reminder>.*?</system-reminder>", "", text, flags=re.S).strip()
+        if text:
+            messages.append({"who": record["type"], "text": text[:4000]})
+    return messages[-count:]
+
+
+def find_folder(name):
+    """A folder by path, or by the name of one that sessions already work in. None if it is not clear."""
+    path = Path(name).expanduser()
+    if path.is_absolute():
+        return path if path.is_dir() else None
+    wanted = re.sub(r"\W|_", "", name.lower())
+    folders = {Path(r.get("cwd", "")) for r in desktop_records()} | {p for p in Path.home().glob("*/*") if p.name[0] != "."}
+    found = [f for f in folders if re.sub(r"\W|_", "", f.name.lower()) == wanted and f.is_dir()]
+    return found[0] if len(found) == 1 else None
 
 
 def show(session):
