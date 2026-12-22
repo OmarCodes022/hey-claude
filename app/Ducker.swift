@@ -116,7 +116,7 @@ final class Ducker {
         tap = AudioObjectID(kAudioObjectUnknown)
     }
 
-    private static func defaultSpeaker() -> String? {
+    static func defaultSpeaker() -> String? {
         let system = AudioObjectID(kAudioObjectSystemObject)
         guard let speaker: AudioObjectID = OtherApps.value(system, kAudioHardwarePropertyDefaultOutputDevice)
         else { return nil }
