@@ -8,14 +8,17 @@ from .approvals import Approvals, describe, plain_answer
 from .brain import Brain
 from .config import JOBS
 from .courier import Courier, start_session
+from .media import Media, now_playing, parse
 from .server import HookServer
 
 
 class App:
-    def __init__(self, speak, brain=None, courier=None, find_sessions=sessions.list_sessions):
+    def __init__(self, speak, brain=None, courier=None, media=None, find_sessions=sessions.list_sessions):
         self.speak = speak
         self.brain = brain or Brain()
         self.courier = courier or Courier()
+        self.media = media or Media()
+        self.show = lambda card, aloud=False: None
         self.find_sessions = find_sessions
         self.approvals = Approvals()
         self.followed = set()
@@ -47,7 +50,7 @@ class App:
             return self._settle(pending[0].ref, answer, pending)
         known = self.find_sessions()
         decision = self.brain.decide({
-            "type": "user_said", "text": text,
+            "type": "user_said", "text": text, "now_playing": now_playing(),
             "sessions": [{"ref": s.ref, "name": s.name, "folder": s.cwd, "status": s.status,
                           "last_used": sessions.ago(s.last_used, time.time() * 1000)} for s in known],
             "pending_approvals": [{"ref": a.ref, "session": a.session, "request": a.request} for a in pending],
@@ -65,10 +68,20 @@ class App:
         if decision["speak"] and decision["summary"]:  # a report can speak, never act
             self.speak(decision["summary"])
 
+    def instant(self, text):
+        """Do a clear media command right away, without the brain. False if it is not one."""
+        command = parse(text)
+        if not command:
+            return False
+        self.show(self.media.run(command), aloud=command == "what")
+        return True
+
     def _act(self, decision, known, pending):
         action = decision["action"]
         if action in ("approve", "deny"):
             return self._settle(decision["ref"], action == "approve", pending)
+        if action == "media":
+            return self.show(self.media.run(decision["media"]))
         if action == "send":
             session = next((s for s in known if s.ref == decision["ref"]), None)
             if not session:
