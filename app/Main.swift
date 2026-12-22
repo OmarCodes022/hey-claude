@@ -26,13 +26,13 @@ enum Main {
     /// Draws each state to a picture, to check the design without a microphone.
     @MainActor static func snapshot(into folder: String) {
         let states = [("listening", ""), ("listening", "tell the Iconik one to fix the failing tests and then"),
-                      ("thinking", ""), ("speaking", "Tests pass. One file still needs your decision."),
+                      ("thinking", ""), ("working", "Working on it"), ("speaking", "Tests pass. One file still needs your decision."), ("more", "It will rain tomorrow in Paris."),
                       ("asking", "Iconik MCP wants to run this command: git push origin main. Allow it?"),
                       ("done", "Nothing is playing"), ("song", ""), ("volume", ""),
                       ("cancelled", "")]
         let card = Card(["title": "Snooze", "artist": "SZA", "level": 40])
         for (index, (state, text)) in states.enumerated() {
-            let renderer = ImageRenderer(content: Pill(state: state, text: text, level: 0.6, time: 1.3, card: card).padding(30))
+            let renderer = ImageRenderer(content: Pill(state: state == "more" ? "speaking" : state, text: text, level: 0.6, time: 1.3, card: card, more: state == "more").padding(30))
             renderer.scale = 2
             guard let image = renderer.cgImage else { continue }
             let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
@@ -52,7 +52,7 @@ final class Controller {
     private lazy var menuBar = MenuBar { [link] in link.send(["key": "listen"]) }
     private var flashing: Task<Void, Never>?
     private var hiding: Task<Void, Never>?
-    private var latest = ("idle", "", Card())
+    private var latest = ("idle", "", Card(), false)
     private var lastRecording = Date.distantPast
 
     init(link: Link, recording: String?) {
@@ -61,8 +61,12 @@ final class Controller {
     }
 
     func start() {
-        microphone.onText = { [link] text, final in link.send(["heard": text, "final": final]) }
-        microphone.onEarly = { [link] text, final in link.send(["early": text, "final": final]) }
+        microphone.onText = { [link, words = microphone.words] text, rest, final in
+            link.send(["heard": text, "rest": rest ?? NSNull(), "final": final, "played": words.wasPlayback])
+        }
+        microphone.words.onCall = { [link] in link.send(["called": true]) }
+        microphone.words.onSend = { [link] in link.send(["sent": true]) }
+        microphone.onEarly = { [link, words = microphone.words] text, final in link.send(["early": text, "final": final, "played": words.wasPlayback]) }
         microphone.onLevel = { [model] level in
             DispatchQueue.main.async { model.level += (level - model.level) * (level > model.level ? 0.6 : 0.2) }
         }
@@ -77,6 +81,7 @@ final class Controller {
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkOtherApps() }
         }
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [microphone] _ in microphone.words.playback.follow() }
         Task { [microphone, link] in
             do { try await microphone.start() } catch {
                 let reason = (error as? Microphone.Problem)?.rawValue ?? error.localizedDescription
@@ -91,13 +96,17 @@ final class Controller {
         guard hovered != model.expanded else { return }
         model.expanded = hovered
         panel.ignoresMouseEvents = !hovered
-        if !hovered, latest.0 == "idle" { hide(after: 0.6) }
+        if !hovered, latest.0 == "idle" { hide(after: 1.5) }
     }
 
     /// Step aside as soon as a call, a voice message or a recording starts in another app.
     private func checkOtherApps() {
         let recording = OtherApps.recording()
         if !recording.isEmpty { lastRecording = .now }
+        if microphone.seemsDeaf, latest.0 == "idle" {
+            link.send(["problem": "Speech recognition stopped, starting again"])
+            return NSApp.terminate(nil)
+        }
         let busy = -lastRecording.timeIntervalSinceNow < 1.5  // apps often stop and start again
         guard busy != microphone.isPaused else { return }
         microphone.isPaused = busy
@@ -107,10 +116,14 @@ final class Controller {
 
     private func receive(_ message: [String: Any]) {
         if let names = message["names"] as? [String] { Task { [microphone] in await microphone.expect(names) } }
+        if let paths = message["sounds"] as? [String: String] { microphone.words.use(paths) }
+        if let path = message["record"] as? String { microphone.tape = path.isEmpty ? nil : URL(fileURLWithPath: path) }
         if let duck = message["duck"] as? Bool { ducker.setQuiet(duck) }
         if let state = message["flash"] as? String { flash(state, message["text"] as? String ?? "", Card(message)) }
         if let state = message["state"] as? String {
-            latest = (state, message["text"] as? String ?? "", Card(message))
+            if state == "listening", latest.0 != "listening", microphone.recording == nil { Chime.play() }
+            latest = (state, message["text"] as? String ?? "", Card(message), message["more"] as? Bool ?? false)
+            microphone.words.isOpen = state == "listening"
             if state != "idle" {
                 show(state, latest.1, latest.2)
             } else if flashing == nil {
@@ -137,8 +150,9 @@ final class Controller {
         if model.state == "idle" { panel.present() }
         model.text = text
         model.card = card
+        model.more = latest.3
         model.state = state
-        keys.set(.escape, on: true)
+        keys.set(.escape, on: state != "working")  // you are using other apps meanwhile, and need the key there
         keys.set(.send, on: state == "listening" && !text.isEmpty)
     }
 
