@@ -39,6 +39,17 @@ class VoiceTest(unittest.TestCase):
         voice.finish()
         self.assertEqual(said, ["one", "two", "three"])
 
+    def test_skip_ends_one_and_goes_on_with_the_next(self):
+        said = []
+        voice = Voice(start=lambda text: said.append(text) or FakeProcess(endless=text == "one"), tail=0)
+        voice.speak("one")
+        voice.speak("two")
+        while voice._process is None:
+            time.sleep(0.01)
+        voice.skip()
+        voice.finish()
+        self.assertEqual(said, ["one", "two"])
+
     def test_stop_goes_quiet_and_drops_the_rest(self):
         said, changes = [], []
         voice = Voice(changes.append, lambda text: said.append(text) or FakeProcess(endless=True), tail=0)
