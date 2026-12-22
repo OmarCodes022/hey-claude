@@ -6,19 +6,31 @@ final class Microphone {
     private let engine = AVAudioEngine()
     private let transcriber = SpeechTranscriber(
         locale: Locale(identifier: "en-US"), transcriptionOptions: [],
-        reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+        reportingOptions: [.volatileResults, .fastResults], attributeOptions: [.audioTimeRange])
     /// Less accurate but quicker, so it is only used to notice "Claude" early.
     private let scout = DictationTranscriber(
         locale: Locale(identifier: "en-US"), contentHints: [.farField], transcriptionOptions: [],
-        reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [])
+        reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [.audioTimeRange])
     private lazy var analyzers = [SpeechAnalyzer(modules: [transcriber]), SpeechAnalyzer(modules: [scout])]
     private var inputs: [AsyncStream<AnalyzerInput>.Continuation] = []
     private var format: AVAudioFormat?
     private var isReady = false
+    private var names: [String] = []
+    private var unheard = 0.0
+    private let gain = Gain()
+    let words = WordSounds()
 
-    var onText: (String, Bool) -> Void = { _, _ in }
+    /// A lot of sound but no text for a long time means the recognizers are stuck.
+    var seemsDeaf: Bool { unheard > 40 }
+
+    /// The text, what came after the last call, and whether it is final.
+    var onText: (String, String?, Bool) -> Void = { _, _, _ in }
     var onEarly: (String, Bool) -> Void = { _, _ in }
     var onLevel: (CGFloat) -> Void = { _ in }
+
+    /// Where to keep what the microphone hears, for learning a voice. Only while it is set.
+    var tape: URL? { didSet { tapeFile = nil } }
+    private var tapeFile: AVAudioFile?
 
     /// A recording to use instead of the microphone, to test with a real voice.
     var recording: URL?
@@ -38,6 +50,7 @@ final class Microphone {
         format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber, scout])
         guard format != nil else { throw Problem.noFormat }
         for analyzer in analyzers {
+            try await analyzer.setContext(Self.context(for: names))
             let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
             inputs.append(continuation)
             try await analyzer.start(inputSequence: stream)
@@ -49,15 +62,21 @@ final class Microphone {
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
         ) { [weak self] _ in try? self?.listen() }
         Task { [scout, onEarly] in
-            for try await result in scout.results { onEarly(String(result.text.characters), result.isFinal) }
+            for try await result in scout.results {
+                self.unheard = 0
+                onEarly(String(result.text.characters), result.isFinal)
+            }
         }
         for try await result in transcriber.results {
-            onText(String(result.text.characters), result.isFinal)
+            unheard = 0
+            onText(String(result.text.characters), words.rest(of: result.text), result.isFinal)
         }
     }
 
     /// Names it should expect to hear, such as your sessions.
     func expect(_ names: [String]) async {
+        self.names = names
+        guard isReady else { return }  // changing this while they start can leave them silent
         let context = Self.context(for: names)
         for analyzer in analyzers { try? await analyzer.setContext(context) }
     }
@@ -88,8 +107,14 @@ final class Microphone {
         node.removeTap(onBus: 0)
         let source = node.outputFormat(forBus: 0)
         guard source.sampleRate > 0, let converter = AVAudioConverter(from: source, to: format) else { return }
+        words.expect(source)
         node.installTap(onBus: 0, bufferSize: 2048, format: source) { [weak self] buffer, _ in
-            self?.onLevel(Self.loudness(of: buffer))
+            let level = Self.loudness(of: buffer)
+            self?.onLevel(level)
+            if level > 0.35 { self?.unheard += Double(buffer.frameLength) / source.sampleRate }
+            self?.record(buffer)
+            self?.words.hear(buffer)
+            self?.gain.apply(to: buffer)
             if let converted = Self.convert(buffer, with: converter, to: format) {
                 self?.inputs.forEach { $0.yield(AnalyzerInput(buffer: converted)) }
             }
@@ -98,12 +123,22 @@ final class Microphone {
         try engine.start()
     }
 
+    private func record(_ buffer: AVAudioPCMBuffer) {
+        guard let tape else { return }
+        if tapeFile == nil { tapeFile = try? AVAudioFile(forWriting: tape, settings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: buffer.format.sampleRate, AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+        ], commonFormat: .pcmFormatFloat32, interleaved: false) }
+        try? tapeFile?.write(from: buffer)
+    }
+
     /// Plays a recording into the recognizers at normal speed, without any sound.
     private func replay(_ url: URL) throws {
         guard let format else { return }
         let file = try AVAudioFile(forReading: url)
         let source = file.processingFormat
         guard let converter = AVAudioConverter(from: source, to: format) else { return }
+        words.expect(source)
         let size = AVAudioFrameCount(source.sampleRate / 20)
         var left = AVAudioFrameCount(file.length)
         Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] timer in
@@ -115,13 +150,15 @@ final class Microphone {
                 buffer.floatChannelData?[0].update(repeating: 0, count: Int(size))
             }
             onLevel(Self.loudness(of: buffer))
+            words.hear(buffer)
+            gain.apply(to: buffer)
             if let converted = Self.convert(buffer, with: converter, to: format) {
                 inputs.forEach { $0.yield(AnalyzerInput(buffer: converted)) }
             }
         }
     }
 
-    private static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter,
+    static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter,
                                 to format: AVAudioFormat) -> AVAudioPCMBuffer? {
         let ratio = format.sampleRate / buffer.format.sampleRate
         let size = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
