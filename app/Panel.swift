@@ -13,7 +13,9 @@ final class OverlayPanel: NSPanel {
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        contentView = ClickableView(rootView: OverlayView(model: model))
+        let view = ClickableView(rootView: OverlayView(model: model))
+        view.sizingOptions = []  // else long text stretches the window, and pushes the pill off the screen
+        contentView = view
     }
 
     /// Whether the mouse is over the pill. SwiftUI measures from the top, the screen from the bottom.
