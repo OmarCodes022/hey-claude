@@ -13,9 +13,9 @@ class ClaudeError(RuntimeError):
 
 
 class ClaudeProcess:
-    def __init__(self, system_prompt, *args):
+    def __init__(self, system_prompt, *args, model=None):
         self.command = [
-            CLAUDE, "-p", "--model", MODEL, "--system-prompt", system_prompt,
+            CLAUDE, "-p", "--name", "Voice assistant", "--model", model or MODEL, "--system-prompt", system_prompt,
             "--setting-sources", "", "--strict-mcp-config", "--verbose",
             "--input-format", "stream-json", "--output-format", "stream-json", *args,
         ]
@@ -36,10 +36,16 @@ class ClaudeProcess:
         return self._read_turn(time.monotonic() + timeout)
 
     def stop(self):
-        if self.process:
-            self.process.kill()
-            self.process.wait()
-            self.process = None
+        process, self.process = self.process, None  # it can be stopped from two sides at once
+        if process:
+            process.kill()
+            process.wait()
+
+    def renew(self):
+        """Forget everything, and be ready for the next turn."""
+        self.stop()
+        self.session_id = None
+        self._start()
 
     def _start(self):
         STATE.mkdir(exist_ok=True)
@@ -69,8 +75,8 @@ class ClaudeProcess:
                 raise ClaudeError("Claude did not answer")
             event = json.loads(line)
             events.append(event)
+            self.session_id = event.get("session_id") or self.session_id
             if event.get("type") == "result":
-                self.session_id = event.get("session_id", self.session_id)
                 if event.get("is_error"):
                     raise ClaudeError(str(event.get("result") or "Claude returned an error"))
                 return events
