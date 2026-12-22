@@ -5,7 +5,7 @@ import unittest
 
 from claude_voice.app import App
 from claude_voice.conversation import Conversation
-from tests.test_core import IDLE, FakeBrain, FakeCourier, decision
+from tests.test_core import IDLE, FakeBrain, FakeCourier, FakeMedia, decision
 
 
 class FakeVoice:
@@ -22,16 +22,16 @@ class FakeVoice:
 
 class FakeScreen:
     def __init__(self):
-        self.now, self.cancelled, self.ducking = ("idle", ""), 0, False
+        self.now, self.flashed, self.ducking = ("idle", ""), [], False
 
-    def show(self, state, text=""):
-        self.now = (state, text)
+    def show(self, state, text="", card=None):
+        self.now = (state, card["title"] if card else text)
 
     def duck(self, on):
         self.ducking = on
 
-    def flash_cancelled(self):
-        self.cancelled += 1
+    def flash(self, state, card=None):
+        self.flashed.append((state, card["title"] if card else ""))
 
     def expect(self, names):
         self.names = names
@@ -40,7 +40,7 @@ class FakeScreen:
 class ConversationTest(unittest.TestCase):
     def setUp(self):
         self.brain, self.voice, self.screen = FakeBrain(), FakeVoice(), FakeScreen()
-        app = App(None, self.brain, FakeCourier(), lambda: [IDLE])
+        app = App(None, self.brain, FakeCourier(), FakeMedia(), lambda: [IDLE])
         self.talk = Conversation(app, self.voice, self.screen)
         self.talk.app.finished = self.talk.work
         threading.Thread(target=self.talk._think, daemon=True).start()
@@ -94,6 +94,23 @@ class ConversationTest(unittest.TestCase):
         self.assertTrue(first.answered.is_set() and not first.allowed)
         self.assertFalse(second.answered.is_set())
 
+    def test_media_commands_need_no_send_and_do_not_wait_for_the_brain(self):
+        release = threading.Event()
+        self.brain.decide = lambda turn: release.wait(3) and decision()
+        self.hear("Claude, think about something", "send", "Claude, next song.")
+        self.wait_for(lambda: self.screen.flashed == [("song", "Snooze")])
+        self.assertEqual(self.talk.app.media.ran, ["next"])
+        self.assertEqual(self.screen.now[0], "thinking")
+        release.set()
+
+    def test_asking_about_the_song_says_it_and_shows_its_card(self):
+        self.hear("Claude, what's playing?")
+        self.wait_for(lambda: self.voice.said == ["Snooze by SZA"])
+        self.talk._voice_changed("Snooze by SZA")
+        self.assertEqual(self.screen.now, ("song", "Snooze"))
+        self.talk._voice_changed("something else")
+        self.assertEqual(self.screen.now, ("speaking", "something else"))
+
     def test_steps_aside_for_a_call(self):
         self.hear("Claude, tell the team")
         self.talk._voice_changed("a long answer")
@@ -109,7 +126,7 @@ class ConversationTest(unittest.TestCase):
         self.hear("Claude, delete everything")
         self.press_escape()
         self.hear("Send.")
-        self.assertEqual(self.screen.cancelled, 1)
+        self.assertEqual(self.screen.flashed, [("cancelled", "")])
         self.assertEqual(self.brain.turns, [])
 
     def test_escape_while_thinking_stops_the_action(self):
