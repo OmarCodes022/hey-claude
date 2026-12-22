@@ -18,8 +18,18 @@ class Handler(socketserver.StreamRequestHandler):
         event = json.loads(self.rfile.readline())
         if event.get("hello") == "screen" and self.server.screen:
             self.server.screen.serve(self.rfile, self.wfile)
+        elif event.get("hello") == "hands" and self.server.hands:
+            self.server.hands.serve(self.rfile, self.wfile)
+        elif event.get("hello") == "act" and self.server.act:
+            try:
+                said = self.server.act(event)
+            except Exception as error:
+                said = f"That did not work. {error}"
+            self.wfile.write(said.replace("\n", " ").encode() + b"\n")
         elif event.get("hook_event_name") == "Stop":
             self.server.on_finished(event)
+        elif event.get("hook_event_name") == "NeedsClick":
+            self.server.on_needs_click(event)
         elif event.get("hook_event_name") == "PermissionRequest":
             self._ask(event)
 
@@ -36,7 +46,7 @@ class Handler(socketserver.StreamRequestHandler):
 class HookServer(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
 
-    def __init__(self, approvals, on_permission, on_finished, screen=None):
+    def __init__(self, approvals, on_permission, on_finished, on_needs_click, screen=None, hands=None, act=None):
         if is_running():
             raise RuntimeError("Claude Voice is already running")
         SOCKET.parent.mkdir(exist_ok=True)
@@ -46,7 +56,10 @@ class HookServer(socketserver.ThreadingUnixStreamServer):
         self.approvals = approvals
         self.on_permission = on_permission
         self.on_finished = on_finished
+        self.on_needs_click = on_needs_click
         self.screen = screen
+        self.hands = hands
+        self.act = act
 
     def start(self):
         threading.Thread(target=self.serve_forever, daemon=True).start()
