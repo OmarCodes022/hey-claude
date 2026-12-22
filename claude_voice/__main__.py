@@ -1,38 +1,34 @@
-"""Typed version of the assistant: run `python3 -m claude_voice` and write what you would say."""
+"""Starts the assistant: `python3 -m claude_voice`, or add `--type` to write instead of speaking."""
+import signal
+import sys
 import threading
+import time
 
-from .app import App
+from .conversation import Conversation
+
+
+def log(who, text):
+    print(f"{time.strftime('%T')} {who}: {text}", flush=True)
 
 
 def main():
-    app = App(speak=lambda text: print(f"\nClaude: {text}", flush=True))
-    app.start()
-    busy = threading.Lock()  # one brain turn at a time
-
-    def attempt(work, value):
-        with busy:
-            try:
-                work(value)
-            except Exception as error:
-                app.speak(f"Something went wrong. {error}")
-
-    def reports():
-        while True:
-            attempt(app.report_finished, app.finished.get())
-
-    threading.Thread(target=reports, daemon=True).start()
-    print("Write what you would say. Press Control-D to stop.")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    conversation = Conversation(log=log)
+    conversation.start()
     try:
-        while True:
-            text = input("\nYou: ").strip()
-            if text:
-                attempt(app.hear, text)
-    except (EOFError, KeyboardInterrupt):
-        print()
+        if "--type" in sys.argv:
+            for line in sys.stdin:
+                if line.strip():
+                    conversation.submit(line.strip())
+            conversation.finish()
+        else:
+            conversation.screen.launch()
+            log("Ready", 'say "Claude", then "Claude, send"')
+            threading.Event().wait()
+    except KeyboardInterrupt:
+        pass
     finally:
-        app.server.close()
-        app.brain.claude.stop()
-        app.courier.claude.stop()
+        conversation.close()
 
 
 if __name__ == "__main__":
