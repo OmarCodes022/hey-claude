@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Shows things the helper could not easily find by itself. It changes nothing.
+
+facts sessions            the Claude sessions on this Mac, with their refs
+facts session REF         what was said last in one of them
+facts weather [CITY]      now and the next three days, in CITY or at home
+"""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from claude_voice import sessions, weather  # noqa: E402
+
+
+def main(what="", *rest):
+    if what == "sessions":
+        return [{"ref": s.ref, "name": s.name, "folder": s.cwd, "status": s.status} for s in sessions.list_sessions()]
+    if what == "session" and rest:
+        found = next((s for s in sessions.list_sessions() if s.ref == rest[0]), None)
+        return {"session": found.name, "messages": sessions.last_messages(found)} if found else "No session has this ref"
+    if what == "weather":
+        return weather.report(" ".join(rest))
+    return __doc__
+
+
+if __name__ == "__main__":
+    print(json.dumps(main(*sys.argv[1:]), indent=1, ensure_ascii=False))
