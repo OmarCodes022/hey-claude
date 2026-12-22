@@ -3,12 +3,17 @@ import queue
 import threading
 import time
 
-from .app import App
+from .app import ANSWER_TIME, App
 from .approvals import plain_answer
+from .config import setting
 from .ears import Ears
-from .media import in_words, parse
+from .media import in_words, parse, patience
 from .screen import Screen
 from .voice import Voice
+from .words import EVERYTHING, sounds
+
+
+HEARD_ENOUGH = 1.5  # seconds into a question before a yes can be meant for it
 
 
 class Conversation:
@@ -20,7 +25,9 @@ class Conversation:
         self.app.speak = self._speak
         self.app.show = self._show
         self.screen = screen or Screen(self.on_screen_event)
-        self.ears = Ears(self._heard, self.submit, self._cancelled, self.voice.stop, self._is_instant)
+        self.ears = Ears(self._heard, self.submit, self._cancelled, self.stop, self._is_instant,
+                         on_bare=self._bare_answer, on_pause=lambda on: self.voice.pause(on),
+                         on_interrupt=self.voice.stop)
         self.lock = threading.RLock()
         self.work = queue.Queue()
         self.thinking = 0  # number of the request being worked out, or 0
@@ -29,7 +36,9 @@ class Conversation:
         self.saying = None
         self.cards = {}  # what to show while a sentence is said, if not the sentence itself
         self.hidden = set()
+        self.sounds = None  # what the app listens for
         self.asked = None  # the request on screen
+        self.read_out = None, 0  # the last request that was said out loud, and when
 
     def start(self):
         self.app.start(screen=self.screen)
@@ -44,6 +53,7 @@ class Conversation:
         self.voice.finish()
 
     def close(self):
+        self.screen.closing = True
         self.voice.stop()
         self.app.close()
 
@@ -52,18 +62,30 @@ class Conversation:
     def on_screen_event(self, event):
         with self.lock:
             if "heard" in event:
-                self.ears.hear(event["heard"], event["final"])
+                if self._is_for_us(event):
+                    self.ears.hear(event["heard"], event["final"], event.get("rest"))
+            elif "called" in event:
+                self.ears.called()
+            elif "sent" in event:
+                self.ears.sent()
             elif "early" in event:
-                self.ears.glimpse(event["early"], event["final"])
+                if self._is_for_us(event):
+                    self.ears.glimpse(event["early"], event["final"])
             elif "busy" in event:
+                self.log("Mic", f"let go for {', '.join(event['busy'])}" if event["busy"] else "listening again")
                 self._step_aside(bool(event["busy"]))
             elif "key" in event:
                 self._press(event["key"])
             elif event.get("connected"):
-                self.screen.expect(sorted({s.name for s in self.app.find_sessions()}))
+                self.sounds = None
+                self.screen.expect(sorted({s.name for s in self.app.find_sessions()} | set(setting("names") or [])))
             elif event.get("problem"):
                 self.log("Problem", event["problem"])
             self._draw()
+
+    def _is_for_us(self, event):
+        """Not what the Mac itself is playing, such as a video, unless you are in the middle of a request."""
+        return self.ears.listening or not event.get("played")
 
     def _step_aside(self, busy):
         """Another app is using the microphone: stop listening, and show answers without saying them."""
@@ -77,6 +99,8 @@ class Conversation:
         """Everything you can say also has a key or a button."""
         if key == "escape":
             self.escape()
+        elif key == "skip":
+            self.stop()
         elif key == "send" and self.ears.listening:
             self.ears.submit()
         elif key == "listen":
@@ -87,20 +111,37 @@ class Conversation:
             self.app.settle(self.asked, key == "yes")
 
     def escape(self):
-        """Escape undoes the most recent thing: your words, its voice, its thinking, then a question."""
+        """Escape throws away what you are saying. Else it ends everything, or hides a question."""
         if self.ears.listening:
-            self.ears.cancel()
-        elif self.saying:
-            self.voice.stop()
-        elif self.thinking:
-            self.thinking = 0
+            return self.ears.cancel()
+        if self.saying or self.at_work:
+            return self.stop(everything=True)
+        self.hidden.update(a.ref for a in self.app.approvals.pending())  # the session keeps waiting for an answer
+
+    @property
+    def at_work(self):
+        return bool(self.thinking or self.app.helpers.busy)
+
+    def stop(self, everything=False):
+        """While it talks, "stop" only ends that message: the work goes on, and so do later messages. With everything,
+        or when it is not talking, it ends the work too."""
+        if self.saying and not everything:
+            return self.voice.skip()
+        working = self.at_work
+        self.voice.stop()
+        self.thinking = 0
+        self.app.stop_helping()
+        if working:
+            self.log("You", "[stopped the work]")
             self.screen.flash("cancelled")
-        else:  # hides the question only, the session keeps waiting for an answer
-            self.hidden.update(a.ref for a in self.app.approvals.pending())
 
     def submit(self, text):
         with self.lock:
             self.log("You", text)
+            everything = bool(EVERYTHING.search(text)) and len(text.split()) < 6
+            if everything or parse(text) == "pause" and "stop" in text.lower() and (self.saying or self.at_work):
+                self.stop(everything)  # "stop" is about the music only when nothing else is going on
+                return self._draw()
             if parse(text) and not self._answers(text):
                 return threading.Thread(target=self._instant, args=(text,)).start()
             self.requests += 1
@@ -117,11 +158,34 @@ class Conversation:
         if not quiet:
             self.screen.flash("cancelled")
 
-    def _is_instant(self, text):
-        return self._answers(text) or parse(text) is not None
+    def _is_instant(self, text, quiet, sure=True):
+        if sure and self._answers(text):
+            return True
+        if EVERYTHING.search(text) and len(text.split()) < 6:
+            return quiet >= 0.5
+        command = parse(text)
+        if command and quiet < patience(command):
+            self.app.media.get_ready(command)
+        return command is not None and quiet >= patience(command)
 
     def _answers(self, text):
         return bool(self.app.approvals.pending()) and plain_answer(text) is not None
+
+    def _bare_answer(self, text):
+        """A plain "yes" or "no" counts without "Claude", but only for the question that was just read out."""
+        question, when = self.read_out
+        answer = plain_answer(text)
+        waiting = [a for a in self.app.approvals.pending() if a.ref not in self.hidden]
+        if answer is None or question not in waiting or not 0 <= time.monotonic() - when <= ANSWER_TIME:
+            return False
+        if self.saying == question.spoken:
+            self.voice.stop()
+        self.log("You", text)
+        self.read_out = None, 0
+        self.app.settle(question, answer)
+        if others := [a for a in waiting if a is not question]:
+            self._speak(others[0].spoken)
+        return True
 
     def _instant(self, text):
         """Runs beside the brain, so "pause" never waits for a longer request."""
@@ -144,8 +208,11 @@ class Conversation:
 
     def _voice_changed(self, text):
         with self.lock:
+            for said, wait in ((text, HEARD_ENOUGH), (self.saying, 0)):  # being said now, or just finished
+                if question := next((a for a in self.app.approvals.pending() if a.spoken == said), None):
+                    self.read_out = question, time.monotonic() + wait
             self.saying = text
-            self.ears.set_speaking(text is not None)
+            self.ears.set_speaking(text is not None, text or "")
             self._draw()
 
     # What runs in the background
@@ -169,7 +236,11 @@ class Conversation:
     def _tick(self):
         while True:
             time.sleep(0.15)
+            wanted = sounds()
             with self.lock:
+                if wanted != self.sounds:
+                    self.sounds = wanted
+                    self.screen.listen_for(wanted)
                 self.ears.tick()
                 self._draw()
 
@@ -183,14 +254,17 @@ class Conversation:
             card = self.cards[self.saying]
             self.screen.show(card["kind"], card=card)
         elif self.saying:
-            question = next((a for a in waiting if a.question == self.saying), None)
+            question = next((a for a in waiting if a.spoken == self.saying), None)
             self.asked = question
             answer = "note" if self.voice.muted else "speaking"
-            self.screen.show("asking" if question else answer, self.saying)
+            self.screen.show("asking" if question else answer, question.question if question else self.saying,
+                             more=self.at_work or self.voice.waiting)
         elif self.thinking:
             self.screen.show("thinking")
         elif waiting:
             self.asked = waiting[0]
             self.screen.show("asking", waiting[0].question)
+        elif self.app.helpers.busy:
+            self.screen.show("working", self.app.helpers.busy)
         else:
             self.screen.show("idle")
