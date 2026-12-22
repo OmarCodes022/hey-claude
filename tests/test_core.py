@@ -16,7 +16,7 @@ IDLE = Session("11111111-x", "Iconik MCP", "/code/iconik", "idle")
 
 
 def decision(**fields):
-    return {"action": "answer", "ref": "", "title": "", "prompt": "", "speak": True, "summary": "ok", **fields}
+    return {"action": "answer", "ref": "", "title": "", "prompt": "", "media": "", "speak": True, "summary": "ok", **fields}
 
 
 class FakeBrain:
@@ -36,6 +36,15 @@ class FakeCourier:
         self.sent.append((session.name, text))
 
 
+class FakeMedia:
+    def __init__(self):
+        self.ran = []
+
+    def run(self, command):
+        self.ran.append(command)
+        return {"kind": "song", "title": "Snooze", "artist": "SZA"}
+
+
 def run_hook(**event):
     process = subprocess.Popen([sys.executable, HOOK], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     process.stdin.write(json.dumps({"session_id": IDLE.id, **event}))
@@ -50,7 +59,7 @@ def ask_permission(command):
 class AppTest(unittest.TestCase):
     def setUp(self):
         self.said = []
-        self.app = App(self.said.append, FakeBrain(), FakeCourier(), lambda: [IDLE])
+        self.app = App(self.said.append, FakeBrain(), FakeCourier(), FakeMedia(), lambda: [IDLE])
         self.app.start()
         self.addCleanup(self.app.server.close)
 
@@ -124,6 +133,11 @@ class AppTest(unittest.TestCase):
         self.wait_for(lambda: self.app.courier.sent)
         self.assertEqual(self.app.courier.sent, [("Iconik MCP", "fix the tests")])
         self.assertIn(IDLE.id, self.app.followed)
+
+    def test_brain_can_control_media(self):
+        self.app.brain.reply = decision(action="media", media="next")
+        self.app.hear("I don't like this one")
+        self.assertEqual((self.app.media.ran, self.said), (["next"], []))
 
     def test_unknown_session_is_not_guessed(self):
         self.app.brain.reply = decision(action="send", ref="nope", prompt="x")
