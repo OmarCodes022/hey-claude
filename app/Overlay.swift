@@ -5,6 +5,7 @@ final class OverlayModel: ObservableObject {
     @Published var state = "idle"
     @Published var text = ""
     @Published var card = Card()
+    @Published var more = false  // work or another message is behind this one
     @Published var level: CGFloat = 0
     @Published var expanded = false
     var pillFrame = CGRect.zero
@@ -27,7 +28,7 @@ struct Burst: View {
                 Capsule()
                     .frame(width: 3.4, height: 15 * lengths[index] * stretch(index))
                     .offset(y: -8.5 * stretch(index))
-                    .opacity(state == "thinking" ? 0.45 + 0.55 * wave(index) : 1)
+                    .opacity(isWorking ? 0.45 + 0.55 * wave(index) : 1)
                     .rotationEffect(.degrees(Double(index) * 30 + turn))
             }
         }
@@ -35,7 +36,8 @@ struct Burst: View {
         .frame(width: 40, height: 40)
     }
 
-    private var turn: Double { state == "thinking" ? time * 9 : 0 }
+    private var isWorking: Bool { ["thinking", "working"].contains(state) }
+    private var turn: Double { isWorking ? time * 9 : 0 }
 
     /// 1 for the ray the wave is on, fading to 0 behind it. One trip around takes 2.6 seconds.
     private func wave(_ index: Int) -> Double {
@@ -47,7 +49,7 @@ struct Burst: View {
     private func stretch(_ index: Int) -> CGFloat {
         switch state {
         case "listening": 0.78 + level * 0.42 + 0.04 * sin(time * 3 + Double(index))
-        case "thinking": 0.62 + 0.46 * wave(index)
+        case "thinking", "working": 0.62 + 0.46 * wave(index)
         case "speaking": 0.86 + 0.14 * sin(time * 5 + Double(index) * 1.7)
         case "asking": 0.9 + 0.08 * sin(time * 2.5)
         default: 0.7
@@ -61,6 +63,7 @@ struct Pill: View {
     let level: CGFloat
     let time: Double
     var card = Card()
+    var more = false
     var expanded = false
     var press: (String) -> Void = { _ in }
 
@@ -102,7 +105,13 @@ struct Pill: View {
             }
             HStack(spacing: 6) {
                 ForEach(buttons, id: \.key) { button in
-                    Button(button.label) { press(button.key) }.buttonStyle(PillButton(isMain: button.isMain))
+                    Button { press(button.key) } label: {
+                        HStack(spacing: 5) {
+                            Text(button.label)
+                            if let shortcut = button.shortcut { Text(shortcut).opacity(0.5) }
+                        }
+                    }
+                    .buttonStyle(PillButton(isMain: button.isMain))
                 }
             }
             .padding(.leading, 4)
@@ -128,24 +137,25 @@ struct Pill: View {
         }
     }
 
-    private var buttons: [(key: String, label: String, isMain: Bool)] {
+    /// The labels are also the words to say. Escape is always the one that ends the most.
+    private var buttons: [(key: String, label: String, shortcut: String?, isMain: Bool)] {
         switch state {
-        case "listening": text.isEmpty ? [("escape", "Cancel", false)]
-            : [("escape", "Cancel", false), ("send", "Send", true)]
-        case "asking": [("no", "No", false), ("yes", "Yes", true)]
-        case "speaking": [("escape", "Stop", false)]
-        case "thinking": [("escape", "Cancel", false)]
+        case "listening": text.isEmpty ? [("escape", "Cancel", "esc", false)]
+            : [("escape", "Cancel", "esc", false), ("send", "Send", "\u{23CE}", true)]
+        case "asking": [("no", "No", nil, false), ("yes", "Yes", nil, true)]
+        case "speaking": more ? [("skip", "Stop", nil, false), ("escape", "Stop everything", "esc", false)]
+            : [("escape", "Stop", "esc", false)]
+        case "thinking": [("escape", "Stop", "esc", false)]
+        case "working": [("escape", "Stop", nil, false)]
         default: []
         }
     }
 
     private var hint: String? {
         switch state {
-        case "listening": text.isEmpty ? "Go ahead" : "Say \u{201C}send\u{201D} or press Enter  ·  Esc to cancel"
-        case "thinking": "Esc to cancel"
-        case "speaking": "Esc to stop"
+        case "listening": text.isEmpty ? "Go ahead" : "Say \u{201C}send\u{201D} when you are done"
         case "note": "Quiet while another app uses the mic"
-        case "asking": "\u{201C}Claude, yes\u{201D} or \u{201C}Claude, no\u{201D}"
+        case "asking": "Say \u{201C}yes\u{201D} or \u{201C}no\u{201D}"
         default: nil
         }
     }
@@ -176,7 +186,7 @@ struct OverlayView: View {
             if model.state != "idle" {
                 TimelineView(.animation) { context in
                     Pill(state: model.state, text: model.text, level: model.level,
-                         time: context.date.timeIntervalSinceReferenceDate, card: model.card, expanded: model.expanded, press: model.press)
+                         time: context.date.timeIntervalSinceReferenceDate, card: model.card, more: model.more, expanded: model.expanded, press: model.press)
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.pillFrame = $0 }
                 .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
