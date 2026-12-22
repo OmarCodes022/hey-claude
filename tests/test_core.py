@@ -1,19 +1,15 @@
-"""Fast tests with no Claude calls: python3 -m unittest"""
+"""Fast tests with no Claude calls: python3 -m unittest discover -t . tests"""
 import json
-import os
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
 
-os.environ["CLAUDE_VOICE_SOCKET"] = f"{tempfile.mkdtemp(dir='/tmp')}/v.sock"
-
 from claude_voice.app import App
 from claude_voice.approvals import describe, plain_answer
 from claude_voice.courier import delivered
-from claude_voice.sessions import Session, merge
+from claude_voice.sessions import Session, ago, merge
 
 HOOK = Path(__file__).parent.parent / "hooks/voice_hook.py"
 IDLE = Session("11111111-x", "Iconik MCP", "/code/iconik", "idle")
@@ -160,6 +156,12 @@ class PartsTest(unittest.TestCase):
         self.assertFalse(delivered(events("hi", None, [{"text": '{"success": false}'}]), "Iconik MCP", "hi"))
         self.assertTrue(delivered(events("hi", None, [{"text": '{"success":true}'}]), "Iconik MCP", "hi"))
         self.assertFalse(delivered(events("changed", False), "Iconik MCP", "hi"))
+
+    def test_ago(self):
+        minute = 60_000
+        times = [ago(100_000 * minute - m * minute, 100_000 * minute) for m in (3, 130, 4000)]
+        self.assertEqual(times, ["3 minutes ago", "2 hours ago", "2 days ago"])
+        self.assertEqual(ago(0, 5), "unknown")
 
     def test_merge_adds_recent_closed_sessions_once(self):
         day = 86_400_000
