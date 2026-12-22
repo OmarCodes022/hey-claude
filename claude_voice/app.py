@@ -1,5 +1,6 @@
 """Connects the parts: what you say goes to the brain, and its decisions are carried out here."""
 import queue
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from . import sessions
@@ -21,19 +22,25 @@ class App:
         self.finished = queue.Queue()
         self.sender = ThreadPoolExecutor(max_workers=1)
 
-    def start(self):
-        self.server = HookServer(self.approvals, self.on_permission, self.finished.put)
+    def start(self, screen=None):
+        self.server = HookServer(self.approvals, self.on_permission, lambda e: self.finished.put(e), screen)
         self.server.start()
+
+    def close(self):
+        self.server.close()
+        for part in (self.brain, self.courier):
+            if hasattr(part, "claude"):
+                part.claude.stop()
 
     def on_permission(self, event):
         session_id = event["session_id"]
         name = next((s.name for s in self.find_sessions() if s.id == session_id), "A session")
         approval = self.approvals.add(session_id, name, describe(event["tool_name"], event["tool_input"]))
-        self.speak(f"{name} wants to {approval.request}. Allow it?")
+        self.speak(approval.question)
         return approval
 
-    def hear(self, text):
-        """Handle one thing the user said."""
+    def hear(self, text, still_wanted=lambda: True):
+        """Handle one thing the user said, unless they cancel while the brain is thinking."""
         pending = self.approvals.pending()
         answer = plain_answer(text)
         if answer is not None and len(pending) == 1:
@@ -41,10 +48,12 @@ class App:
         known = self.find_sessions()
         decision = self.brain.decide({
             "type": "user_said", "text": text,
-            "sessions": [{"ref": s.ref, "name": s.name, "folder": s.cwd, "status": s.status} for s in known],
+            "sessions": [{"ref": s.ref, "name": s.name, "folder": s.cwd, "status": s.status,
+                          "last_used": sessions.ago(s.last_used, time.time() * 1000)} for s in known],
             "pending_approvals": [{"ref": a.ref, "session": a.session, "request": a.request} for a in pending],
         })
-        self._act(decision, known, pending)
+        if still_wanted():
+            self._act(decision, known, pending)
 
     def report_finished(self, event):
         """Let the brain decide whether a finished turn is worth saying out loud."""
@@ -70,6 +79,10 @@ class App:
             self._later(start_session, decision["title"], decision["prompt"])
         if decision["summary"]:  # you spoke, so you always hear back
             self.speak(decision["summary"])
+
+    def settle(self, approval, allowed):
+        """Answer the request that was on screen when its button was clicked."""
+        self._settle(approval.ref, allowed, [approval])
 
     def _settle(self, ref, allowed, heard):
         """Only requests that were already waiting when the user spoke can be answered."""
