@@ -1,7 +1,8 @@
 import AVFoundation
 import Speech
 
-/// Asks a question out loud, and listens for a plain yes or no. All of it stays on this Mac.
+/// Listens for a plain yes or no. It can also speak with the Mac's own voice, for when the call cannot. All of it stays on
+/// this Mac.
 @MainActor
 final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     private nonisolated static let yes: Set = ["yes", "yeah", "yep", "yup", "sure", "okay", "ok", "fine", "allow", "allow it", "go ahead", "do it",
@@ -41,6 +42,12 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     func ask(_ question: String, then onAnswer: @escaping (Bool) -> Void) {
         self.onAnswer = onAnswer
         say(question)
+    }
+
+    /// Without asking: somebody else just did.
+    func wait(for onAnswer: @escaping (Bool) -> Void) {
+        self.onAnswer = onAnswer
+        if !isListening { listen() }
     }
 
     private func listen() {
