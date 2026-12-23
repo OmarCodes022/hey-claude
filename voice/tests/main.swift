@@ -71,6 +71,10 @@ s.actions += s.flow.dismiss(at: s.now); s.run(3); check("what it was saying is n
 s.talk = .listening; s.run(0.2); check("and it does not listen after that", !s.flow.isOpen && !s.flow.isSilent)
 s.busy = false; s.claude(); check("the next result is heard again", s.flow.isOpen)
 
+s = Story(); s.busy = true; s.claude(); s.run(2); s.actions += s.flow.dismiss(at: s.now, for: 4); check("dismissed while it works", !s.flow.isOpen)
+s.talk = .speaking; s.run(1); check("other words are not heard", s.flow.isSilent); s.talk = .listening; s.run(0.5)
+s.busy = false; s.flow.expectResult(); s.talk = .speaking; s.run(1); check("but the result is, even a second later", !s.flow.isSilent)
+
 s = Story(); s.call(); s.user(); s.actions += s.flow.dismiss(at: s.now, for: 4); check("cancel closes them", !s.flow.isOpen)
 s.talk = .thinking; s.run(0.3); s.talk = .speaking; s.run(1); check("its reply to that is not heard", s.flow.isSilent && !s.flow.isOpen)
 s.talk = .listening; s.run(4); check("then it is normal again", !s.flow.isSilent && !s.flow.isOpen)
