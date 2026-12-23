@@ -11,10 +11,11 @@ final class Permissions {
     var onChange: () -> Void = {}
 
     /// Has Claude Code ask us first. If nobody answers, it asks on its own screen.
-    nonisolated static var hook: String {
+    nonisolated static func hook(whileLocked: Bool) -> String {
         let command: [String: Any] = ["type": "command", "command": "'\(Bundle.main.executablePath!)' --hook", "timeout": 3_600]
-        let settings: [String: Any] = ["hooks": ["PermissionRequest": [["matcher": "*", "hooks": [command]] as [String: Any]]],
+        var settings: [String: Any] = ["hooks": ["PermissionRequest": [["matcher": "*", "hooks": [command]] as [String: Any]]],
                                        "remoteControlAtStartup": false]  // or it shows up as one more session in the Claude app
+        if whileLocked { settings["voiceRequestsWhileLocked"] = true }  // else it stays what it is in Claude Code
         return String(decoding: try! JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
     }
 

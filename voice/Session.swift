@@ -45,7 +45,7 @@ final class Session {
         let words = [settings.claude, known == nil ? "--session-id" : "--resume", id, "--name", "Claude Voice",
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
                      "--disallowedTools", "AskUserQuestion,EnterPlanMode",
-                     "--settings", Permissions.hook, "--append-system-prompt", Briefing.session]
+                     "--settings", Permissions.hook(whileLocked: settings.whileLocked), "--append-system-prompt", Briefing.session]
         let command = words.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
         if !terminal.run(command, in: settings.folder) { onProblem("Claude Code could not start") }
     }
