@@ -42,6 +42,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         session.onReport = { [weak self] text in MainActor.assumeIsolated { self?.wrote(text) } }
         session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text, hasMore: true) } }
         microphone.onCall = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() } }
+        microphone.onAlmost = { [weak self] looks, own in MainActor.assumeIsolated { self?.log("maybe its name: \(looks) looks, in its own words \(own)") } }
         microphone.onLevel = { [weak self] level in MainActor.assumeIsolated { self?.popup.trail.hear(Double(level)) } }
         microphone.onSound = { [weak self] sound, likeness in DispatchQueue.main.async { MainActor.assumeIsolated { self?.listener.hear(sound, likeness) } } }
         listener.onPlayed = { [weak self] in self?.log("not from you: \($0)") }

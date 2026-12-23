@@ -33,6 +33,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     /// What other apps play. A name in a video is not a call.
     let playback = Playback()
     var onCall: () -> Void = {}
+    var onAlmost: (_ looks: Int, _ own: Int) -> Void = { _, _ in }  // it could have been the name
     /// likeness: how much the last second is like something another app played. Only while comparing, because it costs power.
     var onSound: (_ sound: AVAudioPCMBuffer, _ likeness: Float?) -> Void = { _, _ in }
     var isComparing = false
@@ -134,7 +135,9 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     /// While Claude talks. Its own words can sound like its name too, but then they do so in its clean sound as well.
     private func listenOver(_ voice: Playback, with net: WakeNet) {
         own = own.suffix(Self.late) + [(voice.latest().map(net.score) ?? 0) > 0.9 ? (own.last ?? 0) + 1 : 0]
+        let before = hits
         hits = net.score(recent) > 0.99 ? hits + 1 : 0
+        if hits == 0, before > 1, -calledAt.timeIntervalSinceNow > 1.5 { DispatchQueue.main.async { [onAlmost, own] in onAlmost(before, own.max()!) } }
         guard hits >= 5, -calledAt.timeIntervalSinceNow > 1.5, own.max()! < Self.looks else { return }
         found()
     }
