@@ -28,8 +28,11 @@ final class Session {
         self.settings = settings
         terminal.onChange = { [weak self] in self?.look() }
         terminal.onEnd = { [weak self] in self?.ended() }
-        transcript.onTalk = { [weak self] in self?.onSaid($0, $1) }
-        transcript.onText = { [weak self] in self?.onReport($0) }
+        transcript.onTalk = { [weak self] in self?.talks += 1; self?.onSaid($0, $1) }
+        transcript.onText = { [weak self] text in
+            guard let self else { return }
+            if told == .asked { told = .yes } else { onReport(text) }  // its "Ready" is not for you
+        }
     }
 
     func start() {
@@ -37,12 +40,12 @@ final class Session {
         let id = known ?? UUID().uuidString.lowercased()
         settings.session = id
         startedAt = Date()
-        state = State()
+        (state, told) = (State(), .no)
         transcript.follow(id)
         let words = [settings.claude, known == nil ? "--session-id" : "--resume", id, "--name", "Claude Voice",
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
                      "--disallowedTools", "AskUserQuestion,EnterPlanMode",
-                     "--settings", Permissions.hook, "--append-system-prompt", Self.manner]
+                     "--settings", Permissions.hook, "--append-system-prompt", Briefing.session]
         let command = words.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
         if !terminal.run(command, in: settings.folder) { onProblem("Claude Code could not start") }
     }
@@ -52,15 +55,18 @@ final class Session {
         terminal.stop()
     }
 
-    static let manner = """
-        You are the user's hands-free assistant on their Mac. They talk with you in a voice call, and usually do not look at \
-        the screen. You can do whatever they could do here themselves: their accounts, apps, browser, files, the web, and \
-        their other Claude sessions. Choose the way that works best.
-        - Your reports are passed on out loud, so keep them short: what is done, what is not, and what you need from them.
-        - Work that takes longer than a few seconds goes to background agents, so that you stay free for the next request.
-        - What they ask for is allowed. Do not ask again, and do not add to it.
-        - Names may be misheard. Match them with what exists.
-        """
+    /// The voice of the call only knows what stands in the chat, and maybe only the end of it. So tell it at the start, and
+    /// again from time to time.
+    private enum Told { case no, asked, yes }
+    private var told = Told.no
+    private var talks = 0
+    private var toldAt = Date.distantPast
+
+    private func brief() {
+        guard state.isReady, !state.isWorking, !state.needsClick, state.talk == .off, told == .no || talks > 20 else { return }
+        (told, talks, toldAt) = (.asked, 0, .now)
+        type(Briefing.voice)
+    }
 
     // The call
 
@@ -89,7 +95,12 @@ final class Session {
 
     // What is on its screen
 
-    private func look() { state = Self.read(terminal.grid.lines) }
+    private func look() {
+        state = Self.read(terminal.grid.lines)
+        if told == .asked, -toldAt.timeIntervalSinceNow > 30 { told = .yes }  // no answer came
+        if told == .asked { state.isBusy = false }  // that is not work of yours
+        brief()
+    }
 
     private static let agent = #"^ +[^ ] .+ \d+s · ↓ .+ tokens"#, ended = #" (stopped|done|failed|completed|killed) · "#
 
