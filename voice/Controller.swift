@@ -101,18 +101,18 @@ final class Controller: NSObject, NSApplicationDelegate {
     /// The call as you would notice it: on a speaker that plays late, it is still talking a moment longer.
     private var talk: Flow.Talk {
         let talk = session.state.talk
-        return talk == .listening && !canListen && -callSpokeAt.timeIntervalSinceNow < 1 ? .speaking : talk
+        return talk == .listening && isSpeakerLate && -callSpokeAt.timeIntervalSinceNow < 1 ? .speaking : talk
     }
 
-    /// Whether the call can listen while it talks, on the speaker it uses now.
-    private var canListen = true
+    /// Whether its speaker plays later than the call thinks. Then it would still hear its own last words.
+    private var isSpeakerLate = false
     private var callSpokeAt = Date.distantPast
     private var startedTalking = 0.0
     private var echoes = (speaker: UInt32(0), count: 0)
     private func checkSpeaker() {
         let speaker = Speaker.ofCall
         if speaker != echoes.speaker { echoes = (speaker, 0) }
-        canListen = Speaker.canListen(speaker) && echoes.count < 2  // some others play late too, and show it
+        isSpeakerLate = Speaker.playsLate(speaker) || echoes.count > 1  // some others do too, and show it
     }
 
     /// Its own voice can sound like the name for a moment, before the app knows what is being played.
@@ -209,8 +209,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func keepEars() {
         let state = session.state
         guard state.talk != .off, state.talk != .connecting else { return popup.hears = listener.isListening }
-        let wouldHearItself = talk == .speaking && !canListen && !flow.isSilent
-        let open = flow.isOpen && !wouldHearItself && askedAt == nil && !listener.isSpeaking
+        let open = flow.isOpen && askedAt == nil && !listener.isSpeaking
         popup.hears = !state.isMuted && open || listener.isListening
         guard state.isMuted == open, -turnedAt.timeIntervalSinceNow > 0.4 else { return }
         turnedAt = .now
@@ -289,7 +288,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             if startedTalking > since - 1.5 || now - since > 2 { hasSpoken = true }  // it often knows before we do. Else it still says something older
             if listener.isListening { listener.stop() }  // or it takes the words of the call for yours
         } else if hasSpoken {
-            if !listener.isAsking, -callSpokeAt.timeIntervalSinceNow > (canListen ? 0.5 : 1.2) { listener.wait(for: answered) }
+            if !listener.isAsking, -callSpokeAt.timeIntervalSinceNow > (isSpeakerLate ? 1.2 : 0.5) { listener.wait(for: answered) }
         } else if !listener.isAsking, now - since > Self.patience || state.talk == .off {
             if canTell {
                 log("Claude does not ask, so only the pop-up does")
