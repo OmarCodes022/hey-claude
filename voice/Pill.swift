@@ -10,23 +10,23 @@ struct Pill: View {
     private static let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
 
     var body: some View {
-        HStack(spacing: 12) {
-            Burst(state: popup.state, level: popup.trail.level, time: isCalm ? 0 : time, progress: progress)
+        HStack(spacing: isSmall ? 0 : 12) {
+            Burst(state: popup.state, level: popup.trail.level, time: isCalm ? 0 : time)
                 .scaleEffect(1 + (popup.state == .listening ? 0.45 * exp(-age * 7) : 0))
                 .background(ding)
             content
-                .id(popup.state)
+                .id(popup.state == .connecting ? .listening : popup.state)  // the dots become the voice
                 .transition(.blurReplace)
             if !buttons.isEmpty { HStack(spacing: 6) { ForEach(buttons, id: \.self) { PillButton(kind: $0, key: popup.isExpanded ? key(for: $0) : nil, press: popup.press) } } }
         }
-        .padding(.leading, 12)
-        .padding(.trailing, buttons.isEmpty ? 22 : 12)
-        .padding(.vertical, 10)
+        .padding(.leading, isSmall ? 4 : 12)
+        .padding(.trailing, isSmall ? 16 : buttons.isEmpty ? 22 : 12)
+        .padding(.vertical, isSmall ? 0 : 10)
         .background { Self.shape.fill(Color(white: 0.07).opacity(0.95)).overlay(light).clipShape(Self.shape) }
         .overlay(Self.shape.strokeBorder(.white.opacity(popup.isExpanded ? 0.28 : 0.13), lineWidth: 1))
         .overlay(edge)
         .overlay(touch.clipShape(Self.shape))
-        .shadow(color: orange.opacity(isLit ? 0.28 + 0.5 * popup.trail.level : 0), radius: 16 + 18 * popup.trail.level)
+        .shadow(color: orange.opacity(isSmall ? 0 : isLit ? 0.28 + 0.5 * popup.trail.level : 0), radius: 16 + 18 * popup.trail.level)
         .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
         .contentShape(Self.shape)
         .gesture(SpatialTapGesture().onEnded { popup.touch(at: $0.location) })
@@ -37,19 +37,22 @@ struct Pill: View {
     private var age: Double { max(0, time - popup.changedAt) }
     private var touchAge: Double { max(0, time - popup.touchedAt) }
     private var isLit: Bool { popup.hears && popup.state != .connecting }
+    /// It would still hear you, but you need not say anything. So it steps back, until you talk or come here with the mouse.
+    private var isSmall: Bool { popup.state == .following && !popup.isExpanded }
 
     /// Fills up while a call starts: fast at first, then slower, and never full before it is ready. It usually takes 3 seconds.
     private var progress: Double { popup.state == .connecting ? 0.94 * (1 - exp(-age / 1.3)) : 1 }
 
     // Light
 
-    /// Around the pill: how far a call has started, or how long you still have to start talking.
+    /// Around the pill: how long you still have to start talking.
     private var edge: some View {
-        let part = popup.state == .connecting ? progress : isLit ? popup.timeLeft : 0
+        let part = isLit ? popup.timeLeft : 0
         let colors = [orange, Color.glow(0.35), orange, Color(red: 1, green: 0.36, blue: 0.3), orange]
         return Rim().trim(from: 0, to: part)
             .stroke(AngularGradient(colors: colors, center: .center, angle: .degrees(isCalm ? 0 : time * 70)),
-                    style: StrokeStyle(lineWidth: 2 + 1.5 * (isLit ? popup.trail.level : 0), lineCap: .round))
+                    style: StrokeStyle(lineWidth: isSmall ? 1.2 : 2 + 1.5 * (isLit ? popup.trail.level : 0), lineCap: .round))
+            .opacity(isSmall ? 0.7 : 1)
     }
 
     /// A soft light from the side of the burst, that follows the voice.
@@ -77,11 +80,16 @@ struct Pill: View {
 
     @ViewBuilder private var content: some View {
         switch popup.state {
-        case .listening:
+        case .connecting, .listening:
             VStack(alignment: .leading, spacing: 1) {
-                Text(popup.isVoice ? "I hear you" : age < 2 && !popup.isFollowing ? "Go ahead" : "Listening")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(popup.isVoice ? 0.95 : 0.6)).contentTransition(.opacity)
-                Wave(trail: popup.trail, time: isCalm ? 0 : time)
+                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(title == "Listening" || popup.state == .connecting && popup.text.isEmpty ? 0.6 : 0.95))
+                    .contentTransition(.opacity)
+                Wave(trail: popup.trail, time: isCalm ? 0 : time, ready: progress, flash: popup.state == .listening && !popup.isFollowing ? exp(-age * 2.2) : 0)
+            }
+        case .following:
+            VStack(alignment: .leading, spacing: 3) {
+                if popup.isExpanded, !popup.text.isEmpty { words }
+                Text("Still listening").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
             }
         case .thinking, .working:
             VStack(alignment: .leading, spacing: 2) {
@@ -91,12 +99,13 @@ struct Pill: View {
                         .lineLimit(popup.isExpanded ? 6 : 1).frame(maxWidth: 260, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .frame(width: popup.state == .thinking ? 318 : 260, alignment: .leading)  // both pills are as wide, so nothing jumps
         case .speaking where popup.text.isEmpty:
             VStack(alignment: .leading, spacing: 2) {
                 Shimmer(text: "Talking", time: isCalm ? 0 : time)
                 hint
             }
-        case .connecting, .stopping: Shimmer(text: popup.text.isEmpty ? popup.state == .stopping ? "Stopping" : "One moment" : popup.text, time: isCalm ? 0 : time)
+        case .stopping: Shimmer(text: "Stopping", time: isCalm ? 0 : time)
         case .stopped: Label("Stopped", systemImage: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
         default:
             VStack(alignment: .leading, spacing: 3) {
@@ -106,13 +115,18 @@ struct Pill: View {
         }
     }
 
+    private var title: String {
+        if popup.state == .connecting { return popup.text.isEmpty ? "Getting ready" : popup.text }
+        return popup.isVoice || popup.hasSpoken ? "I hear you" : age < 2 && !popup.isFollowing ? "Go ahead" : "Listening"
+    }
+
     private var hint: some View {
         Text("Say \u{201C}Claude\u{201D} to interrupt").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
     }
 
     private var words: some View {
         Text(popup.text).font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.95)).fixedSize(horizontal: false, vertical: true)
-            .frame(width: popup.state == .speaking && popup.text.count > 60 ? 400 : nil, alignment: .leading)  // steady while words come in
+            .frame(width: (popup.state == .speaking || popup.state == .following) && popup.text.count > 60 ? 400 : nil, alignment: .leading)  // steady while words come in
     }
 
     // Buttons
@@ -120,8 +134,11 @@ struct Pill: View {
     /// Dismiss leaves the work alone. Stop is only there when something can be stopped.
     private var buttons: [Popup.Button] {
         switch popup.state {
-        case .connecting, .listening, .thinking, .speaking: popup.hasWork ? [.dismiss, .stop] : [.dismiss]
+        case .connecting, .listening: [.dismiss]
+        case .thinking: [.dismiss]
+        case .speaking: popup.hasWork ? [.dismiss, .stop] : [.dismiss]
         case .working: [.dismiss, .stop]
+        case .following: popup.isExpanded ? popup.hasWork ? [.dismiss, .stop] : [.dismiss] : []
         case .asking: [.no, .yes]
         case .note: popup.hasMore ? [.show, .dismiss] : [.dismiss]
         default: []
