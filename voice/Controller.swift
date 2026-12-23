@@ -40,6 +40,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         popup.talk = { [weak self] in self?.log("clicked"); self?.called() }
         session.onSaid = { [weak self] byClaude, text in MainActor.assumeIsolated { self?.heard(byClaude, text) } }
         session.onReport = { [weak self] text in MainActor.assumeIsolated { self?.wrote(text) } }
+        session.onJob = { [weak self] in MainActor.assumeIsolated { self?.gotJob() } }
         session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text, hasMore: true) } }
         microphone.onCall = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() } }
         microphone.onAlmost = { [weak self] looks, own in MainActor.assumeIsolated { self?.log("maybe its name: \(looks) looks, in its own words \(own)") } }
@@ -103,7 +104,8 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         guard session.state.isReady || session.state.talk != .off else { return tell("Claude is still starting") }
         listener.stop()
-        act(flow.update(talk, isBusy: session.state.isWorking, isVoice: false, at: now) + flow.called(at: now))
+        calledAt = now
+        act(flow.update(talk, isBusy: session.state.isWorking, isVoice: false, hasJob: job.isOpen, at: now) + flow.called(at: now))
     }
 
     /// The call as you would notice it: on a speaker that plays late, it is still talking a moment longer.
@@ -144,7 +146,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     /// Leave me alone: ends the talking, the listening or the message. Work goes on, and its result is still said.
     private func dismiss(spoken: Bool = false) {
         note = nil
-        if popup.state == .working { hidesWork = true }
+        if popup.state == .working || job.isOpen { hidesWork = true }
         if session.state.talk == .connecting { session.hangUp() }
         // It may still say something about what came before. But not to hear a result would be as if the work had stopped.
         act(flow.dismiss(at: now, for: untold.isEmpty && (spoken || flow.isOpen || session.state.isWorking) ? 4 : 0))
@@ -156,6 +158,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func stopEverything() {
         listener.stop()
         (note, report, untold) = (nil, "", "")
+        job.drop()
         if !permissions.waiting.isEmpty { permissions.answer(false) }
         if session.state.isWorking { stoppingSince = now }
         session.stopWork()
@@ -184,7 +187,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             if -callSpokeAt.timeIntervalSinceNow > 1.2 { isCaptioned = false; captions.begin() }  // a shorter pause belongs to it
             if -callSpokeAt.timeIntervalSinceNow > 0.5, -saidAt.timeIntervalSinceNow > 1.5 { said = "" }  // the words come a bit later
             callSpokeAt = .now
-            popup.isFollowing = true
+            if !flow.isSilent { (popup.isFollowing, popup.hasSpoken) = (true, false) }  // else you called it, and want to talk
             if said.isEmpty, now - startedTalking > 1.8, !captions.text.isEmpty, !isCaptioned {
                 isCaptioned = true  // usually its text is there by then
                 log("captions")
@@ -193,7 +196,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         listener.check()
         microphone.isComparing = listener.isListening
         let isVoice = microphone.isVoice && -spokeAt.timeIntervalSinceNow > 0.8  // else it is Claude's own
-        act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, at: now))
+        if state.talk == .speaking { talkedAt = now }
+        job.update(isWorking: state.isWorking, talkStart: startedTalking, talkEnd: talkedAt, at: now)
+        if job.isOpen, flow.isOpen, calledAt < jobAt, !isVoice, state.talk != .speaking { act(flow.close()) }  // from now on only its name
+        act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, hasJob: job.isOpen, at: now))
         silencer.isOn = (flow.isSilent || listener.isSpeaking) && state.talk != .off  // never two voices
         microphone.isTalkedOver = state.talk == .speaking && !silencer.isOn
         if startedTalking == tickedAt { wasSilent = flow.isSilent }
@@ -214,7 +220,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             switch action {
             case .startCall: session.startCall()
             case .hangUp: session.hangUp()
-            case .chime: Chime.play(); popup.isFollowing = false
+            case .chime: Chime.play(); (popup.isFollowing, popup.hasSpoken) = (false, false)
             case .failed: session.hangUp(); tell("The call did not start. Say \u{201C}Claude\u{201D} to try again")
             case .openEars, .closeEars: break  // keepEars does it, and repeats it if a key press got lost
             }
@@ -257,7 +263,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func workEnded() {
         hidesWork = false
         permissions.workEnded()
-        if !report.isEmpty { untold = report; flow.expectResult() }
+        if !report.isEmpty { untold = report; job.done(at: reportedAt); flow.expectResult() }
         report = ""
     }
 
@@ -267,7 +273,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var wasSilent = false  // when it began to talk the last time
     private func checkUntold(_ state: Session.State) {
         guard !untold.isEmpty, !microphone.isPaused, state.talk != .speaking else { return }
-        if startedTalking > reportedAt {
+        if Job.isTold(reportedAt, startedTalking, talkedAt) {
             if wasSilent, startedTalking > dismissedAt {  // told while it was still silent for something else, so at least show it
                 (note, popup.hasMore) = (untold, true)
                 Chime.play()
@@ -279,6 +285,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard state.talk == .off || isQuiet else { return }
         (note, popup.hasMore) = (untold, true)
         if canTell { log("Claude did not tell it"); Chime.play() } else { macSays(untold) }
+        job.drop()
         untold = ""
     }
 
@@ -376,7 +383,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func draw(_ state: Session.State) {
-        popup.hasWork = state.isWorking
+        let hasWork = job.isOpen || state.hasAgents
+        popup.hasWork = hasWork
         let isVoice = microphone.isTalking && -spokeAt.timeIntervalSinceNow > 0.8
         if isVoice != popup.isVoice, flow.isOpen { log(isVoice ? "you talk" : "pause") }
         popup.isVoice = isVoice
@@ -385,14 +393,35 @@ final class Controller: NSObject, NSApplicationDelegate {
         else if stoppingSince != nil { popup.show(.stopping) }
         else if now < stoppedUntil { popup.show(.stopped) }
         else if let note { popup.show(.note, note) }
-        else if state.talk == .speaking, !flow.isSilent { popup.show(.speaking, spoken) }
+        else if state.talk == .speaking, !flow.isSilent { drawTalking() }
         else if flow.isOpen, talk == .connecting || talk == .off { drawLoading() }
-        else if flow.isOpen { popup.show(state.talk == .thinking ? .thinking : .listening) }
-        else if state.isWorking, !hidesWork { popup.show(.working) }
+        else if flow.isOpen, state.talk == .thinking, now - (thinksSince ?? now) > 1 { popup.show(.thinking) }
+        else if flow.isOpen {
+            if isVoice, microphone.isSaying { (popup.isFollowing, popup.hasSpoken) = (false, true) }  // now you do, so it is like after its name
+            popup.show(popup.isFollowing ? .following : .listening, popup.isFollowing ? spoken : "")
+        }
+        else if hasWork, !hidesWork { popup.show(.working) }
         else { popup.show(.hidden) }
+        thinksSince = state.talk == .thinking ? thinksSince ?? now : nil
         keys.set(.dismiss, on: flow.isOpen || state.talk == .speaking && !flow.isSilent)
         let isActive = flow.isOpen || state.isWorking || state.talk == .speaking || !permissions.waiting.isEmpty
         keys.set(.stop, on: isActive && !(keys.shortcuts[.stop]?.belongsToTerminals == true && isTerminalInFront))
+    }
+
+    /// Its first words do not get a screen when they only start a job: Working stays, or comes in their place.
+    private func drawTalking() {
+        if job.isOnlyStart(startedTalking, at: now) { if !hidesWork { popup.show(.working) }; return }
+        if spoken.isEmpty, now - startedTalking < 1, popup.state == .listening || popup.state == .working { return }  // it is not clear yet
+        popup.show(.speaking, spoken)
+    }
+
+    private var job = Job()
+    private var jobAt = 0.0, calledAt = 0.0, talkedAt = 0.0
+    private var thinksSince: Double?
+    private func gotJob() {
+        log("got a job")
+        (jobAt, hidesWork) = (now, false)
+        job.start(at: now)
     }
 
     /// From the name to the sound. It has heard you, but cannot listen yet.
@@ -400,7 +429,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         if popup.state != .connecting { (loadingSince, spokeEarly) = (now, false) }
         let seconds = now - loadingSince
         if seconds > 1.6, microphone.isTalking { spokeEarly = true }
-        popup.show(.connecting, spokeEarly ? "Wait for the sound" : seconds > 5 ? "Still connecting" : "")
+        popup.show(.connecting, spokeEarly ? "Wait for the sound" : seconds > 5 ? "Still getting ready" : "")
     }
     private var loadingSince = 0.0
     private var spokeEarly = false

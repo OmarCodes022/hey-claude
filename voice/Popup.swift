@@ -4,7 +4,7 @@ import SwiftUI
 /// The small pill at the bottom of the screen: what is going on, and a button for everything you can say.
 @MainActor
 final class Popup: ObservableObject {
-    enum State { case hidden, connecting, listening, thinking, speaking, working, stopping, stopped, asking, note }
+    enum State { case hidden, connecting, listening, following, thinking, speaking, working, stopping, stopped, asking, note }
     enum Button: String { case dismiss = "Dismiss", stop = "Stop", yes = "Yes", no = "No", show = "Show" }
 
     @Published fileprivate(set) var state = State.hidden
@@ -13,6 +13,7 @@ final class Popup: ObservableObject {
     @Published var isVoice = false  // you are talking
     @Published var timeLeft = 1.0  // of the seconds you have to start talking
     @Published var yours = ""  // your last words, as it understood them
+    @Published var hasSpoken = false  // you, since it began to listen
     @Published var isFollowing = false  // it listens because it just talked, so there was no sound
     var trail = Trail()
     var keys: [Button: String] = [:]  // the shortcuts, to show while the mouse is here

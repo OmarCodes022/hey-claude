@@ -10,6 +10,7 @@ final class Transcript {
     private var timer: Timer?
     var onTalk: (_ byClaude: Bool, _ text: String) -> Void = { _, _ in }
     var onText: (String) -> Void = { _ in }
+    var onJob: () -> Void = {}  // the voice handed something over to the session
 
     /// Only what is new from now on.
     func follow(_ id: String) {
@@ -50,6 +51,8 @@ final class Transcript {
                 if part.hasPrefix("User (voice): ") { onTalk(false, String(part.dropFirst(14))) }
                 if part.hasPrefix("Claude (voice): ") { onTalk(true, String(part.dropFirst(16))) }
             }
+        } else if entry["type"] as? String == "user", let text = (entry["message"] as? [String: Any])?["content"] as? String {
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") { onJob() }  // the rest are notes of Claude Code
         } else if entry["type"] as? String == "assistant",
                   let message = entry["message"] as? [String: Any], message["model"] as? String != "<synthetic>",  // not said by Claude
                   let blocks = message["content"] as? [[String: Any]] {
