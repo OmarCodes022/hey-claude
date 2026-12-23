@@ -12,7 +12,7 @@ struct Flow {
     static let usual = 4.0
     static let patience = 12.0  // seconds for a call to start
     static let idle = 120.0  // before the call ends by itself
-    static let longest = 30.0  // of sound that never becomes a sentence
+    static let longest = 30.0  // of sound without a single pause. Nobody talks like that, so it is noise
 
     /// Seconds to start talking. With 0 it stops listening as soon as it stops talking, and you always say the name.
     var wait = usual
@@ -26,6 +26,7 @@ struct Flow {
     private var talk = Talk.off
     private var closesAt: Double?
     private var openedAt = 0.0
+    private var pausedAt = 0.0
     private var quietSince = 0.0
     private var chimeDue = false
     /// What it says now is not wanted: do not let it be heard.
@@ -87,7 +88,8 @@ struct Flow {
             }
             if isDismissed, now >= quietUntil { isDismissed = false }
             if isOpen, let end = closesAt {
-                if isVoice, now - openedAt < Self.longest { closesAt = max(end, now + (wait > 0 ? wait : Self.usual)) }  // a pause gets all of it
+                if !isVoice { pausedAt = now }
+                if isVoice, now - max(pausedAt, openedAt) < Self.longest { closesAt = max(end, now + (wait > 0 ? wait : Self.usual)) }  // a pause gets all of it
                 if now >= closesAt! { actions += close() }
             }
         }
