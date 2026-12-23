@@ -33,6 +33,14 @@ final class Playback {
         if !playing.isEmpty, !speaker.isEmpty, !start() { stop() }
     }
 
+    /// The last second of it, or nothing while it is quiet.
+    func latest() -> [Float]? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard played.count >= WakeNet.samples, vDSP.maximumMagnitude(played.suffix(WakeNet.samples)) > 0.001 else { return nil }
+        return Array(played.suffix(WakeNet.samples))
+    }
+
     /// How much this second of the microphone is like something that was just played, up to 1.
     func likeness(of heard: [Float]) -> Float {
         lock.lock()
