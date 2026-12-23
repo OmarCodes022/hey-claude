@@ -54,6 +54,9 @@ struct Flow {
         return close()
     }
 
+    /// The work is done, so what it says next is the result. That is for you, even right after you dismissed it.
+    mutating func expectResult() { if talk != .speaking { (isDismissed, quietUntil) = (false, 0) } }
+
     /// Also for a permission question, or another app that needs the microphone.
     mutating func close() -> [Action] {
         (chimeDue, isCut, closesAt) = (false, false, nil)

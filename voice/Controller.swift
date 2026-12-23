@@ -146,7 +146,9 @@ final class Controller: NSObject, NSApplicationDelegate {
         note = nil
         if popup.state == .working { hidesWork = true }
         if session.state.talk == .connecting { session.hangUp() }
-        act(flow.dismiss(at: now, for: spoken || flow.isOpen ? 4 : 0))  // it may still answer what you just said
+        // It may still say something about what came before. But not to hear a result would be as if the work had stopped.
+        act(flow.dismiss(at: now, for: untold.isEmpty && (spoken || flow.isOpen || session.state.isWorking) ? 4 : 0))
+        dismissedAt = now
         popup.dismiss()
     }
 
@@ -175,10 +177,10 @@ final class Controller: NSObject, NSApplicationDelegate {
     // What happens
 
     private func tick() {
-        let state = session.state
+        let state = session.state, tickedAt = now
         if state.talk == .speaking || listener.isSpeaking { spokeAt = .now } else { quietAt = .now }
         if state.talk == .speaking {
-            if -callSpokeAt.timeIntervalSinceNow > 0.3 { startedTalking = now; log("Claude talks") }
+            if -callSpokeAt.timeIntervalSinceNow > 0.3 { startedTalking = tickedAt; log("Claude talks") }
             if -callSpokeAt.timeIntervalSinceNow > 1.2 { isCaptioned = false; captions.begin() }  // a shorter pause belongs to it
             if -callSpokeAt.timeIntervalSinceNow > 0.5, -saidAt.timeIntervalSinceNow > 1.5 { said = "" }  // the words come a bit later
             callSpokeAt = .now
@@ -194,6 +196,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, at: now))
         silencer.isOn = (flow.isSilent || listener.isSpeaking) && state.talk != .off  // never two voices
         microphone.isTalkedOver = state.talk == .speaking && !silencer.isOn
+        if startedTalking == tickedAt { wasSilent = flow.isSilent }
         checkPermission(state)
         checkStopping(state)
         keepEars()
@@ -254,15 +257,24 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func workEnded() {
         hidesWork = false
         permissions.workEnded()
-        if !report.isEmpty { untold = report }
+        if !report.isEmpty { untold = report; flow.expectResult() }
         report = ""
     }
 
     /// The call tells you the result. But a call that started after the work did stays quiet about it, and there may be none.
     private var untold = ""
+    private var dismissedAt = 0.0
+    private var wasSilent = false  // when it began to talk the last time
     private func checkUntold(_ state: Session.State) {
         guard !untold.isEmpty, !microphone.isPaused, state.talk != .speaking else { return }
-        if startedTalking > reportedAt { return untold = "" }
+        if startedTalking > reportedAt {
+            if wasSilent, startedTalking > dismissedAt {  // told while it was still silent for something else, so at least show it
+                (note, popup.hasMore) = (untold, true)
+                Chime.play()
+                log("its result was not heard")
+            }
+            return untold = ""
+        }
         let isQuiet = state.talk == .listening && !microphone.isTalking && now - reportedAt > (isLate ? 6 : 15) && -callSpokeAt.timeIntervalSinceNow > 6
         guard state.talk == .off || isQuiet else { return }
         (note, popup.hasMore) = (untold, true)
