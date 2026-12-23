@@ -1,0 +1,71 @@
+# Claude Voice
+
+Claude, hands-free. Say "Claude" and talk. This small app starts Claude's own voice call, and decides when it listens.
+Everything else is Claude: it talks, thinks, and works with your accounts, apps, files, browser and sessions.
+
+## How it feels
+
+| Moment | Does it listen? |
+|---|---|
+| You say "Claude", or press its shortcut | Not yet. The pop-up fills up while the call starts, about 3 seconds. With a call open there is no wait |
+| You hear the sound, and it says "Go ahead" | Yes |
+| It talks | Yes, so you can interrupt. And for 4 seconds after |
+| It works | No. Talk to anyone you like |
+| It is done | It speaks up by itself, so the same |
+| It needs a permission | It asks once, for everything that waits. Say yes or no, or use the buttons |
+| Nothing happens for two minutes | The call ends by itself |
+| Another app records, such as a meeting | It lets go of the microphone at once |
+
+There are two ways out. They count only when they are all you say:
+
+| | Say | Press | Click |
+|---|---|---|---|
+| **Dismiss**: ends the talking or listening. Work goes on | "cancel", "never mind", "quiet", "shut up" | Its shortcut | Dismiss |
+| **Stop**: ends everything, background work too | "stop", "stop everything" | Its shortcut | Stop |
+
+There is one rule: **it listens while it talks, and for 4 seconds after. Any other time, say "Claude".** The edge of the pop-up is
+orange exactly while it hears you, and drains while you say nothing: that is the time you have left to start. The wave is your
+voice, as loud as the microphone hears it. A click on the pop-up is the same as saying "Claude". On a speaker that plays late, such as many wireless ones, it cannot listen while it talks.
+
+## Run
+
+    ./build.sh && open "../build/new/Claude Voice.app"
+    tests/run.sh
+
+Needs macOS 26, Apple's command line tools, and Claude Code with a Claude login.
+
+Settings are in `~/Library/Application Support/Claude Voice/settings.json`:
+
+| Name | Meaning | Without it |
+|---|---|---|
+| `folder` | Where Claude works. Claude Code has to trust it | your home folder |
+| `model`, `effort` | Which Claude, and how long it thinks | `sonnet`, `low` |
+| `permissions` | How much Claude asks: `auto`, `manual` and so on | `auto` |
+| `wake` | `claude` or `hey-claude` | `claude` |
+| `listen_seconds` | Seconds it listens after its name, and after it said something. `0`: always say the name | `4` |
+| `shortcuts` | `talk`, `dismiss` and `stop`, such as `{"talk": "f6", "stop": "off"}` | `control+option+c`, `escape`, `control+c` |
+
+A change of `shortcuts` or `listen_seconds` works right away, the others after a restart. A shortcut needs control, option or
+command, except escape and the F keys. Control with a letter is left to terminals while one is in front.
+
+The trained sound of the name is `claude.bin` in the same folder.
+
+## Parts
+
+| File | Does |
+|---|---|
+| `Flow` | Decides when the ears are open. Every situation is tested in `tests/` |
+| `Controller` | Joins the parts |
+| `Session`, `Terminal`, `Grid`, `Transcript` | An ordinary Claude in a hidden terminal: typing, and reading its screen and what is said |
+| `Microphone`, `WakeNet`, `Playback` | Hears the name, on this Mac only, and ignores it in videos |
+| `Listener` | Asks a permission question and hears your yes or no. Also on this Mac only |
+| `Command`, `Silencer` | What counts as dismiss or stop, and silence without hanging up |
+| `Permissions`, `HookServer` | Turns many permission questions into one |
+| `Speaker` | Whether a call can listen while it talks on the speaker in use. It never changes the speaker |
+| `Popup`, `Pill`, `Wave`, `Burst`, `MenuBar`, `ClaudeWindow`, `HotKeys`, `Chime` | What you see and press |
+
+## Good to know
+
+- The call sends your voice to Anthropic, but only while its ears are open. Hearing the name never leaves the Mac.
+- Claude refuses new work by voice while the Mac is locked. That is its own protection.
+- Its card for controlling a new Mac app has to be answered on the screen. The window then opens by itself.
