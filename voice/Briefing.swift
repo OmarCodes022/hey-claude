@@ -12,6 +12,8 @@ enum Briefing {
         - Names may be misheard. Match them with what exists.
         """
 
+    static func isReply(_ text: String) -> Bool { text.count < 30 && text.contains("Ready") }
+
     /// One line, because it is typed into the chat.
     static let voice = [
         "A note for the voice of my calls, from the Claude Voice app that I use.",

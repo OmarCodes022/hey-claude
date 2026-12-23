@@ -51,7 +51,8 @@ final class Transcript {
                 if part.hasPrefix("Claude (voice): ") { onTalk(true, String(part.dropFirst(16))) }
             }
         } else if entry["type"] as? String == "assistant",
-                  let blocks = (entry["message"] as? [String: Any])?["content"] as? [[String: Any]] {
+                  let message = entry["message"] as? [String: Any], message["model"] as? String != "<synthetic>",  // not said by Claude
+                  let blocks = message["content"] as? [[String: Any]] {
             let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: " ")
             if !text.isEmpty { onText(text) }
         }
