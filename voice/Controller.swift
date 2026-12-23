@@ -40,7 +40,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         popup.talk = { [weak self] in self?.log("clicked"); self?.called() }
         session.onSaid = { [weak self] byClaude, text in MainActor.assumeIsolated { self?.heard(byClaude, text) } }
         session.onReport = { [weak self] text in MainActor.assumeIsolated { self?.wrote(text) } }
-        session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text) } }
+        session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text, hasMore: true) } }
         microphone.onCall = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() } }
         microphone.onLevel = { [weak self] level in MainActor.assumeIsolated { self?.popup.trail.hear(Double(level)) } }
         microphone.onSound = { [weak self] sound, likeness in DispatchQueue.main.async { MainActor.assumeIsolated { self?.listener.hear(sound, likeness) } } }
@@ -163,7 +163,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func checkStopping(_ state: Session.State) {
         guard let since = stoppingSince else { return }
         if !state.isWorking { stoppingSince = nil; stoppedUntil = now + 1; log("stopped") }
-        else if now - since > 10 { stoppingSince = nil; tell("It did not stop. Show its screen to end it there") }
+        else if now - since > 10 { stoppingSince = nil; tell("It did not stop. Show its screen to end it there", hasMore: true) }
         else if now - stoppedAt > 2.5 { stoppedAt = now; if now - since > 2 { session.stopWork() } }
     }
     private var stoppedAt = 0.0
@@ -262,7 +262,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         if startedTalking > reportedAt { return untold = "" }
         let isQuiet = state.talk == .listening && !microphone.isTalking && now - reportedAt > (isLate ? 6 : 15) && -callSpokeAt.timeIntervalSinceNow > 6
         guard state.talk == .off || isQuiet else { return }
-        note = untold
+        (note, popup.hasMore) = (untold, true)
         if canTell { log("Claude did not tell it"); Chime.play() } else { macSays(untold) }
         untold = ""
     }
@@ -354,9 +354,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         menuBar.isPaused = new != nil || microphone.isPaused
     }
 
-    private func tell(_ text: String) {
+    /// hasMore: Claude's screen shows more about it.
+    private func tell(_ text: String, hasMore: Bool = false) {
         log(text)
-        note = text
+        (note, popup.hasMore) = (text, hasMore)
     }
 
     private func draw(_ state: Session.State) {

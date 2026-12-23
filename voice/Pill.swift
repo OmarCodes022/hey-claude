@@ -119,7 +119,7 @@ struct Pill: View {
         case .connecting, .listening, .thinking, .speaking: popup.hasWork ? [.dismiss, .stop] : [.dismiss]
         case .working: [.dismiss, .stop]
         case .asking: [.no, .yes]
-        case .note: [.show, .dismiss]
+        case .note: popup.hasMore ? [.show, .dismiss] : [.dismiss]
         default: []
         }
     }
