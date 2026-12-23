@@ -63,7 +63,7 @@ In `~/Library/Application Support/Claude Voice/settings.json`:
 
 | Name | Meaning | Without it |
 |---|---|---|
-| `folder` | Where Claude works. Claude Code has to trust it | your home folder |
+| `folder` | Where Claude works. Claude Code has to trust it, and does not remember that for your home folder | your home folder. The installer sets `~/Claude Voice` |
 | `model`, `effort` | Which Claude, and how long it thinks | `sonnet`, `low` |
 | `permissions` | How much it asks: `auto`, `manual`, or `bypassPermissions` for never | `auto` |
 | `while_locked` | `true`: also works while the Mac is locked | `false` |

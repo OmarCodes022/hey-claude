@@ -6,7 +6,7 @@
 Needs macOS 26, Apple's command line tools, and no other packages. The tests make no sound and need no Claude.
 
 `build.sh` signs with a certificate named "Claude Voice Local Signing" if you have one, so that macOS remembers its permissions
-after a new build. Without it, macOS asks again.
+after a new build. `../install.sh` makes one. Without it, macOS asks again.
 
 The trained sounds are not here. They belong in `~/Library/Application Support/Claude Voice/`: `claude.bin` for the name, and
 `claude-over.bin` for the name while Claude talks. Without the second, you have to be louder than Claude to interrupt it.

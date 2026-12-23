@@ -33,15 +33,24 @@ You can go on with something else while it works. It speaks up when it is done.
 - [Claude Code](https://code.claude.com), signed in with a Claude plan, and with its voice call. Type `/voice call` in Claude Code to see if you have it
 - Apple's command line tools: `xcode-select --install`
 
+Not sure? `./install.sh --check` looks at all of it and changes nothing.
+
 ## Install
 
 ```bash
 git clone https://github.com/OmarCodes022/claude-voice.git
 cd claude-voice
-voice/build.sh && open "build/new/Claude Voice.app"
+./install.sh
 ```
 
-macOS asks for the microphone, and for the sound of other apps, so that a video cannot call it.
+It checks your Mac first and tells you what is missing. Then it builds the app, puts it into Applications and opens it. Three
+questions come up that only you can answer:
+
+1. **Microphone:** to hear its name, and you
+2. **Sound of other apps:** so that a video cannot call it, and to show what Claude says
+3. **Trust the folder** `Claude Voice` in your home folder, where Claude works
+
+To update, run `git pull && ./install.sh`. To take everything away again, run `./install.sh --remove`.
 
 > **Not ready for everyone yet.** The trained sound of its name is not part of this repository. Until there is one for every
 > voice, start it with `Control-Option-C` or a click on the burst in the menu bar.
