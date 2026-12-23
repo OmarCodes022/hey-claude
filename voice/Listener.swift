@@ -1,0 +1,112 @@
+import AVFoundation
+import Speech
+
+/// Asks a question out loud, and listens for a plain yes or no. All of it stays on this Mac.
+@MainActor
+final class Listener: NSObject, AVSpeechSynthesizerDelegate {
+    private nonisolated static let yes: Set = ["yes", "yeah", "yep", "yup", "sure", "okay", "ok", "fine", "allow", "allow it", "go ahead", "do it",
+                                   "approve", "that's fine", "it's fine", "of course", "absolutely"]
+    private nonisolated static let no: Set = ["no", "nope", "nah", "don't", "deny", "stop", "cancel", "never", "not now", "no way", "refuse"]
+
+    private let voice = AVSpeechSynthesizer()
+    private let transcriber = SpeechTranscriber(locale: Locale(identifier: "en-US"), transcriptionOptions: [],
+                                                reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+    private var given = 0.0, from = 0.0  // seconds of sound so far, and where this turn began
+    private lazy var analyzer = SpeechAnalyzer(modules: [transcriber])
+    private var input: AsyncStream<AnalyzerInput>.Continuation?
+    private var converter: AVAudioConverter?
+    private var format: AVAudioFormat?
+    private var onAnswer: ((Bool) -> Void)?
+    private(set) var isListening = false
+    private var written = "", unsure = ""
+    private var changedAt = Date.distantPast
+    var isAsking: Bool { onAnswer != nil }
+    var isSpeaking: Bool { voice.isSpeaking }
+
+    func start() async throws {
+        voice.delegate = self
+        if let download = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) { try await download.downloadAndInstall() }
+        format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])
+        let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
+        self.input = input
+        let context = AnalysisContext()
+        context.contextualStrings[.general] = ["yes", "no", "go ahead", "not now"]
+        try await analyzer.setContext(context)
+        try await analyzer.start(inputSequence: stream)
+        for try await result in transcriber.results where result.range.start.seconds >= from - 0.05 {  // older words are not for this
+            hear(String(result.text.characters), isFinal: result.isFinal)
+        }
+    }
+
+    func ask(_ question: String, then onAnswer: @escaping (Bool) -> Void) {
+        self.onAnswer = onAnswer
+        say(question)
+    }
+
+    private func listen() {
+        (written, unsure, from, isListening) = ("", "", given, true)
+        changedAt = .now
+    }
+
+    /// Finishes what it was hearing, so that nothing of it is left for the next time.
+    private func rest() {
+        isListening = false
+        Task { try? await analyzer.finalize(through: nil) }
+    }
+
+    func say(_ text: String) {
+        if isListening { rest() }
+        voice.stopSpeaking(at: .immediate)
+        let words = AVSpeechUtterance(string: text)
+        words.voice = Self.best
+        voice.speak(words)
+    }
+
+    func stop() {
+        onAnswer = nil
+        if isListening { rest() }
+        voice.stopSpeaking(at: .immediate)
+    }
+
+    private static let best = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en-") && !$0.voiceTraits.contains(.isNoveltyVoice) }
+        .max { ($0.quality.rawValue, $0.name == "Samantha" ? 1 : 0) < ($1.quality.rawValue, $1.name == "Samantha" ? 1 : 0) }
+
+    /// Only after the question, or it would hear itself.
+    nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish _: AVSpeechUtterance) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.3))
+            if isAsking, !isListening, !voice.isSpeaking { listen() }
+        }
+    }
+
+    /// The sound of the microphone, at any time.
+    func hear(_ buffer: AVAudioPCMBuffer) {
+        guard isListening, let format else { return }
+        if converter?.inputFormat != buffer.format { converter = AVAudioConverter(from: buffer.format, to: format) }
+        guard let converter, let converted = Microphone.convert(buffer, with: converter, to: format) else { return }
+        given += Double(converted.frameLength) / format.sampleRate
+        input?.yield(AnalyzerInput(buffer: converted))
+    }
+
+    private func hear(_ text: String, isFinal: Bool) {
+        if isFinal { (written, unsure) = (written + text, "") } else { unsure = text }
+        changedAt = .now
+    }
+
+    /// Call this often. The answer counts once nothing follows it, since "yes" can go on as "yes, but not that one".
+    func check() {
+        guard isListening, let onAnswer, -changedAt.timeIntervalSinceNow > 0.7, let answer = Self.meaning(of: written + unsure) else { return }
+        stop()
+        onAnswer(answer)
+    }
+
+    /// Only a short, plain answer counts. Anything longer may not be meant for this.
+    nonisolated static func meaning(of text: String) -> Bool? {
+        let words = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").filter { $0.isLetter || $0 == " " || $0 == "'" }
+            .split(separator: " ").map(String.init).filter { !["claude", "please", "um", "uh", "oh", "hey"].contains($0) }
+        guard !words.isEmpty, words.count <= 5 else { return nil }
+        let parts = [words.joined(separator: " "), words.prefix(3).joined(separator: " "), words.prefix(2).joined(separator: " "), words[0]]
+        if parts.contains(where: no.contains) || words.contains("don't") || words.contains("not") { return false }
+        return parts.contains(where: yes.contains) ? true : nil
+    }
+}
