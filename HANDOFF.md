@@ -14,7 +14,7 @@ Written on 23 December 2026. Read this first, then `voice/README.md`. `PLAN.md` 
 
 ## The behaviour that was agreed
 
-1. **One rule:** it listens for 4 seconds after its name, and after it talked. Any other time, say "Claude", also to interrupt it.
+1. **One rule:** it listens for 4 seconds after its name, and after its answer. While it works, only its name opens the ears. Any other time, say "Claude", also to interrupt it.
    While it talks nothing else stops it, on every speaker: the user found it annoying that any sound could. Every pause gets the full 4
    seconds again. No guessing what was a question, or whether somebody is still there. Predictable beats clever.
 2. "Claude", then a loading pop-up at once, then the ding, then talk. What is said before the ding is lost. With a call open
@@ -22,8 +22,10 @@ Written on 23 December 2026. Read this first, then `voice/README.md`. `PLAN.md` 
 3. Closing its ears is not hanging up. The call ends after 2 quiet minutes, and the session stays.
 4. **Dismiss** = leave me alone, work goes on: "cancel", "never mind", "quiet", "shut up". **Stop** = end everything, also
    background agents: "stop", "stop everything". By voice, shortcut and click. They count only when they are all that is said.
-5. Pop-up: the orange edge means it hears you, and drains as the time runs out. The wave is the real microphone level. A click on
-   the pill is the same as "Claude". A click elsewhere does nothing. Hovering shows everything and the shortcuts.
+5. Pop-up, as few screens as possible, because many short ones felt buggy: Go ahead, I hear you, Working until it tells the result,
+   its answer, and a small "Still listening". Thinking only after a second, in the shape of Working. No countdown on Working, no
+   Stop while listening. The orange edge means it hears you. A click on the pill is the same as "Claude". Hovering shows
+   everything. **Draw a change for the user before building it, and change nothing they did not ask for.**
 6. Permissions by voice are a must, grouped into one question. The user would rather have none.
 7. Nothing for the Echo or any other device, and the app never changes the Mac's speaker. That is the audio router project.
 8. Options belong in the settings, later in the real app, never in the pop-up.
