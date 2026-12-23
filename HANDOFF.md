@@ -7,7 +7,8 @@ Written on 23 December 2026, 19:05. Read this first, then `voice/README.md`. `PL
 - The old Python version was thrown out as a design. The new app is `voice/`, about 2,500 lines of Swift, and it is running.
 - **Claude Code's own voice call does the talking, thinking and working.** Our app hears the name, starts the call in a hidden
   terminal, and decides when the call may listen.
-- **Committed on this Mac only, nothing is pushed and there is no remote.** The new app is on `feat/voice-call`, on top of the last
+- **Committed on this Mac only, nothing is pushed and there is no remote.** The new app is on `feat/voice-call`, then
+  `feat/one-voice`, `feat/briefing` and `feat/access-switches`, each on top of the one before. The first is on top of the last
   old version on `feat/orchestrator`. The old code is still in the tree.
 - The diagram the user knows: `docs/how-it-works.html`, private artifact https://claude.ai/artifact/LEcP8wJEB8hrjC6jWxvAPS
   (slug `9bc41bb8-2147-437e-9409-06dee5c12531`). Update both together. All pop-up states: `docs/popup-states.png`.
@@ -54,6 +55,14 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 - The last fixes, live: Dismiss closes at once under the mouse and silences a late reply, and the full 4 seconds after a pause
   (the pause was measured once in a test: exactly 4.0).
 - Clicks, hovering, the ripple, and pressing the shortcuts. No tool here can do that.
+- Voices: Claude's voice asks for both kinds of permissions by itself (tested), our own ears take the yes or no. The Mac's voice
+  is only the backup: 3 s of silence at a permission, 6 s at a result. A call that starts after the work did never tells its
+  result, so starting one for that does not work. While the Mac is locked, Claude Code refuses work by voice.
+- Briefing: the voice of a call sees no system prompt and no hook text, only the chat (tested with code words). So `Session` types
+  `Briefing.voice` into the chat at the start, and again after 20 things said. It shortens how he talks. That approvals happen
+  "in the app" is a fixed rule of his: three wordings did not change it.
+- Switches in the menu, both off: full access (`bypassPermissions`) and working while locked (`voiceRequestsWhileLocked`). The
+  user asked for both on, and turns them on by hand. Never tested switched on: the accept screen of Claude Code, and what happens on no.
 - System audio permission: macOS may ask once more after the signing. The microphone was proven to stay allowed.
 - Mac control inside a call. It worked in a hidden terminal without one, and each new app needs a click by the user.
 - `listen_seconds: 0` on the real app, long work, and what calls take from the usage limits.
