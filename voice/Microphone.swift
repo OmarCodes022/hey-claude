@@ -43,6 +43,9 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     /// Somebody is talking, or was a moment ago. Also when it cannot know yet, right after the microphone changed.
     var isVoice: Bool { isTalking || levels.count < 19 }
     var isTalking: Bool { -loudAt.timeIntervalSinceNow < 0.7 }
+    /// Words, and not only a short sound or the end of what Claude said: half of the last 0.8 seconds were loud.
+    var isSaying: Bool { loud.filter { $0 }.count >= 5 }
+    private var loud: [Bool] = []
 
     /// Its name, when nothing has come out of it for three seconds. A room is never perfectly silent.
     var dead: String? { session != nil && Self.uptime - aliveAt > 3 ? AVCaptureDevice.default(for: .audio)?.localizedName ?? "the microphone" : nil }
@@ -153,6 +156,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         levels = levels.suffix(37) + [max(level, 1e-6)]
         let above = 20 * log10(levels.last! / levels.min()!)
         loudFor = above > 12 ? loudFor + 1 : 0
+        loud = loud.suffix(9) + [above > 12]
         if loudFor >= 2 { loudAt = .now }
         DispatchQueue.main.async { [onLevel] in onLevel(min(1, max(0, (above - 6) / 24))) }
     }
