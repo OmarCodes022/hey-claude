@@ -54,6 +54,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             controller.microphone.playback.follow()
             controller.microphone.check()
             controller.checkOtherApps()
+            controller.checkMicrophone()
             controller.checkSpeaker()
         }
         Task {
@@ -86,6 +87,7 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     private func called() {
         guard !microphone.isPaused else { return tell("Another app is using the microphone") }
+        if let deafness { return tell(deafness) }
         note = nil
         if askedAt != nil {  // first the question that is waiting
             Chime.play()
@@ -316,8 +318,18 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard isPaused != microphone.isPaused else { return }
         log(isPaused ? "microphone is used by \(recording)" : "listening again")
         microphone.isPaused = isPaused
-        menuBar.isPaused = isPaused
+        menuBar.isPaused = isPaused || deafness != nil
         if isPaused { act(flow.close()); session.hangUp() }
+    }
+
+    /// For example with the lid closed, which turns off the Mac's own microphone.
+    private var deafness: String?
+    private func checkMicrophone() {
+        let new = microphone.dead.map { "No sound comes from \($0). Is the lid closed, or is it muted?" }
+        guard (new == nil) != (deafness == nil) else { return }
+        if let new { tell(new) } else { log("it hears again"); if note == deafness { note = nil } }
+        deafness = new
+        menuBar.isPaused = new != nil || microphone.isPaused
     }
 
     private func tell(_ text: String) {
