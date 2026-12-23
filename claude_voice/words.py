@@ -45,6 +45,7 @@ HEY = re.compile(rf"\b(?:hey|hay|hi|ey|he)[,.]?\s+(?:{EXACT}|{LOOSE})\b{AFTER_NA
 SOUNDS_LIKE = re.compile(rf"\s*{FILLER}(?:[ckgpfb]l\w+|l[aou]\w*|cr\w+){AFTER_NAME}", _flags)
 
 FAINT = r"(?:loads?|loud|dude|bloods?|floats?|clat|clot)"  # the name from far away, only trusted right before "send"
+HANGING = re.compile(r"(?:,|\b(?:the|a|an|to|my|your|and|or|but|of|for|with|that|because|if|so|um|uh|like|is|in|on|at|from))[.\u2026]*$", re.I)
 NAMED_END = re.compile(
     rf"(?:^|[\s,.!?])(?:{EXACT}|{LOOSE}|{FAINT})[,.]*\s+"
     rf"(?:(?P<cancel>{CANCEL})|{SEND}|song|and|end|then|set)(?: it| that)?[.!?]*$", _flags)
@@ -71,6 +72,20 @@ def sounds():
 def without_end(text):
     """The request without the "send" at its end, however that was written down."""
     return HEARD_END.sub("", text)
+
+
+def goes_on(text):
+    """Whether a sentence is clearly not finished, such as "tell him that the"."""
+    return bool(HANGING.search(text))
+
+
+def after_echo(text, own):
+    """What someone said after Claude's own last words, which the microphone can still hear."""
+    said, last = re.findall(r"\w+", own.lower())[-20:], list(re.finditer(r"\w+", text))
+    blocks = SequenceMatcher(None, said, [word[0].lower() for word in last], autojunk=False).get_matching_blocks()
+    # Only its very last words: someone can also answer with words from the question.
+    ends = [b.b + b.size for b in blocks if b.size >= 2 and b.a + b.size >= len(said) - 2 or b.size and len(last) == 1 and b.a == len(said) - 1]
+    return text[last[ends[-1] - 1].end():].lstrip(" ,.!?") if ends else text
 
 
 def talks_about(text):

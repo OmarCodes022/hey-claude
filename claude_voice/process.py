@@ -21,9 +21,11 @@ class ClaudeProcess:
         ]
         self.process = None
         self.session_id = None
+        self.cancelled = False
 
     def ask(self, text, timeout=60):
-        """Send one turn and return every event up to its result."""
+        """Send one turn and return every event up to its result. timeout can be a function, if it depends on what happens."""
+        self.cancelled = False
         if not self.process or self.process.poll() is not None:
             self._start()
         message = {"type": "user", "message": {"role": "user", "content": text}}
@@ -33,13 +35,18 @@ class ClaudeProcess:
         except OSError as error:
             self.stop()
             raise ClaudeError("Claude stopped unexpectedly") from error
-        return self._read_turn(time.monotonic() + timeout)
+        return self._read_turn(time.monotonic(), timeout if callable(timeout) else lambda: timeout)
 
     def stop(self):
         process, self.process = self.process, None  # it can be stopped from two sides at once
         if process:
             process.kill()
             process.wait()
+
+    def cancel(self):
+        """End the turn that is going on. The next one still remembers what came before."""
+        self.cancelled = True
+        self.stop()
 
     def renew(self):
         """Forget everything, and be ready for the next turn."""
@@ -63,12 +70,14 @@ class ClaudeProcess:
             lines.put(line)
         lines.put(None)
 
-    def _read_turn(self, deadline):
+    def _read_turn(self, started, limit):
         events = []
         while True:
             try:
-                line = self.lines.get(timeout=max(0, deadline - time.monotonic()))
+                line = self.lines.get(timeout=0.5)
             except queue.Empty:
+                if time.monotonic() - started < limit():
+                    continue
                 line = None
             if line is None:
                 self.stop()

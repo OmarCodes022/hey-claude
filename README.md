@@ -5,16 +5,23 @@ A small, always-running "brain" works out what you mean, and picks one of these:
 
     you speak -> ears -> clear music command? -> done at once, no AI
                       -> plain yes or no?     -> answers the permission it just read out
-                      -> everything else      -> brain, which answers or gives it to
-                                                  |- do           the general helper: commands, files, web, sessions
-                                                  |- task         one owner for a whole job, with apps, sessions and commands
-                                                  |- app          Hands: any app, by its button names
-                                                  |- mac          the "Mac control" session: screen and websites
-                                                  |- send         a session you already have
-                                                  |- new_session  only when asked, or for long work
+                      -> everything else      -> the brain
 
-The helper has ordinary tools, not one feature per question. Looking is free. What changes something is asked out loud
-first. Sessions it starts itself all run in `jobs/`, and ones you ask for in a folder run there.
+The brain is always free again within seconds. It answers quick things itself and gives the rest away as jobs. Each
+result comes back to it, and then it decides what is next. There are no rules for single cases, only tools:
+
+| Tool | What it is |
+|---|---|
+| `look`, `folders`, `sessions`, `read_session` | See files, projects and Claude sessions, without changing anything |
+| `hands` | Any Mac app, by the names of its buttons |
+| `mac_control` | The "Mac control" session, which sees the screen and uses websites |
+| `ask_session` | Any session you have, and its answer |
+| `helper` | A Claude with commands, files and the web, for one task |
+| `start_session` | A session of its own for complex work, in `jobs/` or in a project |
+| `music`, `open` | Done at once |
+
+Helpers and new sessions get the same tools. With each answer the brain also says whether the conversation goes on. If
+so, it keeps listening: just talk, without the name and without "send". Otherwise call it again.
 
 ## Talking to it
 
@@ -28,7 +35,7 @@ first. Sessions it starts itself all run in `jobs/`, and ones you ask for in a f
 | "stop everything", or Escape | Ends the work too, and drops the messages behind it |
 | "Claude ..." while it talks | Stops it talking, and starts your next request |
 | "Turn on dark mode", "write a note" | Done in the app by pressing its buttons. It asks before anything that sends, deletes or buys |
-| Anything else: "will it rain?", "what did the Area session ask me?", "rename these files" | The general helper does it |
+| Anything else: "will it rain?", "what did the Area session ask me?", "rename these files" | It picks its own tools for it |
 | Anything that needs eyes, or work on websites | Goes to the "Mac control" session in the Claude app |
 | "Claude, next song", "pause", "louder", "volume 40", "what's playing?", "play Hips Don't Lie", "play my liked songs", "video mode" | Happens right away, in any app, with no "send" |
 | Control-Option-C, or a click on the menu bar burst | Starts listening without saying "Claude" |
@@ -46,10 +53,9 @@ Needs macOS 26+, Apple's command line tools, Python 3.12+ and Claude Code logged
 
 - **Speaker:** `state/settings.json`, for example `{"speaker": "Kitchen"}`. It is read before every
   sentence and matches the start of the speaker's name. Without it, macOS uses its own output.
-- **Helper model:** `"helper_model"` in the same file, to use a stronger Claude than Haiku.
+- **Models:** `"brain_model"` and `"helper_model"` in the same file. Both are Sonnet without it.
 - **Wake word:** `"wake": "claude"` or `"hey claude"` in the same file. You can also ask for it out loud.
 - **Names** that it should recognise: `"names": ["Sam", "Weekend plans"]` in the same file.
-- **City** for the weather: `"city"` in the same file. Without it, the city of the Mac's time zone.
 - **Mac control:** make a session with this name in the Claude app, or set `"mac_session"` to another name.
 - **New sessions** run in `jobs/`. Claude Code has to trust this folder first.
 - **Permissions and finished messages** need `hooks/voice_hook.py` set as a `PermissionRequest` hook
@@ -64,17 +70,15 @@ Needs macOS 26+, Apple's command line tools, Python 3.12+ and Claude Code logged
 | `ears.py`, `words.py` | Find "Claude", "send" and "cancel" in the live text, also when misheard |
 | `conversation.py` | Keeps ears, brain, voice and pop-up in step |
 | `learn.py` | Learns how you say "Claude", "send" and "cancel" from recordings |
-| `brain.py` | Decides what you mean, always as JSON |
-| `app.py` | Carries out the decision |
+| `brain.py` | The mind: talks with you, hands out jobs, and goes on when results come in |
+| `app.py` | Brings your words and the results to the brain, and holds permissions |
 | `media.py`, `music_app.py` | Control what is playing, and find songs in YouTube Music |
 | `hands.py`, `hands-app/` | Read and press things in other apps. Needs the Accessibility switch once |
 | `pilot.py` | Uses any app through the hands: Haiku reads the button names and picks |
-| `helpers.py` | Runs whoever the brain picked |
-| `helper.py` | The general helper, a Claude with commands, files and the web |
 | `consent.py` | Skips a question when you already asked for that step. Deleting and paying are always asked |
-| `bin/act` | Lets the task owner use apps and sessions |
+| `tools.py`, `toolbox.py`, `bin/tools` | The tools, for any Claude, and what each one does |
+| `jobs.py`, `agent.py` | Work beside the conversation, and the helper |
 | `bin/look` | Runs a command in a box where it can only look, so it needs no permission |
-| `bin/facts`, `weather.py` | Show the helper sessions and the weather |
 | `voice.py` | Speaks, one sentence at a time |
 | `sessions.py`, `courier.py` | List, open, start and message sessions |
 | `approvals.py`, `server.py` | Hold permission requests until you answer |

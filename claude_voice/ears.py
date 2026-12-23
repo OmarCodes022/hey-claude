@@ -4,10 +4,11 @@ Two recognizers feed this. The accurate one rewrites each segment while you spea
 a pause. The quick one is rough, so it mostly just opens the pop-up. Waiting for "final" can take seconds, so
 "send" and "cancel" also count once nothing has changed for a moment.
 """
+import re
 import time
 
 from .overtalk import Overtalk, plain_words
-from .words import ALONE, EVERYTHING, LAST_WORD, NAME, SOUNDS_LIKE, STOP, find_end, find_name, find_wake, matching_end, quick_calls, split_next, talks_about, without_end
+from .words import ALONE, EVERYTHING, LAST_WORD, NAME, SOUNDS_LIKE, STOP, find_end, find_name, find_wake, matching_end, quick_calls, split_next, talks_about, without_end, after_echo, goes_on
 
 SETTLED = 0.5  # seconds without change before "Claude, send" counts
 FINAL = float("inf")  # quiet for good
@@ -19,6 +20,9 @@ QUIET = 1.2  # seconds without text before the name, so the next word has to be 
 UNSURE_PAUSE = 15  # the same, if no recognizer ever heard the name: people may just be talking
 UNSURE_TIMEOUT = 60
 EMPTY_TIMEOUT = 8  # woke up, but nothing was said
+FOLLOW_WAIT = 7  # seconds to wait for an answer in a conversation
+FOLLOW_DONE = 1.8  # seconds of quiet that end it
+FOLLOW_LONG = 4  # the same, if the sentence is clearly not finished
 LATE = 2  # seconds after Claude spoke in which the sound of its own name can still arrive
 LAST_WORDS = 8  # as many as it can say in that time
 ECHO = 4  # seconds after Claude spoke in which its own words can still arrive
@@ -35,6 +39,7 @@ class Ears:
     def __init__(self, on_change, on_submit, on_cancel, on_stop, is_instant, clock=time.monotonic,
                  on_bare=lambda text: False, on_pause=lambda paused: None, on_interrupt=None):
         self.on_interrupt = on_interrupt or on_stop  # someone began to talk, so only be quiet
+        self.expects = False
         self.hushed_at = float("-inf")  # when "stop" was said. "everything" may still follow
         self.on_bare = on_bare  # takes what was said without "Claude", and returns True if it was an answer
         self.on_change, self.on_submit, self.on_cancel = on_change, on_submit, on_cancel
@@ -53,6 +58,7 @@ class Ears:
         self.listening = False
         self.early = False  # only the quick recognizer heard "Claude" so far
         self.sent_at = None  # when the sound of "send" was noticed
+        self.follow = False  # opened by itself, because the conversation goes on
         self.by_sound = False  # woken by the sound of the name
         self.sure, self.woken_at = True, 0
         self.interrupted = False  # what is heard still starts with other talk, or with what Claude was saying
@@ -62,8 +68,10 @@ class Ears:
         self.bare = ""
         self.last_heard = self.last_change = self.clock()
 
-    def set_speaking(self, speaking, words=""):
-        """While Claude talks, only its name or a stop counts. The microphone also hears Claude itself."""
+    def set_speaking(self, speaking, words="", expects=False):
+        """While Claude talks, only its name or a stop counts. The microphone also hears Claude itself. If it expects an
+        answer, that can come before it has finished."""
+        self.expects = expects
         self.bare = ""  # said before this, so it answers nothing
         if speaking:
             self.over.start(words)
@@ -78,6 +86,10 @@ class Ears:
     def hear(self, text, final, rest=None):
         """rest is what came after the sound of the name, if that was noticed."""
         text = text.strip()
+        if self.follow and self.clock() - self.quiet_since < ECHO:
+            text = after_echo(text, self.over.own_text)
+            if not text:
+                return
         if self.clock() - self.hushed_at < ECHO and EVERYTHING.search(text):
             self.hushed_at = float("-inf")
             self.on_stop(True)
@@ -171,7 +183,8 @@ class Ears:
         self._interrupt(text)
         if self.trim:
             self.trim = not final
-            return self.over.theirs(text) or text, 0
+            rest = self.over.theirs(text) or text
+            return "" if self.parts and rest in self.parts[0] else rest, 0
         if not self.interrupted:
             return text, 0
         start = find_name(text, self._own())
@@ -190,7 +203,7 @@ class Ears:
             return
         said = self.over.request() if self.over.paused_at is not None else ""
         ended = said and (find_end(text) or ALONE.match(text))  # held for this, so "Lord, send" is clear enough
-        if ended or find_name(text, self.over.own_text) is not None and not self._is_own_name(text):
+        if ended or said and self.expects or find_name(text, self.over.own_text) is not None and not self._is_own_name(text):
             self.speaking, self.interrupted = False, not said
             self.after_name, self.unclear = set(), ""
             self.over.paused_at = None
@@ -199,6 +212,7 @@ class Ears:
             self.on_interrupt()
             if said:  # the name came after the request, as in "What time is it? Claude, send."
                 self.listening, self.early, self.parts, self.trim = True, False, [said], True
+                self.follow = self.expects
                 self.on_change(said)
 
     def _take(self, text, final, changed):
@@ -342,6 +356,10 @@ class Ears:
                 return self.cancel(quiet=True)
         if not self.listening:
             return
+        if self.follow:
+            waiting = FOLLOW_WAIT if not self._join() else FOLLOW_LONG if goes_on(self._join()) else FOLLOW_DONE
+            if quiet >= waiting:
+                return self.submit(final=not self.tail) if self._join() else self.cancel(quiet=True)
         if self.sent_at and self._join() and quiet >= SETTLED and self.clock() - self.sent_at >= SETTLED:
             return self._finish("send", without_end(self._join()), final=not self.tail)
         if quiet >= SETTLED and self.is_instant(self._join(), quiet):
@@ -374,16 +392,29 @@ class Ears:
 
     # What you can also do by hand
 
-    def open(self):
-        """Start listening without hearing "Claude"."""
+    @property
+    def engaged(self):
+        """In the middle of a request, and not only waiting whether one comes."""
+        return self.listening and not (self.follow and not self._join())
+
+    def open(self, follow=False):
+        """Start listening without hearing "Claude". With follow it is an answer to what was just said: that needs no
+        "send", and if nothing comes it closes again."""
         if not self.listening:
+            self.follow = follow
             self.listening, self.parts = True, [""]
             self._use_up()
+            if follow:
+                self.used = 0  # the answer can already have begun. What Claude said before it is cut off by its words
             self.last_heard = self.last_change = self.clock()
             self.on_change("")
 
     def submit(self, final=False):
         request = self._join().strip(" ,")
+        if self.follow:
+            request = request[(find_wake(request) or 0):] if find_wake(request) in range(1, 14) else request
+            if re.fullmatch(r"(?:stop|that's all|nothing|never ?mind)[.!]?", request, re.I):
+                return self.cancel(quiet=True, final=final)
         if not final:
             self._use_up()
         self._reset()

@@ -39,6 +39,8 @@ class Conversation:
         self.sounds = None  # what the app listens for
         self.asked = None  # the request on screen
         self.read_out = None, 0  # the last request that was said out loud, and when
+        self.open_after = None  # the sentence after which the conversation goes on
+        self.held = []  # what to say once you have finished talking
 
     def start(self):
         self.app.start(screen=self.screen)
@@ -85,7 +87,7 @@ class Conversation:
 
     def _is_for_us(self, event):
         """Not what the Mac itself is playing, such as a video, unless you are in the middle of a request."""
-        return self.ears.listening or not event.get("played")
+        return self.ears.engaged or not event.get("played")
 
     def _step_aside(self, busy):
         """Another app is using the microphone: stop listening, and show answers without saying them."""
@@ -120,17 +122,18 @@ class Conversation:
 
     @property
     def at_work(self):
-        return bool(self.thinking or self.app.helpers.busy)
+        return bool(self.thinking or self.app.toolbox.jobs.running)
 
     def stop(self, everything=False):
         """While it talks, "stop" only ends that message: the work goes on, and so do later messages. With everything,
         or when it is not talking, it ends the work too."""
+        self.open_after = None
         if self.saying and not everything:
             return self.voice.skip()
-        working = self.at_work
+        working, thinking = self.at_work, self.thinking
         self.voice.stop()
         self.thinking = 0
-        self.app.stop_helping()
+        self.app.cancel() if thinking else self.app.stop_work()
         if working:
             self.log("You", "[stopped the work]")
             self.screen.flash("cancelled")
@@ -202,17 +205,31 @@ class Conversation:
         self.log("Done", words)
         self.screen.flash(card["kind"], card)
 
-    def _speak(self, text):
-        self.log("Claude", text)
-        self.voice.speak(text)
+    def _speak(self, text, conversation=False):
+        with self.lock:
+            if self.ears.engaged:  # never talk over you
+                return self.held.append((text, conversation))
+            self.log("Claude", text)
+            self.open_after = text if conversation else None
+            self.voice.speak(text)
+
+    def _speak_held(self):
+        if self.held and not self.ears.engaged:
+            held, self.held = self.held, []
+            for said in held:
+                self._speak(*said)
 
     def _voice_changed(self, text):
         with self.lock:
             for said, wait in ((text, HEARD_ENOUGH), (self.saying, 0)):  # being said now, or just finished
                 if question := next((a for a in self.app.approvals.pending() if a.spoken == said), None):
                     self.read_out = question, time.monotonic() + wait
+            goes_on = text is None and self.saying is not None and self.saying == self.open_after
             self.saying = text
-            self.ears.set_speaking(text is not None, text or "")
+            self.ears.set_speaking(text is not None, text or "", expects=text is not None and text == self.open_after)
+            if goes_on and not self.voice.muted:
+                self.open_after = None
+                self.ears.open(follow=True)
             self._draw()
 
     # What runs in the background
@@ -223,11 +240,12 @@ class Conversation:
             number = item.get("request")
             try:
                 if number is None:
-                    self.app.report_finished(item)
+                    self.app.job_done(item["job"])
                 elif self.thinking == number:
                     self.app.hear(item["text"], still_wanted=lambda: self.thinking == number)
             except Exception as error:
-                self._speak(f"Something went wrong. {error}")
+                if number is None or self.thinking == number:  # else you stopped it
+                    self._speak(f"Something went wrong. {error}")
             with self.lock:
                 if self.thinking == number:
                     self.thinking = 0
@@ -242,6 +260,7 @@ class Conversation:
                     self.sounds = wanted
                     self.screen.listen_for(wanted)
                 self.ears.tick()
+                self._speak_held()
                 self._draw()
 
     def _draw(self):
@@ -249,7 +268,7 @@ class Conversation:
         self.screen.duck(bool(self.ears.listening or self.saying and not self.voice.muted))
         waiting = [a for a in self.app.approvals.pending() if a.ref not in self.hidden]
         if self.ears.listening:
-            self.screen.show("listening", self.words)
+            self.screen.show("listening", self.words, more=self.ears.follow)
         elif self.saying in self.cards and not self.voice.muted:
             card = self.cards[self.saying]
             self.screen.show(card["kind"], card=card)
@@ -264,7 +283,7 @@ class Conversation:
         elif waiting:
             self.asked = waiting[0]
             self.screen.show("asking", waiting[0].question)
-        elif self.app.helpers.busy:
-            self.screen.show("working", self.app.helpers.busy)
+        elif self.app.toolbox.busy:
+            self.screen.show("working", self.app.toolbox.busy)
         else:
             self.screen.show("idle")

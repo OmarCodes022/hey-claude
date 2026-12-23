@@ -20,12 +20,12 @@ class Handler(socketserver.StreamRequestHandler):
             self.server.screen.serve(self.rfile, self.wfile)
         elif event.get("hello") == "hands" and self.server.hands:
             self.server.hands.serve(self.rfile, self.wfile)
-        elif event.get("hello") == "act" and self.server.act:
+        elif event.get("hello") == "tool" and self.server.call:
             try:
-                said = self.server.act(event)
+                said = self.server.call(event["who"], event["name"], event["arguments"])
             except Exception as error:
-                said = f"That did not work. {error}"
-            self.wfile.write(said.replace("\n", " ").encode() + b"\n")
+                said = f"That did not work: {error}"
+            self.wfile.write(json.dumps(said).encode() + b"\n")
         elif event.get("hook_event_name") == "Stop":
             self.server.on_finished(event)
         elif event.get("hook_event_name") == "NeedsClick":
@@ -46,7 +46,7 @@ class Handler(socketserver.StreamRequestHandler):
 class HookServer(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
 
-    def __init__(self, approvals, on_permission, on_finished, on_needs_click, screen=None, hands=None, act=None):
+    def __init__(self, approvals, on_permission, on_finished, on_needs_click, screen=None, hands=None, call=None):
         if is_running():
             raise RuntimeError("Claude Voice is already running")
         SOCKET.parent.mkdir(exist_ok=True)
@@ -59,7 +59,7 @@ class HookServer(socketserver.ThreadingUnixStreamServer):
         self.on_needs_click = on_needs_click
         self.screen = screen
         self.hands = hands
-        self.act = act
+        self.call = call
 
     def start(self):
         threading.Thread(target=self.serve_forever, daemon=True).start()

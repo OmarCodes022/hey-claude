@@ -247,6 +247,29 @@ class EarsTest(unittest.TestCase):
         self.assertEqual(self.log[0], "stop")
         self.assertIn("what time is it?", self.log[1][1])
 
+    def test_an_answer_can_come_before_the_question_is_finished(self):
+        self.ears.set_speaking(True, "What do you have in the fridge, and are you in a hurry?", expects=True)
+        self.ears.glimpse("what do you have in the fridge I have eggs and rice", False)
+        self.say("What do you have in the fridge? I have eggs and rice.")
+        self.say("Not in a hurry.")
+        self.wait(2)
+        self.assertEqual(self.log[0], "stop")
+        self.assertIn("eggs and rice", self.log[1][1])
+
+    def test_an_answer_right_at_the_end_keeps_its_first_words(self):
+        for own, heard, meant in (("Which mood sounds right?", "Which mood sounds right? The second one sounds good", "The second one sounds good"),
+                                  ("Something funny, tense, or emotional? Short, or a full-length one?", "a full-length one? Something funny", "Something funny"),
+                                  ("Area or Ghost?", "Area", "Area")):
+            self.log.clear()
+            self.ears.set_speaking(True, own, expects=True)
+            self.ears.hear(heard, False)
+            self.log.clear()
+            self.ears.set_speaking(False)
+            self.ears.open(follow=True)
+            self.ears.hear(heard, True)
+            self.wait(2)
+            self.assertEqual(self.log, [("submit", meant)])
+
     def test_goes_on_talking_if_it_was_not_for_us(self):
         held = []
         self.ears.over.on_pause = held.append
