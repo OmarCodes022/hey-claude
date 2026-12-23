@@ -1,0 +1,124 @@
+import Foundation
+
+/// Decides when Claude listens. It knows nothing of sound or terminals, so every situation can be tested.
+///
+/// There is one rule: it listens while it talks, and for a few seconds after. Any other time you say its name, and then it
+/// listens for the same few seconds. It never guesses what was a question, or whether you are still there.
+/// Nobody has to hang up. After two quiet minutes the call ends, because an open one costs power.
+struct Flow {
+    enum Talk { case off, connecting, listening, thinking, speaking }
+    enum Action: Equatable { case startCall, hangUp, openEars, closeEars, chime, failed }
+
+    static let usual = 4.0
+    static let patience = 12.0  // seconds for a call to start
+    static let idle = 120.0  // before the call ends by itself
+    static let longest = 30.0  // of sound that never becomes a sentence
+
+    /// Seconds to start talking. With 0 it stops listening as soon as it stops talking, and you always say the name.
+    var wait = usual
+
+    private(set) var isOpen = false  // the ears, as they should be
+    /// How much is left of the time to start talking, from 1 to 0. While somebody talks it is all of it.
+    func timeLeft(at now: Double) -> Double {
+        guard let closesAt else { return 1 }
+        return min(1, max(0, (closesAt - now) / (wait > 0 ? wait : Self.usual)))
+    }
+    private var talk = Talk.off
+    private var closesAt: Double?
+    private var openedAt = 0.0
+    private var quietSince = 0.0
+    private var chimeDue = false
+    /// What it says now is not wanted: do not let it be heard.
+    private var isDismissed = false
+    private var quietUntil = 0.0
+    private var isCut = false  // you called while it was talking
+    var isSilent: Bool { isDismissed || isCut && talk == .speaking }
+    private var lastWords: [String] = []
+
+    /// You said its name, or pressed the key.
+    mutating func called(at now: Double) -> [Action] {
+        if isOpen, talk == .listening { return openAfterName(at: now) }  // it already listens, so no sound
+        var actions: [Action] = []
+        if talk == .off { actions.append(.startCall); chimeDue = true }
+        if talk == .connecting { chimeDue = true }
+        if !chimeDue { actions.append(.chime) }
+        (isDismissed, isCut) = (false, talk == .speaking)
+        return actions + openAfterName(at: now)
+    }
+
+    /// Closes its ears, and keeps it silent for what it was about to say. seconds: at least that long, because an answer to
+    /// your last words may still come.
+    mutating func dismiss(at now: Double, for seconds: Double = 0) -> [Action] {
+        if talk == .speaking || talk == .thinking || seconds > 0 { (isDismissed, quietUntil) = (true, now + seconds) }
+        return close()
+    }
+
+    /// Also for a permission question, or another app that needs the microphone.
+    mutating func close() -> [Action] {
+        (chimeDue, isCut, closesAt) = (false, false, nil)
+        guard isOpen else { return [] }
+        isOpen = false
+        return [.closeEars]
+    }
+
+    /// Call this often. isVoice: somebody is talking right now, and it is not Claude.
+    mutating func update(_ new: Talk, isBusy: Bool, isVoice: Bool, at now: Double) -> [Action] {
+        let old = talk
+        talk = new
+        if isOpen, new == .connecting || new == .off && old == .off, now - openedAt > Self.patience { return close() + [.failed] }
+        var actions: [Action] = []
+        switch new {
+        case .off:
+            isDismissed = false
+            return old == .off ? [] : close()
+        case .connecting: break
+        case .thinking: if isOpen { stayOpen(at: now) }
+        case .speaking:
+            if !isDismissed { actions += open(at: now, for: 0) }
+            stayOpen(at: now)
+        case .listening:
+            if chimeDue {
+                chimeDue = false
+                actions = [.chime] + openAfterName(at: now)
+            }
+            if old == .speaking || old == .thinking {
+                if !isDismissed { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
+                isCut = false
+            }
+            if isDismissed, now >= quietUntil { isDismissed = false }
+            if isOpen, let end = closesAt {
+                if isVoice, now - openedAt < Self.longest { closesAt = max(end, now + (wait > 0 ? wait : Self.usual)) }  // a pause gets all of it
+                if now >= closesAt! { actions += close() }
+            }
+        }
+        if isOpen || isBusy || new != .listening || old != .listening { quietSince = now }
+        if now - quietSince > Self.idle { actions.append(.hangUp); quietSince = now }
+        return actions
+    }
+
+    private mutating func stayOpen(at now: Double) { (closesAt, openedAt) = (nil, now) }
+
+    private mutating func openAfterName(at now: Double) -> [Action] { open(at: now, for: wait > 0 ? wait : Self.usual) }
+
+    private mutating func open(at now: Double, for seconds: Double) -> [Action] {
+        (closesAt, openedAt) = (now + seconds, now)
+        guard !isOpen else { return [] }
+        isOpen = true
+        return [.openEars]
+    }
+
+    // Hearing itself
+
+    mutating func said(_ text: String) { lastWords = Self.words(text) }
+
+    /// Whether what the call took for your words are its own. One word can be yours.
+    func isEcho(_ text: String) -> Bool {
+        let words = Self.words(text)
+        return words.count > 2 && words.count <= lastWords.count
+            && (0...lastWords.count - words.count).contains { Array(lastWords[$0..<$0 + words.count]) == words }
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+    }
+}
