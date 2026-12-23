@@ -54,9 +54,13 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 - The last fixes, live: Dismiss closes at once under the mouse and silences a late reply, and the full 4 seconds after a pause
   (the pause was measured once in a test: exactly 4.0).
 - Clicks, hovering, the ripple, and pressing the shortcuts. No tool here can do that.
-- Voices: Claude's voice asks for both kinds of permissions by itself (tested), our own ears take the yes or no. The Mac's voice
-  is only the backup: 3 s of silence at a permission, 6 s at a result. A call that starts after the work did never tells its
-  result, so starting one for that does not work. While the Mac is locked, Claude Code refuses work by voice.
+- Voices: Claude's voice announces both kinds of permissions, our own ears take the yes or no. The Mac's voice speaks only when
+  there is no call, or when the call started after the work did, because such a call never tells its result. While a call can
+  tell something, the Mac stays silent, even if Claude is late. The user finds two voices in one conversation confusing.
+- The hidden screen is often read half drawn. Without `Steady` the app then believed that the call or the work was over.
+- An answer from a video: 8 of 8 right with a real call open, with the test program in `state/dev/played/`. In the whole app only
+  an earlier version was tested, which missed some. The last version still needs that test, with the Mac unlocked.
+- Start at login was never switched on in a test. A dead microphone was tested by turning its volume to 0, not with a closed lid.
 - Briefing: the voice of a call sees no system prompt and no hook text, only the chat (tested with code words). So `Session` types
   `Briefing.voice` into the chat at the start, and again after 20 things said. It shortens how he talks. That approvals happen
   "in the app" is a fixed rule of his: three wordings did not change it.
@@ -80,5 +84,5 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 2. Ask before every commit and push. Small, atomic commits, one branch per change, never squash.
 3. Move `hands-app/` to its own repository. The old code that used it is `claude_voice/hands.py` in `680f75b`.
 4. Mac control and steering other sessions during a call.
-5. Start at login, a settings screen, and showing the hidden session as a real option instead of `claude-shown.sh`.
+5. A settings screen, and showing the hidden session as a real option instead of `claude-shown.sh`.
 6. Open source: others need an Apple developer certificate for a shared app, and Anthropic's rules on signing in checked.
