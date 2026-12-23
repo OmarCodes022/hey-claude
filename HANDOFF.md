@@ -1,15 +1,14 @@
 # Handoff: where Claude Voice stands
 
-Written on 23 December 2026, 19:05. Read this first, then `voice/README.md`. `PLAN.md` holds the idea and what the tests taught.
+Written on 23 December 2026. Read this first, then `voice/README.md`. `PLAN.md` holds the idea and what the tests taught.
 
 ## In one minute
 
 - The old Python version was thrown out as a design. The new app is `voice/`, about 2,500 lines of Swift, and it is running.
 - **Claude Code's own voice call does the talking, thinking and working.** Our app hears the name, starts the call in a hidden
   terminal, and decides when the call may listen.
-- **Committed on this Mac only, nothing is pushed and there is no remote.** The new app is on `feat/voice-call`, then
-  `feat/one-voice`, `feat/briefing` and `feat/access-switches`, each on top of the one before. The first is on top of the last
-  old version on `feat/orchestrator`. The old code is still in the tree.
+- **On GitHub, private: `OmarCodes022/claude-voice`.** `main` is the current version. The old Python version was removed from
+  it, and is in the history: the last commit that has all of it is `680f75b`.
 - The diagram the user knows: `docs/how-it-works.html`, private artifact https://claude.ai/artifact/LEcP8wJEB8hrjC6jWxvAPS
   (slug `9bc41bb8-2147-437e-9409-06dee5c12531`). Update both together. All pop-up states: `docs/popup-states.png`.
 
@@ -79,8 +78,7 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 
 1. The user keeps testing. Fix what feels wrong, from the log.
 2. Ask before every commit and push. Small, atomic commits, one branch per change, never squash.
-3. Remove the old code (`claude_voice/`, `app/`, `hands-app/`, `bin/`, `hooks/`, old `tests/` and `README.md`), together with its two
-   hooks in `~/.claude/settings.json` (Stop and PermissionRequest, `voice_hook.py`). Hands goes to its own repository first.
+3. Move `hands-app/` to its own repository. The old code that used it is `claude_voice/hands.py` in `680f75b`.
 4. Mac control and steering other sessions during a call.
 5. Start at login, a settings screen, and showing the hidden session as a real option instead of `claude-shown.sh`.
 6. Open source: others need an Apple developer certificate for a shared app, and Anthropic's rules on signing in checked.
