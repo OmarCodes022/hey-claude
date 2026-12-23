@@ -42,7 +42,7 @@ final class Session {
         startedAt = Date()
         (state, told) = (State(), .no)
         transcript.follow(id)
-        let words = [settings.claude, known == nil ? "--session-id" : "--resume", id, "--name", "Claude Voice",
+        let words = [settings.claude, known == nil ? "--session-id" : "--resume", id, "--name", Briefing.name,
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
                      "--disallowedTools", "AskUserQuestion,EnterPlanMode",
                      "--settings", Permissions.hook(whileLocked: settings.whileLocked), "--append-system-prompt", Briefing.session]
