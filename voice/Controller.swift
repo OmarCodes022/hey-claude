@@ -184,7 +184,8 @@ final class Controller: NSObject, NSApplicationDelegate {
         checkStopping(state)
         keepEars()
         if wasBusy, !state.isWorking { workEnded() }
-        wasBusy = state.isWorking
+        if wasOff, state.talk != .off { isLate = state.isWorking } else if !wasBusy, state.isWorking { isLate = false }
+        (wasBusy, wasOff) = (state.isWorking, state.talk == .off)
         checkUntold(state)
         checkClick(state)
         draw(state)
@@ -249,20 +250,26 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func checkUntold(_ state: Session.State) {
         guard !untold.isEmpty, !microphone.isPaused, state.talk != .speaking else { return }
         if startedTalking > reportedAt { return untold = "" }
-        guard state.talk == .off || now - reportedAt > 6 && -callSpokeAt.timeIntervalSinceNow > 6 else { return }
+        let isQuiet = state.talk == .listening && !microphone.isTalking && now - reportedAt > (isLate ? 6 : 15) && -callSpokeAt.timeIntervalSinceNow > 6
+        guard state.talk == .off || isQuiet else { return }
         note = untold
-        macSays(untold)
+        if canTell { log("Claude did not tell it"); Chime.play() } else { macSays(untold) }
         untold = ""
     }
 
-    /// Only for when the call says nothing.
+    /// Whether Claude's own voice can tell you things. Then the Mac's voice stays out of it, even if he is late.
+    private var canTell: Bool { session.state.talk != .off && !isLate }
+    private var isLate = false  // the call started after the work did, and knows nothing of it
+    private var wasOff = true
+
+    /// Only for when Claude's own voice cannot.
     private func macSays(_ text: String) {
         log("the Mac says: \(text)")
         listener.say(text)
     }
 
     // Permissions. The voice of the call notices them by itself and asks, but it cannot take the answer. So our own ears do,
-    // once it has finished. The Mac's voice is only there for when the call says nothing.
+    // once it has finished. The Mac's voice is only there for when there is no call that could.
 
     private static let patience = 3.0  // seconds for the call to begin. Measured: it takes about one
     private var askedAt: Double?
@@ -273,17 +280,22 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard !permissions.waiting.isEmpty else { return askedAt = nil }
         log("asks: \(permissions.question)")
         act(flow.close())
-        (askedAt, hasSpoken) = (now, false)
+        (askedAt, hasSpoken) = (now, session.state.talk != .speaking && now - startedTalking < 1.5)
     }
 
     private func checkPermission(_ state: Session.State) {
         guard let since = askedAt, !microphone.isPaused else { return }
         if state.talk == .speaking {
-            if startedTalking > since { hasSpoken = true }  // else it still says something from before
+            if startedTalking > since - 1.5 || now - since > 2 { hasSpoken = true }  // it often knows before we do. Else it still says something older
             if listener.isListening { listener.stop() }  // or it takes the words of the call for yours
         } else if hasSpoken {
             if !listener.isAsking, -callSpokeAt.timeIntervalSinceNow > (canListen ? 0.5 : 1.2) { listener.wait(for: answered) }
         } else if !listener.isAsking, now - since > Self.patience || state.talk == .off {
+            if canTell {
+                log("Claude does not ask, so only the pop-up does")
+                Chime.play()
+                return hasSpoken = true
+            }
             log("the Mac asks")
             listener.ask(permissions.question, then: answered)
         }
@@ -299,7 +311,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard state.needsClick, permissions.waiting.isEmpty else { return (clickSince, clickShown, clickTold) = (nil, false, false) }
         clickSince = clickSince ?? .now
         if state.talk == .speaking { clickTold = true }
-        if !clickTold, !microphone.isPaused, state.talk == .off || -clickSince!.timeIntervalSinceNow > Self.patience {
+        if !clickTold, !canTell, !microphone.isPaused, state.talk == .off || -clickSince!.timeIntervalSinceNow > Self.patience {
             clickTold = true
             macSays("There is a question on the screen that only you can answer.")
         }
