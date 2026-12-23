@@ -1,4 +1,5 @@
 """Finds the Claude sessions on this Mac, and opens closed ones."""
+import difflib
 import json
 import re
 import subprocess
@@ -106,15 +107,24 @@ def last_messages(session, count=12):
     return messages[-count:]
 
 
-def find_folder(name):
-    """A folder by path, or by the name of one that sessions already work in. None if it is not clear."""
+def find_folders(name):
+    """Folders by path or by name, best first. A name can be misheard, such as "aria" for "area"."""
     path = Path(name).expanduser()
     if path.is_absolute():
-        return path if path.is_dir() else None
+        return [path] if path.is_dir() else []
+    home = Path.home()
+    folders = {Path(r["cwd"]) for r in desktop_records() if r.get("cwd")}
+    folders |= {p for pattern in ("*", "*/*", "*/*/*") for p in home.glob(pattern) if not {"Library"} & set(p.parts)}
+    plain = {f: re.sub(r"\W|_", "", f.name.lower()) for f in folders if "/." not in str(f) and f.is_dir()}
     wanted = re.sub(r"\W|_", "", name.lower())
-    folders = {Path(r.get("cwd", "")) for r in desktop_records()} | {p for p in Path.home().glob("*/*") if p.name[0] != "."}
-    found = [f for f in folders if re.sub(r"\W|_", "", f.name.lower()) == wanted and f.is_dir()]
-    return found[0] if len(found) == 1 else None
+    close = set(difflib.get_close_matches(wanted, set(plain.values()), 5, 0.7))
+    fits = [f for f, short in plain.items() if short in close or wanted and wanted in short]
+    return sorted(fits, key=lambda f: (-difflib.SequenceMatcher(None, wanted, plain[f]).ratio(), len(f.parts)))[:8]
+
+
+def as_text(found):
+    now = time.time() * 1000
+    return "\n".join(f"{s.ref} | {s.name} | {s.cwd} | {s.status} | last used {ago(s.last_used, now)}" for s in found) or "There are none"
 
 
 def show(session):
