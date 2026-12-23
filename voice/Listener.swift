@@ -21,6 +21,9 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     private(set) var isListening = false
     private var written = "", unsure = ""
     private var changedAt = Date.distantPast
+    private var endsAt = 0.0  // the last word, in seconds of sound
+    private var likeness: [(at: Double, value: Float)] = []  // to what other apps play
+    var onPlayed: (String) -> Void = { _ in }  // an answer that came out of the speaker
     var isAsking: Bool { onAnswer != nil }
     var isSpeaking: Bool { voice.isSpeaking }
 
@@ -35,6 +38,7 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
         try await analyzer.setContext(context)
         try await analyzer.start(inputSequence: stream)
         for try await result in transcriber.results where result.range.start.seconds >= from - 0.05 {  // older words are not for this
+            endsAt = result.range.end.seconds
             hear(String(result.text.characters), isFinal: result.isFinal)
         }
     }
@@ -51,7 +55,7 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private func listen() {
-        (written, unsure, from, isListening) = ("", "", given, true)
+        (written, unsure, from, isListening, likeness) = ("", "", given, true, [])
         changedAt = .now
     }
 
@@ -88,11 +92,12 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     /// The sound of the microphone, at any time.
-    func hear(_ buffer: AVAudioPCMBuffer) {
+    func hear(_ buffer: AVAudioPCMBuffer, _ likeness: Float?) {
         guard isListening, let format else { return }
         if converter?.inputFormat != buffer.format { converter = AVAudioConverter(from: buffer.format, to: format) }
         guard let converter, let converted = Microphone.convert(buffer, with: converter, to: format) else { return }
         given += Double(converted.frameLength) / format.sampleRate
+        if let likeness { self.likeness = self.likeness.suffix(100) + [(given, likeness)] }
         input?.yield(AnalyzerInput(buffer: converted))
     }
 
@@ -104,6 +109,11 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     /// Call this often. The answer counts once nothing follows it, since "yes" can go on as "yes, but not that one".
     func check() {
         guard isListening, let onAnswer, -changedAt.timeIntervalSinceNow > 0.7, let answer = Self.meaning(of: written + unsure) else { return }
+        if Playback.isSource(likeness.filter { (-0.5...0.05).contains($0.at - endsAt) }.map(\.value)) {
+            onPlayed(written + unsure)
+            rest()
+            return listen()
+        }
         stop()
         onAnswer(answer)
     }

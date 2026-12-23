@@ -28,7 +28,10 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     /// What other apps play. A name in a video is not a call.
     let playback = Playback()
     var onCall: () -> Void = {}
-    var onSound: (AVAudioPCMBuffer) -> Void = { _ in }
+    /// likeness: how much the last second is like something another app played. Only while comparing, because it costs power.
+    var onSound: (_ sound: AVAudioPCMBuffer, _ likeness: Float?) -> Void = { _, _ in }
+    var isComparing = false
+    private var likeness: Float?
     var onLevel: (Float) -> Void = { _ in }
     var hasNet: Bool { net != nil }
     /// Somebody is talking, or was a moment ago. Also when it cannot know yet, right after the microphone changed.
@@ -74,7 +77,8 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         guard let source, let buffer = first(of: sample, as: source) else { return }
         hear(buffer)
         gain.apply(to: buffer)  // after the name, whose sound must not change
-        onSound(buffer)
+        onSound(buffer, likeness)
+        likeness = nil
     }
 
     private func expect(_ new: AudioStreamBasicDescription) {
@@ -105,6 +109,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         guard fresh >= Self.step else { return }
         measure(sqrt(recent.suffix(fresh).reduce(0) { $0 + $1 * $1 } / Float(fresh)))
         fresh = 0
+        if isComparing { likeness = playback.likeness(of: recent) }
         hits = (net?.score(recent) ?? 0) > Self.sure ? hits + 1 : 0
         guard hits == Self.looks, -calledAt.timeIntervalSinceNow > 1.5, !playback.isSource(of: recent) else { return }
         calledAt = .now
