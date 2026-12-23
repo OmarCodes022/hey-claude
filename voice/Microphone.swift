@@ -38,6 +38,11 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     var isVoice: Bool { isTalking || levels.count < 19 }
     var isTalking: Bool { -loudAt.timeIntervalSinceNow < 0.7 }
 
+    /// Its name, when nothing has come out of it for three seconds. A room is never perfectly silent.
+    var dead: String? { session != nil && Self.uptime - aliveAt > 3 ? AVCaptureDevice.default(for: .audio)?.localizedName ?? "the microphone" : nil }
+    private var aliveAt = uptime
+    private static var uptime: Double { ProcessInfo.processInfo.systemUptime }  // stands still while the Mac sleeps
+
     init(net: URL) { self.net = (try? Data(contentsOf: net)).flatMap { WakeNet($0) } }
 
     func start() async -> Bool {
@@ -67,7 +72,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         output.setSampleBufferDelegate(self, queue: queue)
         new.addInput(input)
         new.addOutput(output)
-        (session, device) = (new, microphone.uniqueID)
+        (session, device, aliveAt) = (new, microphone.uniqueID, Self.uptime)
         queue.async { new.startRunning() }
     }
 
@@ -75,6 +80,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         guard let new = sample.formatDescription?.audioStreamBasicDescription, new.mBitsPerChannel == 32 else { return }
         if new.mChannelsPerFrame != kind.mChannelsPerFrame || new.mSampleRate != kind.mSampleRate { expect(new) }
         guard let source, let buffer = first(of: sample, as: source) else { return }
+        if UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)).contains(where: { $0 != 0 }) { aliveAt = Self.uptime }
         hear(buffer)
         gain.apply(to: buffer)  // after the name, whose sound must not change
         onSound(buffer, likeness)
