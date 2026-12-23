@@ -51,6 +51,7 @@ final class Settings {
     var shortcuts: [String: String] { values["shortcuts"] as? [String: String] ?? [:] }
     /// Trained on a voice, so it stays outside the app.
     var wakeSound: URL { Self.folder.appendingPathComponent("\(wake).bin") }
+    var wakeSoundOver: URL { Self.folder.appendingPathComponent("\(wake)-over.bin") }
 
     /// The conversation that goes on after a restart.
     var session: String? {

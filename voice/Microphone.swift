@@ -14,6 +14,11 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     private let queue = DispatchQueue(label: "microphone")
     private var kind = AudioStreamBasicDescription()
     private let net: WakeNet?
+    private let overNet: WakeNet?  // trained on the name under Claude's own voice
+    private var own: [Int] = []  // for how many looks Claude's own sound was like its name, lately
+    /// What Claude says right now, while it can be heard. Then your name for it is buried under its voice.
+    var isTalkedOver = false
+    var voice: Playback?
     private var converter: AVAudioConverter?
     private var source: AVAudioFormat?
     private var recent = [Float](repeating: 0, count: WakeNet.samples)
@@ -28,6 +33,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     /// What other apps play. A name in a video is not a call.
     let playback = Playback()
     var onCall: () -> Void = {}
+    var onAlmost: (_ looks: Int, _ own: Int) -> Void = { _, _ in }  // it could have been the name
     /// likeness: how much the last second is like something another app played. Only while comparing, because it costs power.
     var onSound: (_ sound: AVAudioPCMBuffer, _ likeness: Float?) -> Void = { _, _ in }
     var isComparing = false
@@ -43,7 +49,9 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     private var aliveAt = uptime
     private static var uptime: Double { ProcessInfo.processInfo.systemUptime }  // stands still while the Mac sleeps
 
-    init(net: URL) { self.net = (try? Data(contentsOf: net)).flatMap { WakeNet($0) } }
+    /// over: may be missing, then the usual one has to do.
+    init(net: URL, over: URL) { (self.net, overNet) = (Self.load(net), Self.load(over)) }
+    private static func load(_ file: URL) -> WakeNet? { (try? Data(contentsOf: file)).flatMap { WakeNet($0) } }
 
     func start() async -> Bool {
         guard await AVCaptureDevice.requestAccess(for: .audio) else { return false }
@@ -116,9 +124,26 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         measure(sqrt(recent.suffix(fresh).reduce(0) { $0 + $1 * $1 } / Float(fresh)))
         fresh = 0
         if isComparing { likeness = playback.likeness(of: recent) }
+        if isTalkedOver, let overNet, let voice { return listenOver(voice, with: overNet) }
+        own = []
         hits = (net?.score(recent) ?? 0) > Self.sure ? hits + 1 : 0
         // Every time and not only once: said over other sound, a name is like that sound at first, and then it is not.
         guard hits >= Self.looks, -calledAt.timeIntervalSinceNow > 1.5, !playback.isSource(of: recent) else { return }
+        found()
+    }
+
+    /// While Claude talks. Its own words can sound like its name too, but then they do so in its clean sound as well.
+    private func listenOver(_ voice: Playback, with net: WakeNet) {
+        own = own.suffix(Self.late) + [(voice.latest().map(net.score) ?? 0) > 0.9 ? (own.last ?? 0) + 1 : 0]
+        let before = hits
+        hits = net.score(recent) > 0.99 ? hits + 1 : 0
+        if hits == 0, before > 1, -calledAt.timeIntervalSinceNow > 1.5 { DispatchQueue.main.async { [onAlmost, own] in onAlmost(before, own.max()!) } }
+        guard hits >= 5, -calledAt.timeIntervalSinceNow > 1.5, own.max()! < Self.looks else { return }
+        found()
+    }
+    private static let late = 20  // looks, 1.6 seconds: a wireless speaker plays that much later at most
+
+    private func found() {
         calledAt = .now
         DispatchQueue.main.async { [weak self] in self?.onCall() }
     }

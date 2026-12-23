@@ -5,7 +5,7 @@ import AppKit
 final class Controller: NSObject, NSApplicationDelegate {
     private let settings = Settings()
     private lazy var session = Session(settings: settings)
-    private lazy var microphone = Microphone(net: settings.wakeSound)
+    private lazy var microphone = Microphone(net: settings.wakeSound, over: settings.wakeSoundOver)
     private lazy var window = ClaudeWindow(session: session)
     private lazy var menuBar = MenuBar(listen: { [weak self] in self?.called() }, showClaude: { [weak self] in self?.window.show() })
     private lazy var keys = HotKeys { [weak self] key in
@@ -42,6 +42,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         session.onReport = { [weak self] text in MainActor.assumeIsolated { self?.wrote(text) } }
         session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text, hasMore: true) } }
         microphone.onCall = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() } }
+        microphone.onAlmost = { [weak self] looks, own in MainActor.assumeIsolated { self?.log("maybe its name: \(looks) looks, in its own words \(own)") } }
         microphone.onLevel = { [weak self] level in MainActor.assumeIsolated { self?.popup.trail.hear(Double(level)) } }
         microphone.onSound = { [weak self] sound, likeness in DispatchQueue.main.async { MainActor.assumeIsolated { self?.listener.hear(sound, likeness) } } }
         listener.onPlayed = { [weak self] in self?.log("not from you: \($0)") }
@@ -65,6 +66,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             if await !microphone.start() { tell("Turn on the microphone for Claude Voice in System Settings") }
             if !microphone.hasNet { tell("There is no trained name yet. Use the shortcut") }
         }
+        microphone.voice = callSound
         callSound.onSound = { [weak self] sound in DispatchQueue.main.async { MainActor.assumeIsolated { self?.captions.hear(sound) } } }
         Task { do { try await captions.start() } catch { log("captions are off: \(error)") } }
         Task { do { try await listener.start() } catch { log("spoken listener are off: \(error)") } }
@@ -191,6 +193,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let isVoice = microphone.isVoice && -spokeAt.timeIntervalSinceNow > 0.8  // else it is Claude's own
         act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, at: now))
         silencer.isOn = (flow.isSilent || listener.isSpeaking) && state.talk != .off  // never two voices
+        microphone.isTalkedOver = state.talk == .speaking && !silencer.isOn
         checkPermission(state)
         checkStopping(state)
         keepEars()
