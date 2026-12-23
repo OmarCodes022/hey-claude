@@ -8,5 +8,6 @@ swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos26.0 ./*.s
 cp Info.plist "$bundle/Contents/Info.plist"
 # With a certificate of its own, macOS knows a new build as the same app, and keeps what you allowed it. Without one it asks again.
 name="Claude Voice Local Signing"
-security find-identity -p codesigning | grep -q "$name" || name="-"
-codesign --force --sign "$name" --identifier local.claude-voice "$bundle"
+keychain="${CLAUDE_VOICE_KEYCHAIN:-}"
+security find-identity -p codesigning ${keychain:+"$keychain"} | grep -q "$name" || name="-"
+codesign --force --sign "$name" ${keychain:+--keychain "$keychain"} --identifier local.claude-voice "$bundle"
