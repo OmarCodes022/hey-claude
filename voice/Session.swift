@@ -114,9 +114,10 @@ final class Session {
             }
             if line.contains("esc to interrupt") { state.isBusy = true }
             if line.range(of: agent, options: .regularExpression) != nil, line.range(of: ended, options: .regularExpression) == nil { state.hasAgents = true }
-            if line.lowercased().contains("esc to cancel") { state.needsClick = true }
+            if ["esc to cancel", "enter to confirm"].contains(where: line.lowercased().contains) { state.needsClick = true }
             if line.hasPrefix("❯") { state.isReady = true }
         }
+        if state.needsClick { state.isReady = false }  // a list to choose from has the same mark
         return state
     }
 
