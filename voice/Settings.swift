@@ -32,6 +32,17 @@ final class Settings {
     var effort: String { text("effort") ?? "low" }
     /// How much Claude asks: "auto" lets it judge by itself, "manual" asks for every change.
     var permissions: String { text("permissions") ?? "auto" }
+    /// Claude never asks. Claude Code wants you to accept that once on its screen.
+    var hasFullAccess: Bool {
+        get { permissions == Self.never }
+        set { save("permissions", newValue ? Self.never : nil) }
+    }
+    private static let never = "bypassPermissions"
+    /// Claude also takes spoken requests while the Mac is locked.
+    var whileLocked: Bool {
+        get { values["while_locked"] as? Bool ?? false }
+        set { save("while_locked", newValue) }
+    }
     /// "claude" or "hey-claude"
     var wake: String { text("wake") ?? "claude" }
     /// Seconds it listens after its name, and after it said something. 0: always say the name.
@@ -44,12 +55,14 @@ final class Settings {
     /// The conversation that goes on after a restart.
     var session: String? {
         get { text("session") }
-        set {
-            _ = reload()  // so that nothing you changed is lost
-            values["session"] = newValue
-            let data = try? JSONSerialization.data(withJSONObject: values, options: [.prettyPrinted, .sortedKeys])
-            try? data?.write(to: Self.file, options: .atomic)
-        }
+        set { save("session", newValue) }
+    }
+
+    private func save(_ key: String, _ value: Any?) {
+        _ = reload()  // so that nothing you changed is lost
+        values[key] = value
+        let data = try? JSONSerialization.data(withJSONObject: values, options: [.prettyPrinted, .sortedKeys])
+        try? data?.write(to: Self.file, options: .atomic)
     }
 
     private func number(_ key: String) -> Double? { (values[key] as? NSNumber)?.doubleValue }

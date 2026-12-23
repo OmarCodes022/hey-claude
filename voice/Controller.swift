@@ -43,6 +43,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         microphone.onSound = { [weak self] sound in DispatchQueue.main.async { MainActor.assumeIsolated { self?.listener.hear(sound) } } }
         session.start()
         menuBar.isPaused = false
+        menuBar.switches = Access.switches(settings) { [weak self] in self?.session.restart(); if self?.settings.hasFullAccess == true { self?.window.show() } }
         useSettings()
         keys.set(.talk, on: true)
         repeating(0.05) { $0.tick() }

@@ -45,7 +45,7 @@ final class Session {
         let words = [settings.claude, known == nil ? "--session-id" : "--resume", id, "--name", "Claude Voice",
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
                      "--disallowedTools", "AskUserQuestion,EnterPlanMode",
-                     "--settings", Permissions.hook, "--append-system-prompt", Briefing.session]
+                     "--settings", Permissions.hook(whileLocked: settings.whileLocked), "--append-system-prompt", Briefing.session]
         let command = words.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
         if !terminal.run(command, in: settings.folder) { onProblem("Claude Code could not start") }
     }
@@ -114,14 +114,22 @@ final class Session {
             }
             if line.contains("esc to interrupt") { state.isBusy = true }
             if line.range(of: agent, options: .regularExpression) != nil, line.range(of: ended, options: .regularExpression) == nil { state.hasAgents = true }
-            if line.lowercased().contains("esc to cancel") { state.needsClick = true }
+            if ["esc to cancel", "enter to confirm"].contains(where: line.lowercased().contains) { state.needsClick = true }
             if line.hasPrefix("❯") { state.isReady = true }
         }
+        if state.needsClick { state.isReady = false }  // a list to choose from has the same mark
         return state
+    }
+
+    /// With new settings, in the same conversation.
+    func restart() {
+        terminal.stop()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.start() }
     }
 
     private func ended() {
         guard !isStopping else { return }
+        if state.needsClick, settings.hasFullAccess { (settings.hasFullAccess, startedAt) = (false, .distantPast) }  // you said no to it
         state = State()
         failures = -startedAt.timeIntervalSinceNow < 20 ? failures + 1 : 0
         if failures == 1 { settings.session = nil }  // the old conversation may be gone, so begin a new one
