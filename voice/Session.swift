@@ -121,8 +121,15 @@ final class Session {
         return state
     }
 
+    /// With new settings, in the same conversation.
+    func restart() {
+        terminal.stop()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.start() }
+    }
+
     private func ended() {
         guard !isStopping else { return }
+        if state.needsClick, settings.hasFullAccess { (settings.hasFullAccess, startedAt) = (false, .distantPast) }  // you said no to it
         state = State()
         failures = -startedAt.timeIntervalSinceNow < 20 ? failures + 1 : 0
         if failures == 1 { settings.session = nil }  // the old conversation may be gone, so begin a new one
