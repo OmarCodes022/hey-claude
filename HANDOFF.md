@@ -81,6 +81,8 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
   does not change that (measured with `state/dev/test_pauses.py`). The user feels rushed by it.
 - The text of what it says comes about 2 seconds after it starts. But when the voice looks something up itself, Claude Code gives no
   text until it is done, not even on the hidden screen. Then `Captions` writes it down from the sound, with small mistakes.
+- He once refused to pass a message on, because his own session had the name of the app too. It is now "Voice assistant", and the
+  briefing explains it. To start him fresh, remove `session` from the settings and start the app again. The old chat is kept.
 - Names are misheard, and the call takes no list of names. Very short sounds can come out in another language.
 - Claude decides itself when a sentence is over, and may answer in a long pause.
 - The rule in the user's global CLAUDE.md to start every answer with "labubu" also reaches the voice.
