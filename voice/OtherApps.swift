@@ -32,6 +32,9 @@ enum OtherApps {
     /// The voice call itself, while it plays.
     static func voices() -> [AudioObjectID] { apps.filter { $0.plays && $0.name == ownCall }.map(\.id) }
 
+    /// The voice call itself, also while it is quiet.
+    static func call() -> [AudioObjectID] { apps.filter { $0.name == ownCall }.map(\.id) }
+
     /// Of Apple's own programs only some.
     private static func counts(_ app: App, _ apple: [String]) -> Bool {
         let name = app.name.lowercased()
