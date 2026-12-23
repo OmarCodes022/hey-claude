@@ -153,7 +153,8 @@ struct Pill: View {
 
     private var hint: String? {
         switch state {
-        case "listening": text.isEmpty ? "Go ahead" : "Say \u{201C}send\u{201D} when you are done"
+        case "listening": more ? (text.isEmpty ? "Go on, I\u{2019}m listening" : "Sends by itself when you stop talking")
+            : text.isEmpty ? "Go ahead" : "Say \u{201C}send\u{201D} when you are done"
         case "note": "Quiet while another app uses the mic"
         case "asking": "Say \u{201C}yes\u{201D} or \u{201C}no\u{201D}"
         default: nil
