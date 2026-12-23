@@ -1,6 +1,6 @@
 # Handoff: where Claude Voice stands
 
-Written on 23 December 2026. Read this first, then `voice/README.md`. `PLAN.md` holds the idea and what the tests taught.
+Written on 23 December 2026. Read this first, then `docs/guide.md` and `voice/README.md`. `plan.md` holds the idea and what the tests taught.
 
 ## In one minute
 
@@ -9,8 +9,8 @@ Written on 23 December 2026. Read this first, then `voice/README.md`. `PLAN.md` 
   terminal, and decides when the call may listen.
 - **On GitHub, private: `OmarCodes022/claude-voice`.** `main` is the current version. The old Python version was removed from
   it, and is in the history: the last commit that has all of it is `680f75b`.
-- The diagram the user knows: `docs/how-it-works.html`, private artifact https://claude.ai/artifact/LEcP8wJEB8hrjC6jWxvAPS
-  (slug `9bc41bb8-2147-437e-9409-06dee5c12531`). Update both together. All pop-up states: `docs/popup-states.png`.
+- The diagram the user knows: `docs/notes/how-it-works.html`, private artifact https://claude.ai/artifact/LEcP8wJEB8hrjC6jWxvAPS
+  (slug `9bc41bb8-2147-437e-9409-06dee5c12531`). Update both together. All pop-up states: `docs/images/every-state.png`.
 
 ## The behaviour that was agreed
 
@@ -91,9 +91,16 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 
 ## Next, in this order
 
-1. The user keeps testing. Fix what feels wrong, from the log.
-2. Ask before every commit and push. Small, atomic commits, one branch per change, never squash.
-3. Move `hands-app/` to its own repository. The old code that used it is `claude_voice/hands.py` in `680f75b`.
-4. Mac control and steering other sessions during a call.
-5. A settings screen, and showing the hidden session as a real option instead of `claude-shown.sh`.
-6. Open source: others need an Apple developer certificate for a shared app, and Anthropic's rules on signing in checked.
+The user decided this on 23 December 2026. Decide first, then draw, then build. Going public comes last.
+
+1. Clean up the repository.
+2. An install script that checks, builds, installs, and brings up each permission.
+3. A detector for the name that knows everybody. In the app, people then add their own voice with about ten recordings.
+4. The app: a guided setup and settings. The user marks what goes in on a page: https://claude.ai/artifact/HPxpxmPwc8ZZAsVp8N2FPd
+5. A clean Mac, played by a second user account. Before or after the app.
+6. Public: another name, because Anthropic does not allow its names in products, an Apple certificate, and a fresh repository
+   without the personal traces in the history. The user checks Anthropic's rules.
+
+The voice call of Claude Code is a requirement. Who does not have it cannot use the app.
+
+Ask before every commit and push. Small, atomic commits, one branch per change, never squash.

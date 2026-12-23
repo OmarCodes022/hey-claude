@@ -1,6 +1,6 @@
 # Claude Voice: plan for starting from zero
 
-Status: built in `voice/` and in use. The old code is gone, and stays in the Git history. `HANDOFF.md` has the exact state.
+Status: built in `voice/` and in use. The old code is gone, and stays in the Git history. `handoff.md` has the exact state.
 
 ## The idea
 
@@ -30,12 +30,12 @@ A call is two Claudes in one: one made for talking, and the session, which gets 
 1. **Wake word.** Listens on this Mac only, and starts the call. Nothing is sent anywhere before that.
 2. **Start and end.** Keeps the session running, starts and hangs up the call, brings both back after a crash or sleep.
 3. **Pop-up.** Shows what it hears and does, with Dismiss and Stop.
-4. **Permissions by voice.** A must for Omar. See below.
+4. **Permissions by voice.** A must for the user. See below.
 
 ## How a call goes
 
 One rule: it listens for 4 seconds after its name, and after its answer. Any other time, say "Claude", also to interrupt it. The pop-up has an orange edge
-exactly while it hears you. `docs/how-it-works.html` shows all of it, with every exception.
+exactly while it hears you. `how-it-works.html` shows all of it, with every exception.
 
 ## Permissions by voice
 
@@ -67,7 +67,7 @@ Speech to text, a voice, conversation mode, "send", instant music commands, a na
 | Does it hear itself on a wireless speaker? | yes, at once, and it loops |
 | How fast does it answer? | under a second in talk |
 | Does saying "hang up" end the call? | yes. Being told to be quiet only makes it sleep until "Hey Claude, wake up" |
-| Does it do real work? | yes, it sent a Slack message to Omar in about 17 seconds, and took a change while working |
+| Does it do real work? | yes, it sent a Slack message to the user in about 17 seconds, and took a change while working |
 | Does Claude's own Mac control work in a hidden terminal? | yes, in Calculator. A yes for an app lasts up to 24 hours |
 
 ## Built and tested on 23 December 2026
@@ -104,7 +104,7 @@ What the tests taught:
 
 ## Next, and what is not proven yet
 
-In `HANDOFF.md`.
+In `handoff.md`.
 
 ## Kept from the old version
 
