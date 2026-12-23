@@ -17,6 +17,10 @@ class Approval:
     answered: threading.Event = field(default_factory=threading.Event)
     allowed: bool = False
 
+    @property
+    def question(self):
+        return f"{self.session} wants to {self.request}. Allow it?"
+
 
 class Approvals:
     def __init__(self):
