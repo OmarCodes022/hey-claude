@@ -4,13 +4,14 @@ import time
 import unittest
 
 from claude_voice.app import App
+from claude_voice.approvals import plain_answer
 from claude_voice.conversation import Conversation
 from tests.test_core import IDLE, FakeBrain, FakeCourier, FakeMedia, decision
 
 
 class FakeVoice:
     def __init__(self):
-        self.said, self.stopped, self.muted = [], 0, False
+        self.said, self.stopped, self.skipped, self.muted = [], 0, 0, False
         self.on_change = None
 
     def speak(self, text):
@@ -19,19 +20,27 @@ class FakeVoice:
     def stop(self):
         self.stopped += 1
 
+    waiting = False
+
+    def skip(self):
+        self.skipped += 1
+
+    def pause(self, on):
+        pass
+
 
 class FakeScreen:
     def __init__(self):
         self.now, self.flashed, self.ducking = ("idle", ""), [], False
 
-    def show(self, state, text="", card=None):
+    def show(self, state, text="", card=None, more=False):
         self.now = (state, card["title"] if card else text)
 
     def duck(self, on):
         self.ducking = on
 
     def flash(self, state, card=None):
-        self.flashed.append((state, card["title"] if card else ""))
+        self.flashed.append((state, card.get("title") or card["text"] if card else ""))
 
     def expect(self, names):
         self.names = names
@@ -111,6 +120,44 @@ class ConversationTest(unittest.TestCase):
         self.talk._voice_changed("something else")
         self.assertEqual(self.screen.now, ("speaking", "something else"))
 
+    def test_rough_recognizer_can_play_music_but_not_allow(self):
+        approval = self.talk.app.on_permission(
+            {"session_id": IDLE.id, "tool_name": "Bash", "tool_input": {"command": "ls"}})
+        self.hear("Claude, guess.")
+        self.talk.on_screen_event({"early": "Claude yes", "final": True})
+        self.assertFalse(approval.answered.is_set())
+        self.press_escape()
+        self.hear("Claude, place news.")
+        self.talk.on_screen_event({"early": "Claude play snooze", "final": True})
+        self.wait_for(lambda: self.talk.app.media.ran == ["song snooze"])
+
+    def test_play_waits_for_the_song_after_a_pause(self):
+        now = [100]
+        self.talk.ears.clock = lambda: now[0]
+        self.hear("Claude, play.")
+        now[0] += 0.8
+        self.talk.ears.tick()
+        self.hear("Hips Don't Lie.")
+        now[0] += 1.5
+        self.talk.ears.tick()
+        self.wait_for(lambda: self.talk.app.media.ran == ["song hips don't lie"])
+
+    def test_waits_for_the_rest_of_a_song_name(self):
+        now = [100]
+        self.talk.ears.clock = lambda: now[0]
+        self.hear("Claude, play hips don't", final=False)
+        now[0] += 0.7
+        self.talk.ears.tick()
+        self.hear("Claude, play hips don't lie", final=False)
+        now[0] += 1.5
+        self.talk.ears.tick()
+        self.wait_for(lambda: self.talk.app.media.ran)
+        self.assertEqual(self.talk.app.media.ran, ["song hips don't lie"])
+
+    def test_searches_ahead_while_waiting_for_the_rest(self):
+        self.hear("Claude, play snooze")
+        self.assertEqual((self.talk.app.media.ready, self.talk.app.media.ran), (["song snooze"], []))
+
     def test_steps_aside_for_a_call(self):
         self.hear("Claude, tell the team")
         self.talk._voice_changed("a long answer")
@@ -142,20 +189,128 @@ class ConversationTest(unittest.TestCase):
         time.sleep(0.05)
         self.assertEqual((self.voice.said, self.talk.app.courier.sent), ([], []))
 
-    def test_escape_stops_its_voice(self):
-        self.talk._voice_changed("a long answer")
-        self.press_escape()
-        self.assertEqual(self.voice.stopped, 1)
+    def test_stop_skips_one_message_and_everything_ends_the_work(self):
+        helpers, press = self.talk.app.helpers, self.press_escape
+        for steps, skipped, ended in (([press], 0, 1), ([lambda: self.press("skip")], 1, 0), ([lambda: self.talk.submit("stop")], 1, 0),
+                                      ([lambda: self.talk.submit("stop everything")], 0, 1)):
+            self.voice.skipped, before = 0, helpers.round
+            self.talk.saying, self.talk.thinking, helpers.jobs = "a long answer", 3, {"do": "Working on it"}
+            for step in steps:
+                step()
+            self.assertEqual((self.voice.skipped, helpers.round - before, self.talk.thinking), (skipped, ended, 0 if ended else 3))
+        self.talk.saying, self.talk.thinking = None, 0
+        self.talk.submit("stop")  # it is not talking, so this is about the work
+        self.assertEqual(helpers.round - before, 2)
+        helpers.jobs = {}
+        self.assertEqual(self.talk.app.media.ran, [])
+
+    def test_a_video_that_says_claude_does_not_wake_it(self):
+        self.talk.on_screen_event({"early": "Claude what time is it", "final": False, "played": True})
+        self.talk.on_screen_event({"heard": "Claude, what time is it?", "final": True, "played": True})
+        self.assertFalse(self.talk.ears.listening)
+        self.hear("Claude, what time is it?")
+        self.assertTrue(self.talk.ears.listening)
+
+    def test_talking_over_it_does_not_end_the_work(self):
+        self.talk._voice_changed("It is seven degrees.")
+        before = self.talk.app.helpers.round
+        self.hear("It is seven. Claude, what about Cairo", final=False)
+        self.assertEqual((self.voice.stopped, self.talk.app.helpers.round), (1, before))
 
     def test_permission_by_voice_needs_no_send(self):
         approval = self.talk.app.on_permission(
             {"session_id": IDLE.id, "tool_name": "Bash", "tool_input": {"command": "ls"}})
         self.talk._draw()
         self.assertEqual(self.screen.now, ("asking", approval.question))
-        self.hear("Yes.")
+        self.hear("Yes.")  # not read out yet
         self.assertFalse(approval.answered.is_set())
         self.hear("Claude, yes.")
         self.assertTrue(approval.answered.wait(3) and approval.allowed)
+
+    def ask(self, command):
+        approval = self.talk.app.on_permission(
+            {"session_id": IDLE.id, "tool_name": "Bash", "tool_input": {"command": command}})
+        self.talk._voice_changed(approval.spoken)
+        return approval
+
+    def test_a_bare_answer_counts_once_the_question_was_read_out(self):
+        for word, allowed in (("Yes.", True), ("Okay.", True), ("Deny.", False), ("No, no.", False)):
+            approval = self.ask("ls")
+            self.hear("Allow it?")  # its own voice
+            self.assertFalse(approval.answered.is_set())
+            self.talk._voice_changed(None)
+            self.hear("Yes, I told him that yesterday.")  # talking to someone else
+            self.assertFalse(approval.answered.is_set())
+            self.hear(word)
+            self.assertEqual((approval.answered.is_set(), approval.allowed), (True, allowed), word)
+
+    def test_it_never_answers_its_own_question(self):
+        approval = self.ask("ls")
+        self.hear("A session wants to run", final=False)
+        self.talk._voice_changed(None)  # quiet, but its last words are still on their way
+        for own in ("Is that fine?", "that fine", "fine"):
+            self.hear(own)
+        self.assertFalse(approval.answered.is_set())
+        risky = self.ask("allow it")  # even when an answer is part of the command
+        risky.title = "run allow it"
+        self.talk._voice_changed(risky.spoken)
+        self.talk._voice_changed(None)
+        self.hear("Allow it.")
+        self.assertFalse(risky.answered.is_set())
+        self.hear("Yes.")
+        self.assertTrue(risky.allowed)
+
+    def test_an_old_yes_does_not_answer_a_new_question(self):
+        now = [100]
+        self.talk.ears.clock = lambda: now[0]
+        self.hear("Yes", final=False)
+        self.hear("Yes.")
+        approval = self.ask("ls")
+        self.hear("Okay.")  # too soon to be about this one
+        self.hear("A session", final=False)
+        now[0] += 5
+        self.talk._voice_changed(None)
+        self.talk.ears.tick()
+        self.assertFalse(approval.answered.is_set())
+
+    def test_can_answer_while_the_question_is_still_being_read(self):
+        approval = self.ask("ls")
+        self.talk.read_out = approval, time.monotonic()  # a moment later
+        self.hear("Allow.")
+        self.assertTrue(approval.allowed)
+        self.assertEqual(self.voice.stopped, 1)
+
+    def test_no_question_ends_in_an_answer(self):
+        ending = self.ask("ls").spoken.split(". ")[-1].split()
+        self.assertTrue(all(plain_answer(" ".join(ending[i:])) is None for i in range(len(ending))))
+
+    def test_a_bare_answer_does_not_wait_for_the_final_text(self):
+        now = [100]
+        self.talk.ears.clock = lambda: now[0]
+        approval = self.ask("ls")
+        self.talk._voice_changed(None)
+        self.hear("Yes", final=False)
+        self.talk.ears.tick()
+        self.assertFalse(approval.answered.is_set())
+        now[0] += 0.6
+        self.talk.ears.tick()
+        self.assertTrue(approval.allowed)
+        later = self.ask("rm x")
+        self.talk._voice_changed(None)
+        self.hear("Yes.")  # the late final text of the first answer
+        self.assertFalse(later.answered.is_set())
+
+    def test_a_bare_answer_is_for_the_last_question_and_not_for_an_old_one(self):
+        first, second = self.ask("one"), self.ask("two")
+        self.talk._voice_changed(None)
+        self.hear("Yes.")
+        self.assertEqual((first.answered.is_set(), second.allowed), (False, True))
+        self.assertEqual(self.voice.said[-1], first.spoken)  # so it is asked again
+        self.talk._voice_changed(first.spoken)
+        self.talk._voice_changed(None)
+        self.talk.read_out = first, time.monotonic() - 61
+        self.hear("Yes.")
+        self.assertFalse(first.answered.is_set())
 
     def test_escape_hides_a_question_without_answering_it(self):
         approval = self.talk.app.on_permission(

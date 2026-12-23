@@ -2,6 +2,7 @@
 import json
 import subprocess
 import threading
+import time
 
 from .config import APP, ROOT, SOCKET
 
@@ -13,6 +14,7 @@ class Screen:
         self._output = None
         self._shown = {"state": "idle", "text": ""}
         self._ducking = False
+        self.closing = False
 
     @staticmethod
     def launch():
@@ -28,9 +30,13 @@ class Screen:
         self.on_event({"connected": True})
         for line in lines:
             self.on_event(json.loads(line))
+        if not self.closing:  # it stopped by itself, so bring it back
+            time.sleep(1)
+            self.launch()
 
-    def show(self, state, text="", card=None):
-        wanted = {"state": state, "text": text, **(card or {})}
+    def show(self, state, text="", card=None, more=False):
+        """more: there is work or another message behind this one, so stopping it is not stopping everything."""
+        wanted = {"state": state, "text": text, "more": more, **(card or {})}
         if wanted != self._shown:
             self._shown = wanted
             self._send(wanted)
@@ -44,6 +50,14 @@ class Screen:
     def flash(self, state, card=None):
         """Show something for a moment: "cancelled", or a card from media.py."""
         self._send({"flash": state, **(card or {})})
+
+    def listen_for(self, sounds):
+        """The trained sounds of the words that matter, as files."""
+        self._send({"sounds": sounds})
+
+    def record(self, path=""):
+        """Keep what the microphone hears in this file, until called without one."""
+        self._send({"record": str(path)})
 
     def expect(self, names):
         """Names it should recognise when you say them."""

@@ -48,11 +48,12 @@ def delivered(events, name, text):
     return False
 
 
-def start_session(title, prompt):
-    """Start a background session in its own folder under jobs/."""
-    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40] or "job"
-    folder = JOBS / slug
-    folder.mkdir(parents=True, exist_ok=True)
+def start_session(title, prompt, place=""):
+    """Start a background session in the folder that was named, else in jobs/, where all of its own are."""
+    JOBS.mkdir(exist_ok=True)
+    folder = sessions.find_folder(place) if place else JOBS
+    if not folder:
+        raise DeliveryError(f"I could not find one folder called {place}")
     result = subprocess.run(
         [CLAUDE, "--bg", "--name", title, prompt], cwd=folder,
         capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30,
@@ -60,5 +61,7 @@ def start_session(title, prompt):
     if result.returncode:
         reason = (result.stderr or result.stdout).strip()
         if "not trusted" in reason:
-            reason = "Run claude once in the claude-voice folder and trust it first."
+            reason = f"Claude has to trust the folder {folder.name} first."
         raise DeliveryError(reason or "The session did not start")
+    started = re.search(r"backgrounded\W+(\w{8})\b", result.stdout or "")
+    return started[1] if started else ""

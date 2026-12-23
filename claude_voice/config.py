@@ -12,12 +12,18 @@ STATE = ROOT / "state"
 SETTINGS = STATE / "settings.json"
 VOICE = Path(os.environ.get("CLAUDE_VOICE_RECORDINGS", STATE / "voice"))
 APP = ROOT / "build/Claude Voice.app"
+HANDS_APP = ROOT / "build/Claude Voice Hands.app"
 SOCKET = Path(os.environ.get("CLAUDE_VOICE_SOCKET", STATE / "voice.sock"))
 
 DESKTOP_SESSIONS = Path.home() / "Library/Application Support/Claude/claude-code-sessions"
+TRANSCRIPTS = Path.home() / ".claude/projects"
 DESKTOP_LINK = "claude://claude.ai/epitaxy/"
 CLOSED_SESSION_DAYS = 30
 MAX_CLOSED = 12
+
+# Never read, whatever is asked.
+PRIVATE = [".ssh", ".aws", ".gnupg", ".netrc", ".config/gh", "Library/Keychains", "Library/Messages", "Library/Mail",
+           "Library/Cookies", "Library/Application Support/Google/Chrome"]
 
 
 def setting(name):

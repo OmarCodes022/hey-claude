@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from claude_voice.app import App
-from claude_voice.approvals import describe, plain_answer
+from claude_voice.approvals import describe, plain_answer, title
 from claude_voice.courier import delivered
 from claude_voice.sessions import Session, ago, merge
 
@@ -16,7 +16,7 @@ IDLE = Session("11111111-x", "Iconik MCP", "/code/iconik", "idle")
 
 
 def decision(**fields):
-    return {"action": "answer", "ref": "", "title": "", "prompt": "", "media": "", "speak": True, "summary": "ok", **fields}
+    return {"action": "answer", "ref": "", "title": "", "prompt": "", "target": "", "media": "", "speak": True, "summary": "ok", **fields}
 
 
 class FakeBrain:
@@ -38,7 +38,10 @@ class FakeCourier:
 
 class FakeMedia:
     def __init__(self):
-        self.ran = []
+        self.ran, self.ready = [], []
+
+    def get_ready(self, command):
+        self.ready.append(command)
 
     def run(self, command):
         self.ran.append(command)
@@ -106,6 +109,13 @@ class AppTest(unittest.TestCase):
         self.app.approvals.answer("a1", False)
         self.assertEqual(self.finish(late[0]), "deny")
 
+    def test_app_access_is_announced_but_never_answered(self):
+        hook = run_hook(hook_event_name="PermissionRequest", tool_name="mcp__computer-use__request_access", tool_input={})
+        self.assertIsNone(self.finish(hook))
+        self.wait_for(lambda: self.said)
+        self.assertIn("needs a click", self.said[0])
+        self.assertEqual(self.app.approvals.pending(), [])
+
     def test_answering_on_screen_clears_the_request(self):
         hook = ask_permission("ls")
         self.pending(1)
@@ -154,11 +164,25 @@ class PartsTest(unittest.TestCase):
 
     def test_plain_answer(self):
         self.assertIs(plain_answer("Yes!"), True)
+        self.assertIs(plain_answer("Yes, yes."), True)
         self.assertIs(plain_answer("Claude, don\u2019t"), False)
         self.assertIsNone(plain_answer("yes but only the first one"))
 
     def test_describe_uses_the_real_command(self):
         self.assertIn("git push", describe("Bash", {"command": "git push", "description": "List files"}))
+
+    def test_title_is_short_but_never_hides_something_serious(self):
+        titles = {
+            "ls -la /tmp": "run ls",
+            "git push origin main": "push code",
+            "cd app && npm run build && rm -rf dist": "delete files",
+            "FOO=1 /usr/bin/python3 x.py | head": "run python3 and 1 more",
+            "sudo rm x; git push": "delete files and push code and act as administrator",
+            "": "run a command",
+        }
+        for command, expected in titles.items():
+            self.assertEqual(title("Bash", {"command": command}), expected)
+        self.assertEqual(title("mcp__slack__send_message", {"text": "a long message"}), "use send message")
 
     def test_delivery_needs_the_exact_text_and_a_good_result(self):
         def events(text, error, content="ok"):

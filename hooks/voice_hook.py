@@ -9,6 +9,8 @@ import socket
 import sys
 from pathlib import Path
 
+# The Claude app asks these on a card of its own, which only accepts a click.
+CLICK_ONLY = ("request_access", "request_full_control", "request_directory", "change_directory")
 DEFAULT = Path(__file__).resolve().parent.parent / "state/voice.sock"
 SOCKET = os.environ.get("CLAUDE_VOICE_SOCKET", str(DEFAULT))
 
@@ -20,6 +22,8 @@ def main():
     try:
         with socket.socket(socket.AF_UNIX) as link:
             link.connect(SOCKET)
+            if event.get("tool_name", "").split("__")[-1] in CLICK_ONLY:
+                event["hook_event_name"] = "NeedsClick"
             link.sendall(json.dumps(event).encode() + b"\n")
             if event.get("hook_event_name") != "PermissionRequest":
                 return

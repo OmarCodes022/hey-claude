@@ -3,3 +3,4 @@ __pycache__/
 jobs/
 state/
 build/
+.claude/settings.local.json
