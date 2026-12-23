@@ -91,13 +91,17 @@ struct Pill: View {
                         .lineLimit(popup.isExpanded ? 6 : 1).frame(maxWidth: 260, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                 }
             }
-        case .speaking where popup.text.isEmpty: Shimmer(text: "Talking", time: isCalm ? 0 : time)
+        case .speaking where popup.text.isEmpty:
+            VStack(alignment: .leading, spacing: 2) {
+                Shimmer(text: "Talking", time: isCalm ? 0 : time)
+                hint
+            }
         case .connecting, .stopping: Shimmer(text: popup.text.isEmpty ? popup.state == .stopping ? "Stopping" : "One moment" : popup.text, time: isCalm ? 0 : time)
         case .stopped: Label("Stopped", systemImage: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
         default:
             VStack(alignment: .leading, spacing: 3) {
-                if popup.isExpanded, popup.state == .speaking { hint }
                 if popup.isExpanded, popup.text.count > 900 { ScrollView { words }.defaultScrollAnchor(popup.state == .speaking ? .bottom : .top).frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : 3) }
+                if popup.state == .speaking { hint }
             }
         }
     }
