@@ -20,12 +20,11 @@ enum Speaker {
         return id.isEmpty ? nil : id
     }
 
-    /// Whether a call can listen while it talks there. A wireless speaker plays late, so the call takes its own voice for
-    /// yours. Headphones and headsets have a microphone of their own, and are fine.
-    static func canListen(_ device: AudioObjectID) -> Bool {
+    /// Wireless speakers do. Headphones and headsets have a microphone of their own, and are fine.
+    static func playsLate(_ device: AudioObjectID) -> Bool {
         let late = [kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE, kAudioDeviceTransportTypeAirPlay]
         let kind: UInt32 = OtherApps.value(device, kAudioDevicePropertyTransportType) ?? 0
-        return !late.contains(kind) || hasMicrophone(device)
+        return late.contains(kind) && !hasMicrophone(device)
     }
 
     private static func hasMicrophone(_ device: AudioObjectID) -> Bool {

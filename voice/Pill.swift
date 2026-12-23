@@ -95,8 +95,15 @@ struct Pill: View {
         case .connecting, .stopping: Shimmer(text: popup.text.isEmpty ? popup.state == .stopping ? "Stopping" : "One moment" : popup.text, time: isCalm ? 0 : time)
         case .stopped: Label("Stopped", systemImage: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
         default:
-            if popup.isExpanded, popup.text.count > 900 { ScrollView { words }.frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : 3) }
+            VStack(alignment: .leading, spacing: 3) {
+                if popup.isExpanded, popup.state == .speaking { hint }
+                if popup.isExpanded, popup.text.count > 900 { ScrollView { words }.frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : 3) }
+            }
         }
+    }
+
+    private var hint: some View {
+        Text("Say \u{201C}Claude\u{201D} to interrupt").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
     }
 
     private var words: some View {

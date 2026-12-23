@@ -2,8 +2,8 @@ import Foundation
 
 /// Decides when Claude listens. It knows nothing of sound or terminals, so every situation can be tested.
 ///
-/// There is one rule: it listens while it talks, and for a few seconds after. Any other time you say its name, and then it
-/// listens for the same few seconds. It never guesses what was a question, or whether you are still there.
+/// There is one rule: it listens for a few seconds after its name, and after it talked. Any other time you say its name, also
+/// to interrupt it: a cough or a word to somebody else must not stop it, and on many speakers it would hear itself. It never guesses what was a question, or whether you are still there.
 /// Nobody has to hang up. After two quiet minutes the call ends, because an open one costs power.
 struct Flow {
     enum Talk { case off, connecting, listening, thinking, speaking }
@@ -75,8 +75,7 @@ struct Flow {
         case .connecting: break
         case .thinking: if isOpen { stayOpen(at: now) }
         case .speaking:
-            if !isDismissed { actions += open(at: now, for: 0) }
-            stayOpen(at: now)
+            if isCut { stayOpen(at: now) } else { actions += close() }
         case .listening:
             if chimeDue {
                 chimeDue = false

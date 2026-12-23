@@ -14,7 +14,8 @@ Written on 23 December 2026. Read this first, then `voice/README.md`. `PLAN.md` 
 
 ## The behaviour that was agreed
 
-1. **One rule:** it listens while it talks, and for 4 seconds after. Any other time, say "Claude". Every pause gets the full 4
+1. **One rule:** it listens for 4 seconds after its name, and after it talked. Any other time, say "Claude", also to interrupt it.
+   While it talks nothing else stops it, on every speaker: the user found it annoying that any sound could. Every pause gets the full 4
    seconds again. No guessing what was a question, or whether somebody is still there. Predictable beats clever.
 2. "Claude", then a loading pop-up at once, then the ding, then talk. What is said before the ding is lost. With a call open
    there is no wait.
@@ -72,8 +73,8 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 
 ## Known weak spots
 
-- During a call it caught the name in 10 of 12 recordings. While it talks loudly, its own voice can cover the name.
-- On a speaker that plays late (many wireless ones) it cannot listen while it talks.
+- The name over other speech: 7 of 7 on a wireless speaker, and 0 of 10 when the speech itself says "Claude". Measured with
+  `state/dev/barge/`, with a recorded voice. A quieter person further away is not measured.
 - Names are misheard, and the call takes no list of names. Very short sounds can come out in another language.
 - Claude decides itself when a sentence is over, and may answer in a long pause.
 - The rule in the user's global CLAUDE.md to start every answer with "labubu" also reaches the voice.

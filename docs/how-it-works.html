@@ -32,7 +32,7 @@ table{width:100%;border-collapse:collapse;margin-top:22px}th,td{text-align:start
 </style></head><body>
 <header class="band sky"><div class="in">
 <h1>How Claude Voice works</h1>
-<p>Claude talks, thinks and does the work. Our app only decides <b>when it listens</b>, by one rule: it listens while it talks, and for 4 seconds after. Any other time, say “Claude”.</p>
+<p>Claude talks, thinks and does the work. Our app only decides <b>when it listens</b>, by one rule: it listens for 4 seconds after its name, and after it talked. Any other time, say “Claude”, also to interrupt it.</p>
 <div class="lane">
 <div class="row"><span>You</span><div class="track"><div class="w" style="flex:1.2">“Claude”</div><div class="n" style="flex:1"></div><div class="w" style="flex:1.7">Ask</div><div class="n" style="flex:1"></div><div class="w" style="flex:2.6">Talk to a friend</div><div class="n" style="flex:1.7"></div><div class="w" style="flex:1.7">Go on, or not</div></div></div>
 <div class="row"><span>Its ears</span><div class="track"><div class="s" style="flex:2.2">Closed</div><div class="o" style="flex:3.1">Open</div><div class="s" style="flex:2.2">Closed</div><div class="o" style="flex:3.4">Open, and 4 s more</div></div></div>
@@ -111,7 +111,7 @@ const N=[ // x,y,width,title,small text,kind
 [532,772,180,'Answers itself','In about a second','o'],
 [230,880,260,'The session works','Ears close 4 seconds after “on it”','s'],
 [8,880,180,'Needs a permission','One question: yes or no','p'],
-[230,988,260,'Tells you the result','You can interrupt it','o'],
+[230,988,260,'Tells you the result','“Claude” interrupts it','o'],
 [8,988,180,'Needs a key press','Opens its window for you','p'],
 [230,1096,260,'Ears stay open','For 4 seconds, always','o'],
 [230,1204,260,'Do you say something?','','d'],
@@ -138,10 +138,10 @@ E.map(([d,l,x,y,a])=>`<path d="${bend(d)}" fill="none" stroke="var(--line)" stro
 const X=[
 ['A friend talks while it works','Hears nothing. Only the name still works.'],
 ['You change your mind while it works','Say “Claude”, then what you want. It reads that after its current step.'],
-['You interrupt while it talks','Just talk. It stops and listens, whether it answers you or tells you a result.'],
+['You interrupt while it talks','Say “Claude”. It goes quiet at once and listens. A cough or another word does not stop it.'],
 ['A friend talks while it tells you a result','It may take that for you. Dismiss ends it.'],
-['It still hears its own voice','Goes quiet instead of answering itself. After the second time, it stops listening while it talks on that speaker.'],
-['Your speaker plays late, as many wireless ones do','It cannot listen while it talks there, or it would hear itself. The edge is not orange then. It listens right after.'],
+['It still hears its own voice','Goes quiet instead of answering itself. After the second time, it waits a little longer on that speaker before it listens.'],
+['Your speaker plays late, as many wireless ones do','It listens a second later there, or it would hear the end of its own words.'],
 ['You talk before the ding','The pop-up says “Wait for the sound”. Say it again after the ding.'],
 ['The call does not start','Gives up after 12 seconds and says so. Say “Claude” to try again.'],
 ['The room is noisy','Stops waiting after about 30 seconds, even if it never gets quiet.'],

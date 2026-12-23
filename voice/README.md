@@ -9,7 +9,7 @@ Everything else is Claude: it talks, thinks, and works with your accounts, apps,
 |---|---|
 | You say "Claude", or press its shortcut | Not yet. The pop-up fills up while the call starts, about 3 seconds. With a call open there is no wait |
 | You hear the sound, and it says "Go ahead" | Yes |
-| It talks | Yes, so you can interrupt. And for 4 seconds after |
+| It talks | No. Say "Claude" to interrupt. It listens for 4 seconds after |
 | It works | No. Talk to anyone you like |
 | It is done | It speaks up by itself, so the same |
 | It needs a permission | Claude asks once, for everything that waits. Say yes or no, or use the buttons |
@@ -26,9 +26,9 @@ There are two ways out. They count only when they are all you say:
 | **Dismiss**: ends the talking or listening. Work goes on | "cancel", "never mind", "quiet", "shut up" | Its shortcut | Dismiss |
 | **Stop**: ends everything, background work too | "stop", "stop everything" | Its shortcut | Stop |
 
-There is one rule: **it listens while it talks, and for 4 seconds after. Any other time, say "Claude".** The edge of the pop-up is
+There is one rule: **it listens for 4 seconds after its name, and after it talked. Any other time, say "Claude", also to interrupt it.** The edge of the pop-up is
 orange exactly while it hears you, and drains while you say nothing: that is the time you have left to start. The wave is your
-voice, as loud as the microphone hears it. A click on the pop-up is the same as saying "Claude". On a speaker that plays late, such as many wireless ones, it cannot listen while it talks.
+voice, as loud as the microphone hears it. A click on the pop-up is the same as saying "Claude".
 
 ## Run
 
@@ -70,7 +70,7 @@ The trained sound of the name is `claude.bin` in the same folder.
 | `Login` | The switch to start with the Mac |
 | `Access` | The two switches for how much Claude may do without you |
 | `Permissions`, `HookServer` | Turns many permission questions into one |
-| `Speaker` | Whether a call can listen while it talks on the speaker in use. It never changes the speaker |
+| `Speaker` | Whether the speaker in use plays late. It never changes the speaker |
 | `Popup`, `Pill`, `Wave`, `Burst`, `MenuBar`, `ClaudeWindow`, `HotKeys`, `Chime` | What you see and press |
 
 ## Good to know
