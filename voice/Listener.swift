@@ -1,7 +1,8 @@
 import AVFoundation
 import Speech
 
-/// Asks a question out loud, and listens for a plain yes or no. All of it stays on this Mac.
+/// Listens for a plain yes or no. It can also speak with the Mac's own voice, for when the call cannot. All of it stays on
+/// this Mac.
 @MainActor
 final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     private nonisolated static let yes: Set = ["yes", "yeah", "yep", "yup", "sure", "okay", "ok", "fine", "allow", "allow it", "go ahead", "do it",
@@ -43,6 +44,12 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
         say(question)
     }
 
+    /// Without asking: somebody else just did.
+    func wait(for onAnswer: @escaping (Bool) -> Void) {
+        self.onAnswer = onAnswer
+        if !isListening { listen() }
+    }
+
     private func listen() {
         (written, unsure, from, isListening) = ("", "", given, true)
         changedAt = .now
@@ -68,8 +75,9 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
         voice.stopSpeaking(at: .immediate)
     }
 
-    private static let best = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en-") && !$0.voiceTraits.contains(.isNoveltyVoice) }
-        .max { ($0.quality.rawValue, $0.name == "Samantha" ? 1 : 0) < ($1.quality.rawValue, $1.name == "Samantha" ? 1 : 0) }
+    /// A man's voice, like the one of the call. Daniel is on every Mac.
+    private static let best = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en-") && $0.gender == .male && !$0.voiceTraits.contains(.isNoveltyVoice) }
+        .max { ($0.name.hasPrefix("Daniel") ? 1 : 0, $0.quality.rawValue) < ($1.name.hasPrefix("Daniel") ? 1 : 0, $1.quality.rawValue) }
 
     /// Only after the question, or it would hear itself.
     nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish _: AVSpeechUtterance) {

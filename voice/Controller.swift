@@ -25,6 +25,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var quietAt = Date.distantPast  // the last moment nobody spoke
     private var clickSince: Date?
     private var clickShown = false
+    private var clickTold = false
     private var recordedAt = Date.distantPast
     private var wasBusy = false
     private var now: Double { ProcessInfo.processInfo.systemUptime }
@@ -35,7 +36,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         popup.press = { [weak self] in self?.press($0) }
         popup.talk = { [weak self] in self?.log("clicked"); self?.called() }
         session.onSaid = { [weak self] byClaude, text in MainActor.assumeIsolated { self?.heard(byClaude, text) } }
-        session.onReport = { [weak self] text in MainActor.assumeIsolated { self?.report = text } }
+        session.onReport = { [weak self] text in MainActor.assumeIsolated { self?.wrote(text) } }
         session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text) } }
         microphone.onCall = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() } }
         microphone.onLevel = { [weak self] level in MainActor.assumeIsolated { self?.popup.trail.hear(Double(level)) } }
@@ -84,7 +85,10 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func called() {
         guard !microphone.isPaused else { return tell("Another app is using the microphone") }
         note = nil
-        if !permissions.waiting.isEmpty { return askPermission() }  // first the question that is waiting
+        if askedAt != nil {  // first the question that is waiting
+            Chime.play()
+            return hasSpoken = true
+        }
         guard session.state.isReady || session.state.talk != .off else { return tell("Claude is still starting") }
         listener.stop()
         act(flow.update(talk, isBusy: session.state.isWorking, isVoice: false, at: now) + flow.called(at: now))
@@ -99,6 +103,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     /// Whether the call can listen while it talks, on the speaker it uses now.
     private var canListen = true
     private var callSpokeAt = Date.distantPast
+    private var startedTalking = 0.0
     private var echoes = (speaker: UInt32(0), count: 0)
     private func checkSpeaker() {
         let speaker = Speaker.ofCall
@@ -136,7 +141,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     /// Ends the work, the talking and the questions.
     private func stopEverything() {
         listener.stop()
-        note = nil
+        (note, report, untold) = (nil, "", "")
         if !permissions.waiting.isEmpty { permissions.answer(false) }
         if session.state.isWorking { stoppingSince = now }
         session.stopWork()
@@ -161,6 +166,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let state = session.state
         if state.talk == .speaking || listener.isSpeaking { spokeAt = .now } else { quietAt = .now }
         if state.talk == .speaking {
+            if -callSpokeAt.timeIntervalSinceNow > 0.3 { startedTalking = now; log("Claude talks") }
             if -callSpokeAt.timeIntervalSinceNow > 0.5, -saidAt.timeIntervalSinceNow > 1.5 { said = "" }  // the words come a bit later
             callSpokeAt = .now
             popup.isFollowing = true
@@ -168,11 +174,13 @@ final class Controller: NSObject, NSApplicationDelegate {
         listener.check()
         let isVoice = microphone.isVoice && -spokeAt.timeIntervalSinceNow > 0.8  // else it is Claude's own
         act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, at: now))
-        silencer.isOn = flow.isSilent && state.talk != .off
+        silencer.isOn = (flow.isSilent || listener.isSpeaking) && state.talk != .off  // never two voices
+        checkPermission(state)
         checkStopping(state)
         keepEars()
         if wasBusy, !state.isWorking { workEnded() }
         wasBusy = state.isWorking
+        checkUntold(state)
         checkClick(state)
         draw(state)
     }
@@ -196,7 +204,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let state = session.state
         guard state.talk != .off, state.talk != .connecting else { return popup.hears = listener.isListening }
         let wouldHearItself = talk == .speaking && !canListen && !flow.isSilent
-        let open = flow.isOpen && !wouldHearItself && !listener.isAsking
+        let open = flow.isOpen && !wouldHearItself && askedAt == nil && !listener.isSpeaking
         popup.hears = !state.isMuted && open || listener.isListening
         guard state.isMuted == open, -turnedAt.timeIntervalSinceNow > 0.4 else { return }
         turnedAt = .now
@@ -221,35 +229,80 @@ final class Controller: NSObject, NSApplicationDelegate {
         flow.said(text)
     }
 
+    private var reportedAt = 0.0
+    private func wrote(_ text: String) { (report, reportedAt) = (text, now) }
+
     private func workEnded() {
         hidesWork = false
         permissions.workEnded()
-        if session.state.talk == .off, !report.isEmpty {  // it took so long that the call ended
-            note = report
-            if !microphone.isPaused { listener.say(report) }
-        }
+        if !report.isEmpty { untold = report }
         report = ""
     }
 
+    /// The call tells you the result. But a call that started after the work did stays quiet about it, and there may be none.
+    private var untold = ""
+    private func checkUntold(_ state: Session.State) {
+        guard !untold.isEmpty, !microphone.isPaused, state.talk != .speaking else { return }
+        if startedTalking > reportedAt { return untold = "" }
+        guard state.talk == .off || now - reportedAt > 6 && -callSpokeAt.timeIntervalSinceNow > 6 else { return }
+        note = untold
+        macSays(untold)
+        untold = ""
+    }
+
+    /// Only for when the call says nothing.
+    private func macSays(_ text: String) {
+        log("the Mac says: \(text)")
+        listener.say(text)
+    }
+
+    // Permissions. The voice of the call notices them by itself and asks, but it cannot take the answer. So our own ears do,
+    // once it has finished. The Mac's voice is only there for when the call says nothing.
+
+    private static let patience = 3.0  // seconds for the call to begin. Measured: it takes about one
+    private var askedAt: Double?
+    private var hasSpoken = false  // about the question that waits now
+
     private func askPermission() {
-        guard !permissions.waiting.isEmpty else { return listener.stop() }
-        act(flow.close())  // the call must not hear the question or your answer
+        listener.stop()
+        guard !permissions.waiting.isEmpty else { return askedAt = nil }
         log("asks: \(permissions.question)")
-        listener.ask(permissions.question) { [weak self] yes in
-            self?.log("answer: \(yes ? "yes" : "no")")
-            self?.permissions.answer(yes)
+        act(flow.close())
+        (askedAt, hasSpoken) = (now, false)
+    }
+
+    private func checkPermission(_ state: Session.State) {
+        guard let since = askedAt, !microphone.isPaused else { return }
+        if state.talk == .speaking {
+            if startedTalking > since { hasSpoken = true }  // else it still says something from before
+            if listener.isListening { listener.stop() }  // or it takes the words of the call for yours
+        } else if hasSpoken {
+            if !listener.isAsking, -callSpokeAt.timeIntervalSinceNow > (canListen ? 0.5 : 1.2) { listener.wait(for: answered) }
+        } else if !listener.isAsking, now - since > Self.patience || state.talk == .off {
+            log("the Mac asks")
+            listener.ask(permissions.question, then: answered)
         }
+    }
+
+    private func answered(_ yes: Bool) {
+        log("answer: \(yes ? "yes" : "no")")
+        permissions.answer(yes)
     }
 
     /// Some questions of Claude only take a key on its own screen. Bring it to the front, and say so.
     private func checkClick(_ state: Session.State) {
-        guard state.needsClick, permissions.waiting.isEmpty else { return (clickSince, clickShown) = (nil, false) }
+        guard state.needsClick, permissions.waiting.isEmpty else { return (clickSince, clickShown, clickTold) = (nil, false, false) }
         clickSince = clickSince ?? .now
+        if state.talk == .speaking { clickTold = true }
+        if !clickTold, !microphone.isPaused, state.talk == .off || -clickSince!.timeIntervalSinceNow > Self.patience {
+            clickTold = true
+            macSays("There is a question on the screen that only you can answer.")
+        }
         guard !clickShown, -clickSince!.timeIntervalSinceNow > 1.5 else { return }
         clickShown = true
         log("needs a click")
         window.show()
-        listener.say("There is a question on the screen that only you can answer.")
+        Chime.play()
     }
 
     /// Step aside when a meeting or a recording starts: an open call would make it quiet there.
@@ -275,7 +328,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         if isVoice != popup.isVoice, flow.isOpen { log(isVoice ? "you talk" : "pause") }
         popup.isVoice = isVoice
         popup.timeLeft = popup.isVoice ? 1 : flow.timeLeft(at: now)
-        if !permissions.waiting.isEmpty, listener.isAsking { popup.show(.asking, popupQuestion) }
+        if askedAt != nil { popup.show(.asking, popupQuestion) }
         else if stoppingSince != nil { popup.show(.stopping) }
         else if now < stoppedUntil { popup.show(.stopped) }
         else if let note { popup.show(.note, note) }

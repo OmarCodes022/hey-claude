@@ -12,7 +12,9 @@ Everything else is Claude: it talks, thinks, and works with your accounts, apps,
 | It talks | Yes, so you can interrupt. And for 4 seconds after |
 | It works | No. Talk to anyone you like |
 | It is done | It speaks up by itself, so the same |
-| It needs a permission | It asks once, for everything that waits. Say yes or no, or use the buttons |
+| It needs a permission | Claude asks once, for everything that waits. Say yes or no, or use the buttons |
+| Claude cannot tell you something | The Mac's own voice does, for example when the call ended before the work did |
+| Your Mac is locked | Claude Code does not start work by voice then, and says so |
 | Nothing happens for two minutes | The call ends by itself |
 | Another app records, such as a meeting | It lets go of the microphone at once |
 
@@ -58,7 +60,7 @@ The trained sound of the name is `claude.bin` in the same folder.
 | `Controller` | Joins the parts |
 | `Session`, `Terminal`, `Grid`, `Transcript` | An ordinary Claude in a hidden terminal: typing, and reading its screen and what is said |
 | `Microphone`, `WakeNet`, `Playback` | Hears the name, on this Mac only, and ignores it in videos |
-| `Listener` | Asks a permission question and hears your yes or no. Also on this Mac only |
+| `Listener` | Hears your yes or no. Speaks with the Mac's voice when the call says nothing. Also on this Mac only |
 | `Command`, `Silencer` | What counts as dismiss or stop, and silence without hanging up |
 | `Permissions`, `HookServer` | Turns many permission questions into one |
 | `Speaker` | Whether a call can listen while it talks on the speaker in use. It never changes the speaker |
