@@ -75,6 +75,8 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 
 - The name over other speech: 7 of 7 on a wireless speaker, and 0 of 10 when the speech itself says "Claude". Measured with
   `state/dev/barge/`, with a recorded voice. A quieter person further away is not measured.
+- The text of what it says comes about 2 seconds after it starts. But when the voice looks something up itself, Claude Code gives no
+  text until it is done, not even on the hidden screen. Then `Captions` writes it down from the sound, with small mistakes.
 - Names are misheard, and the call takes no list of names. Very short sounds can come out in another language.
 - Claude decides itself when a sentence is over, and may answer in a long pause.
 - The rule in the user's global CLAUDE.md to start every answer with "labubu" also reaches the voice.

@@ -28,7 +28,7 @@ There are two ways out. They count only when they are all you say:
 
 There is one rule: **it listens for 4 seconds after its name, and after it talked. Any other time, say "Claude", also to interrupt it.** The edge of the pop-up is
 orange exactly while it hears you, and drains while you say nothing: that is the time you have left to start. The wave is your
-voice, as loud as the microphone hears it. A click on the pop-up is the same as saying "Claude".
+voice, as loud as the microphone hears it. While it talks you see its words. Hovering shows all of them. A click on the pop-up is the same as saying "Claude".
 
 ## Run
 
@@ -65,6 +65,7 @@ The trained sound of the name is `claude.bin` in the same folder.
 | `Session`, `Terminal`, `Grid`, `Steady`, `Transcript` | An ordinary Claude in a hidden terminal: typing, and reading its screen and what is said |
 | `Microphone`, `WakeNet`, `Playback` | Hears the name, on this Mac only, and ignores it in videos |
 | `Listener` | Hears your yes or no: any "no" wins, and one from a video does not count. Speaks with the Mac's voice when there is no call that could. Also on this Mac only |
+| `Captions`, `Dictation` | Its words while it talks, when their text is not there yet. Written down on this Mac |
 | `Command`, `Silencer` | What counts as dismiss or stop, and silence without hanging up |
 | `Briefing` | Tells Claude what it is: the session by its instructions, its voice by a message in the chat |
 | `Login` | The switch to start with the Mac |
