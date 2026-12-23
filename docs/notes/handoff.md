@@ -93,8 +93,9 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 
 The user decided this on 23 December 2026. Decide first, then draw, then build. Going public comes last.
 
-1. Clean up the repository.
-2. An install script that checks, builds, installs, and brings up each permission.
+1. Clean up the repository. Done.
+2. An install script that checks, builds, installs, and brings up each permission. `install.sh`, tested in a separate folder with
+   stand-ins: nothing installed, not signed in, an API key, an old version, install, update, remove. Not tested on a clean Mac.
 3. A detector for the name that knows everybody. In the app, people then add their own voice with about ten recordings.
 4. The app: a guided setup and settings. The user marks what goes in on a page: https://claude.ai/artifact/HPxpxmPwc8ZZAsVp8N2FPd
 5. A clean Mac, played by a second user account. Before or after the app.
