@@ -125,6 +125,9 @@ grid.feed("\r\nz"); check("it scrolls", grid.lines[1].hasPrefix("   xy") && grid
 for yes in ["Yes.", "Yeah, go ahead.", "Okay", "Sure", "yes yes", "Yes, please."] { check(yes, Listener.meaning(of: yes) == true) }
 for no in ["No.", "No, don't do that.", "Not now", "Don't.", "yes no wait don't"] { check(no, Listener.meaning(of: no) == false) }
 for no in ["Yeah, no.", "Yes, no", "Okay, no", "Sure, cancel", "Yeah, stop.", "Okay wait", "No, yes", "Hold on"] { check(no, Listener.meaning(of: no) == false) }
+check("an answer that was played", Playback.isSource([0.7, 0.8, 0.6]))
+check("your answer over music", !Playback.isSource([0.6, 0.3, 0.2]))
+check("your answer in silence", !Playback.isSource([0, 0]) && !Playback.isSource([]))
 for other in ["", "So what are we having for dinner tonight", "Pizza"] { check(other, Listener.meaning(of: other) == nil) }
 
 let slack = Step(tool: "mcp__claude_ai_Slack__slack_send_message", input: ["text": "hi"])
