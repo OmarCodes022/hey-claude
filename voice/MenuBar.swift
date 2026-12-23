@@ -19,6 +19,10 @@ final class MenuBar: NSObject {
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
 
+    /// What you can turn on and off, in the order of the menu.
+    struct Switch { let title: String, isOn: () -> Bool, turn: () -> Void }
+    var switches: [Switch] = []
+
     /// For talking, to show it.
     var shortcut: String? { didSet { item.button?.toolTip = "Talk to Claude" + (shortcut.map { " (\($0))" } ?? "") } }
 
@@ -37,6 +41,12 @@ final class MenuBar: NSObject {
         window.target = self
         menu.addItem(window)
         menu.addItem(.separator())
+        for (index, option) in switches.enumerated() {
+            let entry = NSMenuItem(title: option.title, action: #selector(turn), keyEquivalent: "")
+            (entry.target, entry.tag, entry.state) = (self, index, option.isOn() ? .on : .off)
+            menu.addItem(entry)
+        }
+        menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Claude Voice", action: #selector(NSApplication.terminate), keyEquivalent: ""))
         item.menu = menu
         item.button?.performClick(nil)
@@ -44,5 +54,6 @@ final class MenuBar: NSObject {
     }
 
     @objc private func talk() { listen() }
+    @objc private func turn(_ entry: NSMenuItem) { switches[entry.tag].turn() }
     @objc private func show() { showClaude() }
 }
