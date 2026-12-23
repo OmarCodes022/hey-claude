@@ -117,7 +117,8 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         fresh = 0
         if isComparing { likeness = playback.likeness(of: recent) }
         hits = (net?.score(recent) ?? 0) > Self.sure ? hits + 1 : 0
-        guard hits == Self.looks, -calledAt.timeIntervalSinceNow > 1.5, !playback.isSource(of: recent) else { return }
+        // Every time and not only once: said over other sound, a name is like that sound at first, and then it is not.
+        guard hits >= Self.looks, -calledAt.timeIntervalSinceNow > 1.5, !playback.isSource(of: recent) else { return }
         calledAt = .now
         DispatchQueue.main.async { [weak self] in self?.onCall() }
     }
