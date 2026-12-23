@@ -14,6 +14,7 @@ class Session:
     cwd: str
     status: str
     desktop_id: str = ""
+    last_used: float = 0  # in milliseconds, or 0 if unknown
 
     @property
     def ref(self):
@@ -27,8 +28,8 @@ class Session:
 def live_sessions():
     output = subprocess.run([CLAUDE, "agents", "--json"], capture_output=True, text=True, timeout=15).stdout
     return [
-        Session(s["sessionId"], s["name"], s["cwd"], s.get("status") or s.get("state") or "unknown")
-        for s in json.loads(output or "[]") if s.get("name") and s["cwd"] != str(STATE)  # not our own
+        Session(s["sessionId"], s["name"], s["cwd"], s.get("status") or s["state"])
+        for s in json.loads(output or "[]") if s.get("name") and (s.get("status") or s.get("state")) and s["cwd"] != str(STATE)  # not our own
     ]
 
 
@@ -52,14 +53,26 @@ def merge(live, records, now_ms):
     """Live sessions first, then recently used closed ones."""
     by_id = {r["cliSessionId"]: r for r in records}
     for session in live:
-        session.desktop_id = by_id.get(session.id, {}).get("sessionId", "")
+        record = by_id.get(session.id, {})
+        session.desktop_id, session.last_used = record.get("sessionId", ""), record.get("lastActivityAt", 0)
     known = {s.id for s in live}
     oldest = now_ms - CLOSED_SESSION_DAYS * 86_400_000
     closed = [
-        Session(r["cliSessionId"], r["title"], r.get("cwd", ""), "closed", r["sessionId"])
+        Session(r["cliSessionId"], r["title"], r.get("cwd", ""), "closed", r["sessionId"], r["lastActivityAt"])
         for r in records if r["cliSessionId"] not in known and r.get("lastActivityAt", 0) > oldest
     ]
     return live + closed[:MAX_CLOSED]
+
+
+def ago(then_ms, now_ms):
+    """How long ago, in words the brain can repeat."""
+    if not then_ms:
+        return "unknown"
+    minutes = max(0, int((now_ms - then_ms) / 60_000))
+    for size, unit in ((1440, "days"), (60, "hours")):
+        if minutes >= size:
+            return f"{minutes // size} {unit} ago"
+    return f"{minutes} minutes ago"
 
 
 def list_sessions():
