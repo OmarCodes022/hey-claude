@@ -3,10 +3,10 @@ import threading
 import time
 import unittest
 
-from claude_voice.app import App
 from claude_voice.approvals import plain_answer
 from claude_voice.conversation import Conversation
-from tests.test_core import IDLE, FakeBrain, FakeCourier, FakeMedia, decision
+from claude_voice.jobs import Job
+from tests.test_core import IDLE, make_app, reply
 
 
 class FakeVoice:
@@ -48,8 +48,9 @@ class FakeScreen:
 
 class ConversationTest(unittest.TestCase):
     def setUp(self):
-        self.brain, self.voice, self.screen = FakeBrain(), FakeVoice(), FakeScreen()
-        app = App(None, self.brain, FakeCourier(), FakeMedia(), lambda: [IDLE])
+        self.voice, self.screen = FakeVoice(), FakeScreen()
+        app = make_app(None)
+        self.brain = app.brain
         self.talk = Conversation(app, self.voice, self.screen)
         self.talk.app.finished = self.talk.work
         threading.Thread(target=self.talk._think, daemon=True).start()
@@ -78,7 +79,7 @@ class ConversationTest(unittest.TestCase):
         self.assertEqual(self.screen.now, ("listening", "how is it going"))
         self.hear("Claude, how is it going?", "Claude, send.")
         self.wait_for(lambda: self.voice.said == ["ok"])
-        self.assertEqual(self.brain.turns[0]["text"], "how is it going?")
+        self.assertEqual(self.brain.turns[0]["user_said"], "how is it going?")
         self.assertFalse(self.screen.ducking)
         self.talk._voice_changed("ok")
         self.assertEqual(self.screen.now, ("speaking", "ok"))
@@ -92,7 +93,7 @@ class ConversationTest(unittest.TestCase):
         self.hear("how is it going", final=False)
         self.press("send")
         self.wait_for(lambda: self.voice.said == ["ok"])
-        self.assertEqual(self.brain.turns[0]["text"], "how is it going")
+        self.assertEqual(self.brain.turns[0]["user_said"], "how is it going")
 
     def test_buttons_answer_the_question_on_screen(self):
         event = {"session_id": IDLE.id, "tool_name": "Bash", "tool_input": {"command": "one"}}
@@ -105,7 +106,7 @@ class ConversationTest(unittest.TestCase):
 
     def test_media_commands_need_no_send_and_do_not_wait_for_the_brain(self):
         release = threading.Event()
-        self.brain.decide = lambda turn: release.wait(3) and decision()
+        self.brain.think = lambda turn, calls: release.wait(3) and reply()
         self.hear("Claude, think about something", "send", "Claude, next song.")
         self.wait_for(lambda: self.screen.flashed == [("song", "Snooze")])
         self.assertEqual(self.talk.app.media.ran, ["next"])
@@ -178,31 +179,82 @@ class ConversationTest(unittest.TestCase):
 
     def test_escape_while_thinking_stops_the_action(self):
         release = threading.Event()
-        reply = decision(action="send", ref=IDLE.ref, prompt="x")
-        self.brain.decide = lambda turn: release.wait(3) and reply
+        self.brain.think = lambda turn, calls: release.wait(3) and reply("too late")
         self.hear("Claude, do x", "send")
         self.assertEqual(self.screen.now[0], "thinking")
         self.press_escape()
         release.set()
-        self.talk.work.put({"session_id": "other"})  # handled after the cancelled one
+        self.talk.work.put({"request": 99, "text": "old"})  # handled after the cancelled one
         self.wait_for(self.talk.work.empty)
         time.sleep(0.05)
         self.assertEqual((self.voice.said, self.talk.app.courier.sent), ([], []))
 
     def test_stop_skips_one_message_and_everything_ends_the_work(self):
-        helpers, press = self.talk.app.helpers, self.press_escape
-        for steps, skipped, ended in (([press], 0, 1), ([lambda: self.press("skip")], 1, 0), ([lambda: self.talk.submit("stop")], 1, 0),
-                                      ([lambda: self.talk.submit("stop everything")], 0, 1)):
-            self.voice.skipped, before = 0, helpers.round
-            self.talk.saying, self.talk.thinking, helpers.jobs = "a long answer", 3, {"do": "Working on it"}
+        jobs, ended = self.talk.app.toolbox.jobs, []
+        for steps, skipped, ends in (([self.press_escape], 0, 1), ([lambda: self.press("skip")], 1, 0), ([lambda: self.talk.submit("stop")], 1, 0),
+                                     ([lambda: self.talk.submit("stop everything")], 0, 1)):
+            self.voice.skipped, ended[:], jobs.running = 0, [], {}
+            jobs.running[1] = Job(1, "helper", "x", None, lambda: ended.append(1))
+            self.talk.saying = "a long answer"
             for step in steps:
                 step()
-            self.assertEqual((self.voice.skipped, helpers.round - before, self.talk.thinking), (skipped, ended, 0 if ended else 3))
-        self.talk.saying, self.talk.thinking = None, 0
+            self.assertEqual((self.voice.skipped, len(ended)), (skipped, ends))
+        jobs.running[1] = Job(1, "helper", "x", None, lambda: ended.append(1))
+        self.talk.saying = None
         self.talk.submit("stop")  # it is not talking, so this is about the work
-        self.assertEqual(helpers.round - before, 2)
-        helpers.jobs = {}
-        self.assertEqual(self.talk.app.media.ran, [])
+        self.assertEqual((jobs.running, self.talk.app.media.ran), ({}, []))
+
+    def finish_saying(self, text, conversation):
+        self.talk._speak(text, conversation)
+        self.talk._voice_changed(text)
+        self.talk._voice_changed(None)
+
+    def test_a_conversation_goes_on_without_the_name_and_without_send(self):
+        now = [100]
+        self.talk.ears.clock = lambda: now[0]
+        self.finish_saying("What do you have in the fridge?", True)
+        self.assertEqual(self.screen.now[0], "listening")
+        self.hear("in the fridge?", final=False)  # its own last words
+        self.assertEqual(self.talk.ears._join(), "")
+        now[0] += 3
+        self.hear("Eggs and", final=False)
+        now[0] += 2
+        self.talk.ears.tick()
+        self.assertTrue(self.talk.ears.listening)  # that sentence is not finished
+        self.hear("Eggs and some rice.")
+        now[0] += 1.9
+        self.talk.ears.tick()
+        self.wait_for(lambda: self.brain.turns)
+        self.assertEqual(self.brain.turns[0]["user_said"], "Eggs and some rice.")
+
+    def test_it_stops_listening_when_nothing_follows_or_it_is_done(self):
+        now = [100]
+        self.talk.ears.clock = lambda: now[0]
+        self.finish_saying("It is done.", False)
+        self.assertFalse(self.talk.ears.listening)
+        self.finish_saying("Anything else?", True)
+        now[0] += 8
+        self.talk.ears.tick()
+        self.assertFalse(self.talk.ears.listening)
+        self.finish_saying("Anything else?", True)
+        now[0] += 5
+        self.hear("That's all.")
+        now[0] += 2
+        self.talk.ears.tick()
+        self.assertEqual((self.talk.ears.listening, self.brain.turns), (False, []))
+
+    def test_a_video_is_not_an_answer(self):
+        self.finish_saying("Anything else?", True)
+        self.talk.on_screen_event({"heard": "Subscribe to my channel.", "final": True, "played": True})
+        self.assertEqual(self.talk.ears._join(), "")
+
+    def test_a_result_waits_until_you_have_finished_talking(self):
+        self.hear("Claude, I want", final=False)
+        self.talk._speak("The report is ready.")
+        self.assertEqual(self.voice.said, [])
+        self.press_escape()
+        self.talk._speak_held()
+        self.assertEqual(self.voice.said, ["The report is ready."])
 
     def test_a_video_that_says_claude_does_not_wake_it(self):
         self.talk.on_screen_event({"early": "Claude what time is it", "final": False, "played": True})
@@ -213,9 +265,9 @@ class ConversationTest(unittest.TestCase):
 
     def test_talking_over_it_does_not_end_the_work(self):
         self.talk._voice_changed("It is seven degrees.")
-        before = self.talk.app.helpers.round
+        self.talk.app.toolbox.jobs.running[1] = Job(1, "helper", "x", None, None)
         self.hear("It is seven. Claude, what about Cairo", final=False)
-        self.assertEqual((self.voice.stopped, self.talk.app.helpers.round), (1, before))
+        self.assertEqual((self.voice.stopped, len(self.talk.app.toolbox.jobs.running)), (1, 1))
 
     def test_permission_by_voice_needs_no_send(self):
         approval = self.talk.app.on_permission(
