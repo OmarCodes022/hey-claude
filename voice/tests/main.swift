@@ -120,6 +120,12 @@ check("a list to choose from is not ready", !Session.read(["❯ 1. No, exit", " 
 check("the locked Mac is off until you turn it on", !Permissions.hook(whileLocked: false).contains("voiceRequestsWhileLocked"))
 check("and on after that", Permissions.hook(whileLocked: true).contains("\"voiceRequestsWhileLocked\":true"))
 check("the reply to the briefing", Briefing.isReply("labubu Ready.") && !Briefing.isReply("The file is ready, and I sent it to them as you asked."))
+var hover = Hover()
+let small = CGRect(x: 100, y: 0, width: 200, height: 60), large = CGRect(x: 50, y: 0, width: 300, height: 200)
+hover.update(CGPoint(x: 90, y: 30), on: small); check("next to it is not on it", !hover.isOn)
+hover.update(CGPoint(x: 101, y: 30), on: small); hover.update(CGPoint(x: 101, y: 30), on: large); check("it grows under the mouse", hover.isOn)
+hover.update(CGPoint(x: 60, y: 150), on: small); check("and does not flicker when it shrinks again", hover.isOn)
+hover.update(CGPoint(x: 20, y: 150), on: small); check("until you really leave", !hover.isOn)
 check("the briefing is one line", !Briefing.voice.contains("\n"))
 check("needs a key", Session.read(["  enter to confirm · esc to cancel"]).needsClick)
 

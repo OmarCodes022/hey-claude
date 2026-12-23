@@ -55,6 +55,7 @@ final class Popup: ObservableObject {
     func dismiss() {
         hiding?.cancel()
         hiding = nil
+        hover.leave()
         isExpanded = false
         (state, text) = (.hidden, "")
         panel.ignoresMouseEvents = true
@@ -76,11 +77,12 @@ final class Popup: ObservableObject {
 
     /// Clicks go through to what is behind it, unless the mouse is on the pill.
     private func checkMouse() {
-        let hovered = state != .hidden && panel.isHovered(frame)
-        guard hovered != isExpanded else { return }
-        isExpanded = hovered
-        panel.ignoresMouseEvents = !hovered
+        if state != .hidden, let pill = panel.place(of: frame) { hover.update(NSEvent.mouseLocation, on: pill) } else { hover.leave() }
+        guard hover.isOn != isExpanded else { return }
+        isExpanded = hover.isOn
+        panel.ignoresMouseEvents = !hover.isOn
     }
+    private var hover = Hover()
 }
 
 /// A see-through window above everything. It never takes the focus.
@@ -101,9 +103,8 @@ private final class Panel: NSPanel {
     }
 
     /// SwiftUI measures from the top, the screen from the bottom.
-    func isHovered(_ pill: CGRect) -> Bool {
-        isVisible && NSRect(x: frame.minX + pill.minX, y: frame.maxY - pill.maxY, width: pill.width, height: pill.height)
-            .contains(NSEvent.mouseLocation)
+    func place(of pill: CGRect) -> CGRect? {
+        isVisible ? CGRect(x: frame.minX + pill.minX, y: frame.maxY - pill.maxY, width: pill.width, height: pill.height) : nil
     }
 
     /// On the screen that has the mouse, just above the Dock.
@@ -135,7 +136,7 @@ private struct PopupView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.spring(duration: 0.4, bounce: 0.35), value: popup.state)
-        .animation(.spring(duration: 0.3, bounce: 0.2), value: popup.text)
+        .animation(.spring(duration: 0.3, bounce: popup.state == .speaking ? 0 : 0.2), value: popup.text)
         .animation(.spring(duration: 0.3, bounce: 0.1), value: popup.isExpanded)
         .animation(.easeOut(duration: 0.2), value: popup.hears)
     }
