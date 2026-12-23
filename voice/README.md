@@ -54,7 +54,8 @@ Settings are in `~/Library/Application Support/Claude Voice/settings.json`:
 A change of `shortcuts` or `listen_seconds` works right away, the others after a restart. A shortcut needs control, option or
 command, except escape and the F keys. Control with a letter is left to terminals while one is in front.
 
-The trained sound of the name is `claude.bin` in the same folder.
+The trained sound of the name is `claude.bin` in the same folder. `claude-over.bin` is trained on the name under Claude's own voice,
+and only used while it talks. Without it, you have to be louder than Claude to interrupt it.
 
 ## Parts
 
