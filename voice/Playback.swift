@@ -48,6 +48,9 @@ final class Playback {
 
     func isSource(of heard: [Float]) -> Bool { likeness(of: heard) > Self.alike }
 
+    /// The same for an answer, from its likeness at a few moments around its end.
+    static func isSource(_ likeness: [Float]) -> Bool { !likeness.isEmpty && likeness.reduce(0, +) / Float(likeness.count) > alike }
+
     /// Only how the sound changes over time counts, since every speaker and room colors it.
     private static func shape(_ spectrum: ArraySlice<Float>) -> [Float] {
         var values = Array(spectrum)

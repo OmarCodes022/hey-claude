@@ -40,7 +40,8 @@ final class Controller: NSObject, NSApplicationDelegate {
         session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text) } }
         microphone.onCall = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() } }
         microphone.onLevel = { [weak self] level in MainActor.assumeIsolated { self?.popup.trail.hear(Double(level)) } }
-        microphone.onSound = { [weak self] sound in DispatchQueue.main.async { MainActor.assumeIsolated { self?.listener.hear(sound) } } }
+        microphone.onSound = { [weak self] sound, likeness in DispatchQueue.main.async { MainActor.assumeIsolated { self?.listener.hear(sound, likeness) } } }
+        listener.onPlayed = { [weak self] in self?.log("not from you: \($0)") }
         session.start()
         menuBar.isPaused = false
         menuBar.switches = Access.switches(settings) { [weak self] in self?.session.restart(); if self?.settings.hasFullAccess == true { self?.window.show() } }
@@ -173,6 +174,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             popup.isFollowing = true
         }
         listener.check()
+        microphone.isComparing = listener.isListening
         let isVoice = microphone.isVoice && -spokeAt.timeIntervalSinceNow > 0.8  // else it is Claude's own
         act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, at: now))
         silencer.isOn = (flow.isSilent || listener.isSpeaking) && state.talk != .off  // never two voices
