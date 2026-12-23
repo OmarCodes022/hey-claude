@@ -34,7 +34,7 @@ A call is two Claudes in one: one made for talking, and the session, which gets 
 
 ## How a call goes
 
-One rule: it listens for 4 seconds after its name, and after it talked. Any other time, say "Claude", also to interrupt it. The pop-up has an orange edge
+One rule: it listens for 4 seconds after its name, and after its answer. Any other time, say "Claude", also to interrupt it. The pop-up has an orange edge
 exactly while it hears you. `docs/how-it-works.html` shows all of it, with every exception.
 
 ## Permissions by voice

@@ -7,7 +7,7 @@ Claude on your Mac, hands-free. Say "Claude", wait for the sound, and talk.
 It hears its name on your Mac, starts Claude Code's own voice call, and decides when that call may listen. Claude does the
 rest: it talks, thinks, and works with your accounts, apps, files, browser and sessions.
 
-- **One rule:** it listens for 4 seconds after its name, and after it talked. Any other time, say "Claude", also to
+- **One rule:** it listens for 4 seconds after its name, and after its answer. Any other time, say "Claude", also to
   interrupt it.
 - **Dismiss** ends the talking, and the work goes on. **Stop** ends everything. By voice, shortcut or click.
 - **Permissions** by a spoken yes or no.

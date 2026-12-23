@@ -7,10 +7,10 @@ Everything else is Claude: it talks, thinks, and works with your accounts, apps,
 
 | Moment | Does it listen? |
 |---|---|
-| You say "Claude", or press its shortcut | Not yet. The pop-up fills up while the call starts, about 3 seconds. With a call open there is no wait |
+| You say "Claude", or press its shortcut | Not yet. The dots fill up while the call starts, about 3 seconds. With a call open there is no wait |
 | You hear the sound, and it says "Go ahead" | Yes |
-| It talks | No. Say "Claude" to interrupt. It listens for 4 seconds after |
-| It works | No. Talk to anyone you like |
+| It talks | No. Say "Claude" to interrupt. It listens for 4 seconds after, with a small pop-up, because you need not say anything |
+| It works | No, only to its name. "I'll take care of that" does not count as an answer |
 | It is done | It speaks up by itself, so the same |
 | It needs a permission | Claude asks once, for everything that waits. Say yes or no, or use the buttons |
 | Claude cannot tell you something, because the call ended before the work did | The Mac's own voice does. Never while Claude can |
@@ -26,7 +26,7 @@ There are two ways out. They count only when they are all you say:
 | **Dismiss**: ends the talking or listening. Work goes on | "cancel", "never mind", "quiet", "shut up" | Its shortcut | Dismiss |
 | **Stop**: ends everything, background work too | "stop", "stop everything" | Its shortcut | Stop |
 
-There is one rule: **it listens for 4 seconds after its name, and after it talked. Any other time, say "Claude", also to interrupt it.** The edge of the pop-up is
+There is one rule: **it listens for 4 seconds after its name, and after its answer. Any other time, say "Claude", also to interrupt it.** The edge of the pop-up is
 orange exactly while it hears you, and drains while you say nothing: that is the time you have left to start. The wave is your
 voice, as loud as the microphone hears it. While it talks you see its words. Hovering shows all of them. A click on the pop-up is the same as saying "Claude".
 
@@ -61,6 +61,7 @@ and only used while it talks. Without it, you have to be louder than Claude to i
 
 | File | Does |
 |---|---|
+| `Job` | What you still wait for, from asking to its answer. One calm screen until then |
 | `Flow` | Decides when the ears are open. Every situation is tested in `tests/` |
 | `Controller` | Joins the parts |
 | `Session`, `Terminal`, `Grid`, `Steady`, `Transcript` | An ordinary Claude in a hidden terminal: typing, and reading its screen and what is said |
