@@ -42,10 +42,13 @@ Settings are in `~/Library/Application Support/Claude Voice/settings.json`:
 |---|---|---|
 | `folder` | Where Claude works. Claude Code has to trust it | your home folder |
 | `model`, `effort` | Which Claude, and how long it thinks | `sonnet`, `low` |
-| `permissions` | How much Claude asks: `auto`, `manual` and so on | `auto` |
+| `permissions` | How much Claude asks: `auto`, `manual`, or `bypassPermissions` for never | `auto` |
+| `while_locked` | `true`: also takes spoken requests while the Mac is locked | `false` |
 | `wake` | `claude` or `hey-claude` | `claude` |
 | `listen_seconds` | Seconds it listens after its name, and after it said something. `0`: always say the name | `4` |
 | `shortcuts` | `talk`, `dismiss` and `stop`, such as `{"talk": "f6", "stop": "off"}` | `control+option+c`, `escape`, `control+c` |
+
+`permissions` and `while_locked` are also switches in the menu, with a right-click on the burst: "Full access, never ask" and "Work while the Mac is locked". Both are off until you turn them on.
 
 A change of `shortcuts` or `listen_seconds` works right away, the others after a restart. A shortcut needs control, option or
 command, except escape and the F keys. Control with a letter is left to terminals while one is in front.
@@ -62,6 +65,8 @@ The trained sound of the name is `claude.bin` in the same folder.
 | `Microphone`, `WakeNet`, `Playback` | Hears the name, on this Mac only, and ignores it in videos |
 | `Listener` | Hears your yes or no. Speaks with the Mac's voice when the call says nothing. Also on this Mac only |
 | `Command`, `Silencer` | What counts as dismiss or stop, and silence without hanging up |
+| `Briefing` | Tells Claude what it is: the session by its instructions, its voice by a message in the chat |
+| `Access` | The two switches for how much Claude may do without you |
 | `Permissions`, `HookServer` | Turns many permission questions into one |
 | `Speaker` | Whether a call can listen while it talks on the speaker in use. It never changes the speaker |
 | `Popup`, `Pill`, `Wave`, `Burst`, `MenuBar`, `ClaudeWindow`, `HotKeys`, `Chime` | What you see and press |
