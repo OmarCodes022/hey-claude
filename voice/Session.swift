@@ -31,7 +31,7 @@ final class Session {
         transcript.onTalk = { [weak self] in self?.talks += 1; self?.onSaid($0, $1) }
         transcript.onText = { [weak self] text in
             guard let self else { return }
-            if told == .asked { told = .yes } else { onReport(text) }  // its "Ready" is not for you
+            if told == .asked, Briefing.isReply(text) { told = .yes } else { onReport(text) }  // its "Ready" is not for you
         }
     }
 

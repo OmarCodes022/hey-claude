@@ -117,6 +117,7 @@ check("a call that stays away is over", steady.settle(half, after: talking, at: 
 check("a list to choose from is not ready", !Session.read(["❯ 1. No, exit", "  Enter to confirm · Esc to cancel"]).isReady)
 check("the locked Mac is off until you turn it on", !Permissions.hook(whileLocked: false).contains("voiceRequestsWhileLocked"))
 check("and on after that", Permissions.hook(whileLocked: true).contains("\"voiceRequestsWhileLocked\":true"))
+check("the reply to the briefing", Briefing.isReply("labubu Ready.") && !Briefing.isReply("The file is ready, and I sent it to them as you asked."))
 check("the briefing is one line", !Briefing.voice.contains("\n"))
 check("needs a key", Session.read(["  enter to confirm · esc to cancel"]).needsClick)
 
