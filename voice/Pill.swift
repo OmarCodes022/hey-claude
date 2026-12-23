@@ -97,7 +97,7 @@ struct Pill: View {
         default:
             VStack(alignment: .leading, spacing: 3) {
                 if popup.isExpanded, popup.state == .speaking { hint }
-                if popup.isExpanded, popup.text.count > 900 { ScrollView { words }.frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : 3) }
+                if popup.isExpanded, popup.text.count > 900 { ScrollView { words }.defaultScrollAnchor(popup.state == .speaking ? .bottom : .top).frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : 3) }
             }
         }
     }
@@ -108,6 +108,7 @@ struct Pill: View {
 
     private var words: some View {
         Text(popup.text).font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.95)).fixedSize(horizontal: false, vertical: true)
+            .frame(width: popup.state == .speaking && popup.text.count > 60 ? 400 : nil, alignment: .leading)  // steady while words come in
     }
 
     // Buttons
