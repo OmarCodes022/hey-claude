@@ -19,10 +19,14 @@ final class Playback {
     private let queue = DispatchQueue(label: "playback")
     private let lock = NSLock()
     private var played: [Float] = []
+    private let sources: () -> [AudioObjectID]
+    var onSound: (AVAudioPCMBuffer) -> Void = { _ in }
+
+    init(of sources: @escaping () -> [AudioObjectID] = OtherApps.playing) { self.sources = sources }
 
     /// Call this now and then: apps start and stop playing, and the speaker can change.
     func follow() {
-        let playing = OtherApps.playing().sorted(), speaker = Speaker.id(Speaker.usual) ?? ""
+        let playing = sources().sorted(), speaker = Speaker.id(Speaker.usual) ?? ""
         guard playing != apps || speaker != self.speaker else { return }
         stop()
         (apps, self.speaker) = (playing, speaker)
@@ -102,6 +106,7 @@ final class Playback {
         mono.frameLength = AVAudioFrameCount(frames)
         for frame in 0..<frames { mono.floatChannelData![0][frame] = from[frame * channels] }
         guard let small = Microphone.convert(mono, with: converter, to: format) else { return }
+        onSound(small)
         lock.lock()
         played += UnsafeBufferPointer(start: small.floatChannelData![0], count: Int(small.frameLength))
         played.removeFirst(max(0, played.count - Int(Self.history * WakeNet.rate)))

@@ -1,5 +1,4 @@
 import AVFoundation
-import Speech
 
 /// Listens for a plain yes or no. It can also speak with the Mac's own voice, for when the call cannot. All of it stays on
 /// this Mac.
@@ -10,13 +9,8 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     private nonisolated static let no: Set = ["no", "nope", "nah", "not", "don't", "dont", "never", "stop", "cancel", "deny", "refuse", "wait", "hold"]
 
     private let voice = AVSpeechSynthesizer()
-    private let transcriber = SpeechTranscriber(locale: Locale(identifier: "en-US"), transcriptionOptions: [],
-                                                reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
-    private var given = 0.0, from = 0.0  // seconds of sound so far, and where this turn began
-    private lazy var analyzer = SpeechAnalyzer(modules: [transcriber])
-    private var input: AsyncStream<AnalyzerInput>.Continuation?
-    private var converter: AVAudioConverter?
-    private var format: AVAudioFormat?
+    private let dictation = Dictation()
+    private var from = 0.0  // where this turn began, in seconds of sound
     private var onAnswer: ((Bool) -> Void)?
     private(set) var isListening = false
     private var written = "", unsure = ""
@@ -29,18 +23,12 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
 
     func start() async throws {
         voice.delegate = self
-        if let download = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) { try await download.downloadAndInstall() }
-        format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])
-        let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
-        self.input = input
-        let context = AnalysisContext()
-        context.contextualStrings[.general] = ["yes", "no", "go ahead", "not now"]
-        try await analyzer.setContext(context)
-        try await analyzer.start(inputSequence: stream)
-        for try await result in transcriber.results where result.range.start.seconds >= from - 0.05 {  // older words are not for this
-            endsAt = result.range.end.seconds
-            hear(String(result.text.characters), isFinal: result.isFinal)
+        dictation.onWords = { [weak self] words, isFinal, from, to in
+            guard let self, from >= self.from - 0.05 else { return }  // older words are not for this
+            endsAt = to
+            hear(words, isFinal: isFinal)
         }
+        try await dictation.start(expecting: ["yes", "no", "go ahead", "not now"])
     }
 
     func ask(_ question: String, then onAnswer: @escaping (Bool) -> Void) {
@@ -55,14 +43,13 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private func listen() {
-        (written, unsure, from, isListening, likeness) = ("", "", given, true, [])
+        (written, unsure, from, isListening, likeness) = ("", "", dictation.given, true, [])
         changedAt = .now
     }
 
-    /// Finishes what it was hearing, so that nothing of it is left for the next time.
     private func rest() {
         isListening = false
-        Task { try? await analyzer.finalize(through: nil) }
+        dictation.finish()
     }
 
     func say(_ text: String) {
@@ -93,12 +80,9 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
 
     /// The sound of the microphone, at any time.
     func hear(_ buffer: AVAudioPCMBuffer, _ likeness: Float?) {
-        guard isListening, let format else { return }
-        if converter?.inputFormat != buffer.format { converter = AVAudioConverter(from: buffer.format, to: format) }
-        guard let converter, let converted = Microphone.convert(buffer, with: converter, to: format) else { return }
-        given += Double(converted.frameLength) / format.sampleRate
-        if let likeness { self.likeness = self.likeness.suffix(100) + [(given, likeness)] }
-        input?.yield(AnalyzerInput(buffer: converted))
+        guard isListening else { return }
+        dictation.hear(buffer)
+        if let likeness { self.likeness = self.likeness.suffix(100) + [(dictation.given, likeness)] }
     }
 
     private func hear(_ text: String, isFinal: Bool) {

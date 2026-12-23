@@ -17,6 +17,9 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     private var flow = Flow()
     private let silencer = Silencer()
+    private let captions = Captions()
+    private let callSound = Playback(of: OtherApps.call)
+    private var isCaptioned = false  // what it says now came without its text
     private var said = ""  // the last thing Claude said
     private var saidAt = Date.distantPast
     private var report = ""  // the last thing the session wrote
@@ -52,6 +55,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             if controller.settings.reload() { controller.useSettings() }
             OtherApps.look()
             controller.microphone.playback.follow()
+            controller.callSound.follow()
             controller.microphone.check()
             controller.checkOtherApps()
             controller.checkMicrophone()
@@ -61,6 +65,8 @@ final class Controller: NSObject, NSApplicationDelegate {
             if await !microphone.start() { tell("Turn on the microphone for Claude Voice in System Settings") }
             if !microphone.hasNet { tell("There is no trained name yet. Use the shortcut") }
         }
+        callSound.onSound = { [weak self] sound in DispatchQueue.main.async { MainActor.assumeIsolated { self?.captions.hear(sound) } } }
+        Task { do { try await captions.start() } catch { log("captions are off: \(error)") } }
         Task { do { try await listener.start() } catch { log("spoken listener are off: \(error)") } }
     }
 
@@ -171,10 +177,15 @@ final class Controller: NSObject, NSApplicationDelegate {
         if state.talk == .speaking || listener.isSpeaking { spokeAt = .now } else { quietAt = .now }
         if state.talk == .speaking {
             if -callSpokeAt.timeIntervalSinceNow > 0.3 { startedTalking = now; log("Claude talks") }
+            if -callSpokeAt.timeIntervalSinceNow > 1.2 { isCaptioned = false; captions.begin() }  // a shorter pause belongs to it
             if -callSpokeAt.timeIntervalSinceNow > 0.5, -saidAt.timeIntervalSinceNow > 1.5 { said = "" }  // the words come a bit later
             callSpokeAt = .now
             popup.isFollowing = true
-        }
+            if said.isEmpty, now - startedTalking > 1.8, !captions.text.isEmpty, !isCaptioned {
+                isCaptioned = true  // usually its text is there by then
+                log("captions")
+            }
+        } else if -callSpokeAt.timeIntervalSinceNow > 1 { captions.end() }
         listener.check()
         microphone.isComparing = listener.isListening
         let isVoice = microphone.isVoice && -spokeAt.timeIntervalSinceNow > 0.8  // else it is Claude's own
@@ -358,7 +369,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         else if stoppingSince != nil { popup.show(.stopping) }
         else if now < stoppedUntil { popup.show(.stopped) }
         else if let note { popup.show(.note, note) }
-        else if state.talk == .speaking, !flow.isSilent { popup.show(.speaking, said) }
+        else if state.talk == .speaking, !flow.isSilent { popup.show(.speaking, spoken) }
         else if flow.isOpen, talk == .connecting || talk == .off { drawLoading() }
         else if flow.isOpen { popup.show(state.talk == .thinking ? .thinking : .listening) }
         else if state.isWorking, !hidesWork { popup.show(.working) }
@@ -382,6 +393,12 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var isTerminalInFront: Bool {
         let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() ?? ""
         return ["com.apple.terminal", "iterm", "warp", "ghostty", "kitty", "alacritty", "wezterm", "vscode", "cursor", "windsurf"].contains { app.contains($0) }
+    }
+
+    /// Hovering shows all of it. Its own text is better than ours, once it is there.
+    private var spoken: String {
+        guard isCaptioned else { return said }
+        return !popup.isExpanded ? captions.text : said.isEmpty ? captions.all : said
     }
 
     private var popupQuestion: String { "\(permissions.question)\n\(permissions.details)" }

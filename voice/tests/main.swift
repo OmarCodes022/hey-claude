@@ -126,6 +126,7 @@ hover.update(CGPoint(x: 90, y: 30), on: small); check("next to it is not on it",
 hover.update(CGPoint(x: 101, y: 30), on: small); hover.update(CGPoint(x: 101, y: 30), on: large); check("it grows under the mouse", hover.isOn)
 hover.update(CGPoint(x: 60, y: 150), on: small); check("and does not flicker when it shrinks again", hover.isOn)
 hover.update(CGPoint(x: 20, y: 150), on: small); check("until you really leave", !hover.isOn)
+check("captions show the last words", Captions.end(of: "one two three four", longest: 11) == "\u{2026} three four" && Captions.end(of: "short") == "short")
 check("the briefing is one line", !Briefing.voice.contains("\n"))
 check("needs a key", Session.read(["  enter to confirm · esc to cancel"]).needsClick)
 
