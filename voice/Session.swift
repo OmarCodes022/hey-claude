@@ -95,8 +95,10 @@ final class Session {
 
     // What is on its screen
 
+    private var steady = Steady()
     private func look() {
-        state = Self.read(terminal.grid.lines)
+        state = steady.settle(Self.read(terminal.grid.lines), after: state, at: ProcessInfo.processInfo.systemUptime)
+        if steady.isWaiting { DispatchQueue.main.asyncAfter(deadline: .now() + Steady.moment / 2) { [weak self] in self?.look() } }
         if told == .asked, -toldAt.timeIntervalSinceNow > 30 { told = .yes }  // no answer came
         if told == .asked { state.isBusy = false }  // that is not work of yours
         brief()
