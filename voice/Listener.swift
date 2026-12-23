@@ -7,7 +7,7 @@ import Speech
 final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     private nonisolated static let yes: Set = ["yes", "yeah", "yep", "yup", "sure", "okay", "ok", "fine", "allow", "allow it", "go ahead", "do it",
                                    "approve", "that's fine", "it's fine", "of course", "absolutely"]
-    private nonisolated static let no: Set = ["no", "nope", "nah", "don't", "deny", "stop", "cancel", "never", "not now", "no way", "refuse"]
+    private nonisolated static let no: Set = ["no", "nope", "nah", "not", "don't", "dont", "never", "stop", "cancel", "deny", "refuse", "wait", "hold"]
 
     private let voice = AVSpeechSynthesizer()
     private let transcriber = SpeechTranscriber(locale: Locale(identifier: "en-US"), transcriptionOptions: [],
@@ -108,13 +108,14 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
         onAnswer(answer)
     }
 
-    /// Only a short, plain answer counts. Anything longer may not be meant for this.
+    /// Only a short, plain answer counts. Anything longer may not be meant for this. A no wins wherever it is: "yeah, no" is
+    /// not a yes, and a wrong no costs less than a wrong yes.
     nonisolated static func meaning(of text: String) -> Bool? {
         let words = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").filter { $0.isLetter || $0 == " " || $0 == "'" }
             .split(separator: " ").map(String.init).filter { !["claude", "please", "um", "uh", "oh", "hey"].contains($0) }
         guard !words.isEmpty, words.count <= 5 else { return nil }
         let parts = [words.joined(separator: " "), words.prefix(3).joined(separator: " "), words.prefix(2).joined(separator: " "), words[0]]
-        if parts.contains(where: no.contains) || words.contains("don't") || words.contains("not") { return false }
+        if words.contains(where: no.contains) { return false }
         return parts.contains(where: yes.contains) ? true : nil
     }
 }
