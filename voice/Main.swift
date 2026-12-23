@@ -4,6 +4,7 @@ import AppKit
 enum Main {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--hook") { return HookServer.ask() }
+        keepLog()
         setvbuf(stdout, nil, _IOLBF, 0)
         signal(SIGPIPE, SIG_IGN)
         let app = NSApplication.shared
@@ -15,5 +16,16 @@ enum Main {
         end.setEventHandler { NSApp.terminate(nil) }
         end.resume()
         withExtendedLifetime((controller, end)) { app.run() }
+    }
+
+    /// Started by macOS, what it prints would go nowhere. A long log starts again.
+    private static func keepLog() {
+        var info = stat()
+        guard fstat(STDOUT_FILENO, &info) == 0, info.st_mode & S_IFMT == S_IFCHR, isatty(STDOUT_FILENO) == 0 else { return }
+        let path = Settings.folder.appendingPathComponent("log.txt").path
+        try? FileManager.default.createDirectory(at: Settings.folder, withIntermediateDirectories: true)
+        let isLong = stat(path, &info) == 0 && info.st_size > 5_000_000
+        freopen(path, isLong ? "w" : "a", stdout)
+        dup2(STDOUT_FILENO, STDERR_FILENO)
     }
 }
