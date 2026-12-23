@@ -124,6 +124,15 @@ check("a list to choose from is not ready", !Session.read(["❯ 1. No, exit", " 
 check("the locked Mac is off until you turn it on", !Permissions.hook(whileLocked: false).contains("voiceRequestsWhileLocked"))
 check("and on after that", Permissions.hook(whileLocked: true).contains("\"voiceRequestsWhileLocked\":true"))
 check("the reply to the briefing", Briefing.isReply("labubu Ready.") && !Briefing.isReply("The file is ready, and I sent it to them as you asked."))
+var job = Job(); job.start(at: 10); job.update(isWorking: true, talkStart: 10.3, talkEnd: 12, at: 12)
+check("its first words are not the result", job.isOpen && job.isOnlyStart(10.3, at: 12))
+job.done(at: 13); job.update(isWorking: false, talkStart: 10.3, talkEnd: 12, at: 16); check("done, but not told yet", job.isOpen)
+check("then its words get a screen", !job.isOnlyStart(17, at: 17.1)); job.update(isWorking: false, talkStart: 17, talkEnd: 17, at: 17); check("told", !job.isOpen)
+job.start(at: 20); job.update(isWorking: false, talkStart: 20.2, talkEnd: 21, at: 24); check("a job that ends without a word", !job.isOpen)
+s = Story(); s.call(); s.user(); s.actions += s.flow.close(); s.busy = true
+s.talk = .speaking; for _ in 0..<20 { s.now += 0.05; s.actions += s.flow.update(.speaking, isBusy: true, isVoice: false, hasJob: true, at: s.now) }
+s.talk = .listening; for _ in 0..<20 { s.now += 0.05; s.actions += s.flow.update(.listening, isBusy: true, isVoice: true, hasJob: true, at: s.now) }
+check("while it works only its name opens the ears", !s.flow.isOpen); s.call(); check("and that does at once", s.flow.isOpen)
 var hover = Hover()
 let small = CGRect(x: 100, y: 0, width: 200, height: 60), large = CGRect(x: 50, y: 0, width: 300, height: 200)
 hover.update(CGPoint(x: 90, y: 30), on: small); check("next to it is not on it", !hover.isOn)
