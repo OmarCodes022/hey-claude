@@ -75,8 +75,9 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
         voice.stopSpeaking(at: .immediate)
     }
 
-    private static let best = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en-") && !$0.voiceTraits.contains(.isNoveltyVoice) }
-        .max { ($0.quality.rawValue, $0.name == "Samantha" ? 1 : 0) < ($1.quality.rawValue, $1.name == "Samantha" ? 1 : 0) }
+    /// A man's voice, like the one of the call. Daniel is on every Mac.
+    private static let best = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en-") && $0.gender == .male && !$0.voiceTraits.contains(.isNoveltyVoice) }
+        .max { ($0.name.hasPrefix("Daniel") ? 1 : 0, $0.quality.rawValue) < ($1.name.hasPrefix("Daniel") ? 1 : 0, $1.quality.rawValue) }
 
     /// Only after the question, or it would hear itself.
     nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish _: AVSpeechUtterance) {
