@@ -22,6 +22,7 @@ final class Session {
     var onSaid: (_ byClaude: Bool, _ text: String) -> Void = { _, _ in }
     var onReport: (String) -> Void = { _ in }  // what the session wrote
     var onProblem: (String) -> Void = { _ in }
+    var onJob: () -> Void = {}  // it got something to do
     var lines: [String] { terminal.grid.lines }
 
     init(settings: Settings) {
@@ -29,9 +30,10 @@ final class Session {
         terminal.onChange = { [weak self] in self?.look() }
         terminal.onEnd = { [weak self] in self?.ended() }
         transcript.onTalk = { [weak self] in self?.talks += 1; self?.onSaid($0, $1) }
+        transcript.onJob = { [weak self] in if let self, told != .asked { onJob() } }
         transcript.onText = { [weak self] text in
             guard let self else { return }
-            if told == .asked, Briefing.isReply(text) { told = .yes } else { onReport(text) }  // its "Ready" is not for you
+            if told == .asked, Briefing.isReply(text) { (told, toldAt) = (.yes, .now) } else { onReport(text) }  // its "Ready" is not for you
         }
     }
 
@@ -100,7 +102,7 @@ final class Session {
         state = steady.settle(Self.read(terminal.grid.lines), after: state, at: ProcessInfo.processInfo.systemUptime)
         if steady.isWaiting { DispatchQueue.main.asyncAfter(deadline: .now() + Steady.moment / 2) { [weak self] in self?.look() } }
         if told == .asked, -toldAt.timeIntervalSinceNow > 30 { told = .yes }  // no answer came
-        if told == .asked { state.isBusy = false }  // that is not work of yours
+        if told == .asked || told == .yes && -toldAt.timeIntervalSinceNow < 5 { state.isBusy = false }  // that is not work of yours
         brief()
     }
 
