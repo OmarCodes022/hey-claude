@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>local.claude-voice</string>
+    <key>CFBundleName</key><string>Claude Voice</string>
+    <key>CFBundleExecutable</key><string>ClaudeVoice</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.1</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Claude Voice listens for "Claude" and starts a call with Claude when you say it.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Claude Voice ignores its own name in music and videos.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Claude Voice starts a call with Claude when you say it.</string>
+</dict>
+</plist>

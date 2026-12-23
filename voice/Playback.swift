@@ -1,0 +1,121 @@
+import Accelerate
+import AVFoundation
+import CoreAudio
+
+/// Follows what other apps are playing, to tell whether the microphone hears a person or the Mac's own speaker.
+/// It only listens along: the sound itself stays as it is, and nothing is kept.
+final class Playback {
+    private static let history = 3.0  // seconds
+    private static let latest = 150  // how late a wireless speaker can be, in steps of 0.01 seconds
+    private static let alike: Float = 0.5
+
+    private var tap = AudioObjectID(kAudioObjectUnknown)
+    private var device = AudioObjectID(kAudioObjectUnknown)
+    private var callback: AudioDeviceIOProcID?
+    private var apps: [AudioObjectID] = []
+    private var speaker = ""
+    private var converter: AVAudioConverter?
+    private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: WakeNet.rate, channels: 1, interleaved: false)!
+    private let queue = DispatchQueue(label: "playback")
+    private let lock = NSLock()
+    private var played: [Float] = []
+
+    /// Call this now and then: apps start and stop playing, and the speaker can change.
+    func follow() {
+        let playing = OtherApps.playing().sorted(), speaker = Speaker.id(Speaker.usual) ?? ""
+        guard playing != apps || speaker != self.speaker else { return }
+        stop()
+        (apps, self.speaker) = (playing, speaker)
+        if !playing.isEmpty, !speaker.isEmpty, !start() { stop() }
+    }
+
+    /// How much this second of the microphone is like something that was just played, up to 1.
+    func likeness(of heard: [Float]) -> Float {
+        lock.lock()
+        let sound = played
+        lock.unlock()
+        guard sound.count >= WakeNet.samples, vDSP.maximumMagnitude(sound) > 0.001 else { return 0 }
+        let steps = (sound.count - 400) / 160 + 1
+        let mine = Self.shape(WakeNet.spectrum(heard, frames: WakeNet.frames)[...])
+        let all = WakeNet.spectrum(sound, frames: steps)
+        var best: Float = 0
+        for late in 0...min(Self.latest, steps - WakeNet.frames) {
+            let start = (steps - WakeNet.frames - late) * WakeNet.bands
+            best = max(best, vDSP.dot(mine, Self.shape(all[start..<start + WakeNet.frames * WakeNet.bands])))
+        }
+        return best
+    }
+
+    func isSource(of heard: [Float]) -> Bool { likeness(of: heard) > Self.alike }
+
+    /// Only how the sound changes over time counts, since every speaker and room colors it.
+    private static func shape(_ spectrum: ArraySlice<Float>) -> [Float] {
+        var values = Array(spectrum)
+        for band in 0..<WakeNet.bands {
+            var mean: Float = 0
+            values.withUnsafeMutableBufferPointer { pointer in
+                let start = pointer.baseAddress! + band
+                vDSP_meanv(start, WakeNet.bands, &mean, vDSP_Length(WakeNet.frames))
+                mean = -mean
+                vDSP_vsadd(start, WakeNet.bands, &mean, start, WakeNet.bands, vDSP_Length(WakeNet.frames))
+            }
+        }
+        let size = sqrt(vDSP.sumOfSquares(values))
+        return size > 0 ? vDSP.divide(values, size) : values
+    }
+
+    private func start() -> Bool {
+        let description = CATapDescription(stereoMixdownOfProcesses: apps)
+        description.uuid = UUID()
+        description.muteBehavior = .unmuted
+        description.isPrivate = true
+        guard AudioHardwareCreateProcessTap(description, &tap) == noErr else { return false }
+        let settings: [String: Any] = [
+            kAudioAggregateDeviceNameKey: "Claude Voice listening along",
+            kAudioAggregateDeviceUIDKey: UUID().uuidString,
+            kAudioAggregateDeviceMainSubDeviceKey: speaker,
+            kAudioAggregateDeviceIsPrivateKey: true,
+            kAudioAggregateDeviceTapAutoStartKey: true,
+            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: speaker]],
+            kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString,
+                                               kAudioSubTapDriftCompensationKey: true]],
+        ]
+        guard AudioHardwareCreateAggregateDevice(settings as CFDictionary, &device) == noErr else { return false }
+        let rate: Float64 = OtherApps.value(device, kAudioDevicePropertyNominalSampleRate) ?? 48_000
+        guard let source = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false)
+        else { return false }
+        converter = AVAudioConverter(from: source, to: format)
+        let status = AudioDeviceCreateIOProcIDWithBlock(&callback, device, queue) { [weak self] _, input, _, _, _ in
+            self?.take(input, source)
+        }
+        return status == noErr && AudioDeviceStart(device, callback) == noErr
+    }
+
+    private func take(_ input: UnsafePointer<AudioBufferList>, _ source: AVAudioFormat) {
+        let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
+        guard let last = buffers.last, let from = last.mData?.assumingMemoryBound(to: Float.self), let converter else { return }
+        let channels = max(1, Int(last.mNumberChannels)), frames = Int(last.mDataByteSize) / 4 / channels
+        guard frames > 0, let mono = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: AVAudioFrameCount(frames)) else { return }
+        mono.frameLength = AVAudioFrameCount(frames)
+        for frame in 0..<frames { mono.floatChannelData![0][frame] = from[frame * channels] }
+        guard let small = Microphone.convert(mono, with: converter, to: format) else { return }
+        lock.lock()
+        played += UnsafeBufferPointer(start: small.floatChannelData![0], count: Int(small.frameLength))
+        played.removeFirst(max(0, played.count - Int(Self.history * WakeNet.rate)))
+        lock.unlock()
+    }
+
+    private func stop() {
+        if let callback {
+            AudioDeviceStop(device, callback)
+            AudioDeviceDestroyIOProcID(device, callback)
+        }
+        if device != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(device) }
+        if tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) }
+        (callback, converter) = (nil, nil)
+        (device, tap) = (AudioObjectID(kAudioObjectUnknown), AudioObjectID(kAudioObjectUnknown))
+        lock.lock()
+        played = []
+        lock.unlock()
+    }
+}

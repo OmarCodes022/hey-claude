@@ -1,0 +1,77 @@
+# Handoff: where Claude Voice stands
+
+Written on 23 December 2026, 19:05. Read this first, then `voice/README.md`. `PLAN.md` holds the idea and what the tests taught.
+
+## In one minute
+
+- The old Python version was thrown out as a design. The new app is `voice/`, about 2,500 lines of Swift, and it is running.
+- **Claude Code's own voice call does the talking, thinking and working.** Our app hears the name, starts the call in a hidden
+  terminal, and decides when the call may listen.
+- **Committed on this Mac only, nothing is pushed and there is no remote.** The new app is on `feat/voice-call`, on top of the last
+  old version on `feat/orchestrator`. The old code is still in the tree.
+- The diagram the user knows: `docs/how-it-works.html`, private artifact https://claude.ai/artifact/LEcP8wJEB8hrjC6jWxvAPS
+  (slug `9bc41bb8-2147-437e-9409-06dee5c12531`). Update both together. All pop-up states: `docs/popup-states.png`.
+
+## The behaviour that was agreed
+
+1. **One rule:** it listens while it talks, and for 4 seconds after. Any other time, say "Claude". Every pause gets the full 4
+   seconds again. No guessing what was a question, or whether somebody is still there. Predictable beats clever.
+2. "Claude", then a loading pop-up at once, then the ding, then talk. What is said before the ding is lost. With a call open
+   there is no wait.
+3. Closing its ears is not hanging up. The call ends after 2 quiet minutes, and the session stays.
+4. **Dismiss** = leave me alone, work goes on: "cancel", "never mind", "quiet", "shut up". **Stop** = end everything, also
+   background agents: "stop", "stop everything". By voice, shortcut and click. They count only when they are all that is said.
+5. Pop-up: the orange edge means it hears you, and drains as the time runs out. The wave is the real microphone level. A click on
+   the pill is the same as "Claude". A click elsewhere does nothing. Hovering shows everything and the shortcuts.
+6. Permissions by voice are a must, grouped into one question. The user would rather have none.
+7. Nothing for the Echo or any other device, and the app never changes the Mac's speaker. That is the audio router project.
+8. Options belong in the settings, later in the real app, never in the pop-up.
+
+## Settings
+
+`~/Library/Application Support/Claude Voice/settings.json`. `listen_seconds` (4, `0` = always say the name) and `shortcuts`
+(`talk`, `dismiss`, `stop`) work right away, the rest after a restart. `log.txt` next to it shows everything heard and done:
+**read it first when something felt wrong.** `claude` points to `claude-shown.sh`, which shares the hidden session with the
+Claude app as "Voice (hidden session)", because the user wants to watch it for now. Remove that key to hide it.
+
+## Working on it
+
+    voice/tests/run.sh          # 1 minute, no sound
+    voice/build.sh              # signs with "Claude Voice Local Signing", so macOS keeps the permissions
+    D="$HOME/Library/Application Support/Claude Voice"
+    pkill -f "MacOS/ClaudeVoice"; open --stdout "$D/log.txt" --stderr "$D/log.txt" "build/new/Claude Voice.app"
+
+- **Look at the end of the log before a restart.** A restart once cut off a request of the user.
+- Test tools are in `state/dev/` (local, ignored by Git): `build.sh` first, then for example `python3 test_pause.py`. A second
+  speaker plays the user. The app must not be running. They put the sound output and `settings.json` back from
+  `probe/settings.now`, so refresh that copy first. A test that is killed does not put anything back.
+- Quiet test voices are missed: the volume of the second speaker was 69 when the tests worked, and 55 was too low.
+- Sound for training the name is in `state/training/`, the result is `claude.bin` in the settings folder.
+- Mute is Control-X M, hang up Control-X H, and stopping background agents is Control-X Control-K twice within a second.
+
+## Not proven yet
+
+- The last fixes, live: Dismiss closes at once under the mouse and silences a late reply, and the full 4 seconds after a pause
+  (the pause was measured once in a test: exactly 4.0).
+- Clicks, hovering, the ripple, and pressing the shortcuts. No tool here can do that.
+- System audio permission: macOS may ask once more after the signing. The microphone was proven to stay allowed.
+- Mac control inside a call. It worked in a hidden terminal without one, and each new app needs a click by the user.
+- `listen_seconds: 0` on the real app, long work, and what calls take from the usage limits.
+
+## Known weak spots
+
+- During a call it caught the name in 10 of 12 recordings. While it talks loudly, its own voice can cover the name.
+- On a speaker that plays late (many wireless ones) it cannot listen while it talks.
+- Names are misheard, and the call takes no list of names. Very short sounds can come out in another language.
+- Claude decides itself when a sentence is over, and may answer in a long pause.
+- The rule in the user's global CLAUDE.md to start every answer with "labubu" also reaches the voice.
+
+## Next, in this order
+
+1. The user keeps testing. Fix what feels wrong, from the log.
+2. Ask before every commit and push. Small, atomic commits, one branch per change, never squash.
+3. Remove the old code (`claude_voice/`, `app/`, `hands-app/`, `bin/`, `hooks/`, old `tests/` and `README.md`), together with its two
+   hooks in `~/.claude/settings.json` (Stop and PermissionRequest, `voice_hook.py`). Hands goes to its own repository first.
+4. Mac control and steering other sessions during a call.
+5. Start at login, a settings screen, and showing the hidden session as a real option instead of `claude-shown.sh`.
+6. Open source: others need an Apple developer certificate for a shared app, and Anthropic's rules on signing in checked.

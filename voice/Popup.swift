@@ -1,0 +1,142 @@
+import AppKit
+import SwiftUI
+
+/// The small pill at the bottom of the screen: what is going on, and a button for everything you can say.
+@MainActor
+final class Popup: ObservableObject {
+    enum State { case hidden, connecting, listening, thinking, speaking, working, stopping, stopped, asking, note }
+    enum Button: String { case dismiss = "Dismiss", stop = "Stop", yes = "Yes", no = "No", show = "Show" }
+
+    @Published fileprivate(set) var state = State.hidden
+    @Published fileprivate(set) var text = ""
+    @Published fileprivate(set) var isExpanded = false
+    @Published var isVoice = false  // you are talking
+    @Published var timeLeft = 1.0  // of the seconds you have to start talking
+    @Published var yours = ""  // your last words, as it understood them
+    @Published var isFollowing = false  // it listens because it just talked, so there was no sound
+    var trail = Trail()
+    var keys: [Button: String] = [:]  // the shortcuts, to show while the mouse is here
+    private(set) var touchedAt = 0.0
+    private(set) var touchedPoint = CGPoint.zero
+    var talk: () -> Void = {}  // a click on the pill itself: the same as its name
+    @Published var hears = false  // you, right now
+    @Published var hasWork = false  // so there is something to stop
+    private(set) var changedAt = Date.now.timeIntervalSinceReferenceDate  // to the state it is in
+    fileprivate var frame = CGRect.zero
+    private var hiding: Task<Void, Never>?
+    private lazy var panel = Panel(popup: self)
+    var press: (Button) -> Void = { _ in }
+
+    init() {
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkMouse() } }
+    }
+
+    func touch(at point: CGPoint) {
+        (touchedAt, touchedPoint) = (Date.now.timeIntervalSinceReferenceDate, point)
+        talk()
+    }
+
+    func show(_ new: State, _ text: String = "") {
+        guard new != state || text != self.text else { return }
+        if new == .hidden { return hide() }
+        hiding?.cancel()
+        hiding = nil
+        if state == .hidden { panel.present() }
+        if new != state { changedAt = Date.now.timeIntervalSinceReferenceDate }
+        (state, self.text) = (new, text)
+    }
+
+    fileprivate func moved(to date: Date) -> Double {
+        trail.move(to: date.timeIntervalSinceReferenceDate)
+        return date.timeIntervalSinceReferenceDate
+    }
+
+    /// Right now, also under the mouse: you asked for it.
+    func dismiss() {
+        hiding?.cancel()
+        hiding = nil
+        isExpanded = false
+        (state, text) = (.hidden, "")
+        panel.ignoresMouseEvents = true
+    }
+
+    /// Not at once, so that you can finish reading, and never while the mouse is on it.
+    private func hide() {
+        guard hiding == nil, state != .hidden else { return }
+        hiding = Task {
+            try? await Task.sleep(for: .seconds(state == .speaking || state == .note ? 2.5 : state == .stopped ? 1.2 : 0.2))
+            while isExpanded { try? await Task.sleep(for: .seconds(0.5)) }
+            guard !Task.isCancelled else { return }
+            (state, text) = (.hidden, "")
+            try? await Task.sleep(for: .seconds(0.4))
+            if !Task.isCancelled { panel.orderOut(nil) }
+            hiding = nil
+        }
+    }
+
+    /// Clicks go through to what is behind it, unless the mouse is on the pill.
+    private func checkMouse() {
+        let hovered = state != .hidden && panel.isHovered(frame)
+        guard hovered != isExpanded else { return }
+        isExpanded = hovered
+        panel.ignoresMouseEvents = !hovered
+    }
+}
+
+/// A see-through window above everything. It never takes the focus.
+private final class Panel: NSPanel {
+    init(popup: Popup) {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 780, height: 560), styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        level = .statusBar
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        ignoresMouseEvents = true
+        hidesOnDeactivate = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        let view = ClickableView(rootView: PopupView(popup: popup))
+        view.sizingOptions = []  // else long text stretches the window
+        contentView = view
+    }
+
+    /// SwiftUI measures from the top, the screen from the bottom.
+    func isHovered(_ pill: CGRect) -> Bool {
+        isVisible && NSRect(x: frame.minX + pill.minX, y: frame.maxY - pill.maxY, width: pill.width, height: pill.height)
+            .contains(NSEvent.mouseLocation)
+    }
+
+    /// On the screen that has the mouse, just above the Dock.
+    func present() {
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        guard let area = screen?.visibleFrame else { return }
+        setFrameOrigin(NSPoint(x: area.midX - frame.width / 2, y: area.minY))
+        orderFrontRegardless()
+    }
+}
+
+/// Lets a button work on the first click, even though another app is in front.
+private final class ClickableView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+private struct PopupView: View {
+    @ObservedObject var popup: Popup
+
+    var body: some View {
+        VStack {
+            Spacer()
+            if popup.state != .hidden {
+                TimelineView(.animation(minimumInterval: 1 / 60)) { Pill(popup: popup, time: popup.moved(to: $0.date)) }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { popup.frame = $0 }
+                    .transition(.scale(scale: 0.4, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 30)))
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.spring(duration: 0.4, bounce: 0.35), value: popup.state)
+        .animation(.spring(duration: 0.3, bounce: 0.2), value: popup.text)
+        .animation(.spring(duration: 0.3, bounce: 0.1), value: popup.isExpanded)
+        .animation(.easeOut(duration: 0.2), value: popup.hears)
+    }
+}
