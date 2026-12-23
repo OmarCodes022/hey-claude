@@ -44,7 +44,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         listener.onPlayed = { [weak self] in self?.log("not from you: \($0)") }
         session.start()
         menuBar.isPaused = false
-        menuBar.switches = Access.switches(settings) { [weak self] in self?.session.restart(); if self?.settings.hasFullAccess == true { self?.window.show() } }
+        menuBar.switches = [Login.toggle { [weak self] in self?.tell($0) }] + Access.switches(settings) { [weak self] in self?.session.restart(); if self?.settings.hasFullAccess == true { self?.window.show() } }
         useSettings()
         keys.set(.talk, on: true)
         repeating(0.05) { $0.tick() }

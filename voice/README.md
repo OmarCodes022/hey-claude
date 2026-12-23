@@ -17,6 +17,7 @@ Everything else is Claude: it talks, thinks, and works with your accounts, apps,
 | Your Mac is locked | Claude Code does not start work by voice then, and says so |
 | Nothing happens for two minutes | The call ends by itself |
 | Another app records, such as a meeting | It lets go of the microphone at once |
+| The microphone is dead, such as with the lid closed | It tells you once, and the burst in the menu bar fades |
 
 There are two ways out. They count only when they are all you say:
 
@@ -48,7 +49,7 @@ Settings are in `~/Library/Application Support/Claude Voice/settings.json`:
 | `listen_seconds` | Seconds it listens after its name, and after it said something. `0`: always say the name | `4` |
 | `shortcuts` | `talk`, `dismiss` and `stop`, such as `{"talk": "f6", "stop": "off"}` | `control+option+c`, `escape`, `control+c` |
 
-`permissions` and `while_locked` are also switches in the menu, with a right-click on the burst: "Full access, never ask" and "Work while the Mac is locked". Both are off until you turn them on.
+"Start at login" is a switch in the menu, with a right-click on the burst. `permissions` and `while_locked` are there too: "Full access, never ask" and "Work while the Mac is locked". Both are off until you turn them on.
 
 A change of `shortcuts` or `listen_seconds` works right away, the others after a restart. A shortcut needs control, option or
 command, except escape and the F keys. Control with a letter is left to terminals while one is in front.
@@ -63,9 +64,10 @@ The trained sound of the name is `claude.bin` in the same folder.
 | `Controller` | Joins the parts |
 | `Session`, `Terminal`, `Grid`, `Transcript` | An ordinary Claude in a hidden terminal: typing, and reading its screen and what is said |
 | `Microphone`, `WakeNet`, `Playback` | Hears the name, on this Mac only, and ignores it in videos |
-| `Listener` | Hears your yes or no. Speaks with the Mac's voice when the call says nothing. Also on this Mac only |
+| `Listener` | Hears your yes or no: any "no" wins, and one from a video does not count. Speaks with the Mac's voice when the call says nothing. Also on this Mac only |
 | `Command`, `Silencer` | What counts as dismiss or stop, and silence without hanging up |
 | `Briefing` | Tells Claude what it is: the session by its instructions, its voice by a message in the chat |
+| `Login` | The switch to start with the Mac |
 | `Access` | The two switches for how much Claude may do without you |
 | `Permissions`, `HookServer` | Turns many permission questions into one |
 | `Speaker` | Whether a call can listen while it talks on the speaker in use. It never changes the speaker |
