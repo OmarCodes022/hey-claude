@@ -34,6 +34,7 @@ s.call(); check("no second sound while it listens", s.actions.filter { $0 == .ch
 s.run(4.2); check("nothing said: closed", !s.flow.isOpen)
 
 s = Story(); s.call(); s.user(15); check("a long request is not cut off", s.flow.isOpen)
+for _ in 0..<12 { s.user(9) }; check("not even one of two minutes, with short pauses", s.flow.isOpen)
 s.claude(); s.run(3); s.user(4); check("nor is going on", s.flow.isOpen)
 s.run(3); check("a pause while you think gets the same 4 seconds", s.flow.isOpen)
 s.user(1); s.run(3); check("every time", s.flow.isOpen); s.run(1); check("but not more", !s.flow.isOpen)
