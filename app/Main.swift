@@ -28,9 +28,11 @@ enum Main {
         let states = [("listening", ""), ("listening", "tell the Iconik one to fix the failing tests and then"),
                       ("thinking", ""), ("speaking", "Tests pass. One file still needs your decision."),
                       ("asking", "Iconik MCP wants to run this command: git push origin main. Allow it?"),
+                      ("done", "Nothing is playing"), ("song", ""), ("volume", ""),
                       ("cancelled", "")]
+        let card = Card(["title": "Snooze", "artist": "SZA", "level": 40])
         for (index, (state, text)) in states.enumerated() {
-            let renderer = ImageRenderer(content: Pill(state: state, text: text, level: 0.6, time: 1.3).padding(30))
+            let renderer = ImageRenderer(content: Pill(state: state, text: text, level: 0.6, time: 1.3, card: card).padding(30))
             renderer.scale = 2
             guard let image = renderer.cgImage else { continue }
             let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
@@ -50,7 +52,7 @@ final class Controller {
     private lazy var menuBar = MenuBar { [link] in link.send(["key": "listen"]) }
     private var flashing: Task<Void, Never>?
     private var hiding: Task<Void, Never>?
-    private var latest = ("idle", "")
+    private var latest = ("idle", "", Card())
     private var lastRecording = Date.distantPast
 
     init(link: Link, recording: String?) {
@@ -106,34 +108,37 @@ final class Controller {
     private func receive(_ message: [String: Any]) {
         if let names = message["names"] as? [String] { Task { [microphone] in await microphone.expect(names) } }
         if let duck = message["duck"] as? Bool { ducker.setQuiet(duck) }
-        if message["flash"] != nil { flash("cancelled") }
+        if let state = message["flash"] as? String { flash(state, message["text"] as? String ?? "", Card(message)) }
         if let state = message["state"] as? String {
-            latest = (state, message["text"] as? String ?? "")
+            latest = (state, message["text"] as? String ?? "", Card(message))
             if state != "idle" {
-                show(state, latest.1)
+                show(state, latest.1, latest.2)
             } else if flashing == nil {
-                hide(after: ["speaking", "note"].contains(model.state) ? 2 : 0)  // time to finish reading
+                hide(after: ["speaking", "note", "song"].contains(model.state) ? 2 : 0)  // time to finish reading
             }
         }
     }
 
-    private func flash(_ state: String) {
+    /// Show something for a moment, then go back to what was there.
+    private func flash(_ state: String, _ text: String, _ card: Card) {
         flashing?.cancel()
-        show(state, "")
+        show(state, text, card)
+        keys.set(.escape, on: false)
         flashing = Task {
-            try? await Task.sleep(for: .seconds(0.9))
+            try? await Task.sleep(for: .seconds(state == "cancelled" ? 0.9 : 2.4))
             guard !Task.isCancelled else { return }
             flashing = nil
-            if latest.0 == "idle" { hide(after: 0) } else { show(latest.0, latest.1) }
+            if latest.0 == "idle" { hide(after: 0) } else { show(latest.0, latest.1, latest.2) }
         }
     }
 
-    private func show(_ state: String, _ text: String) {
+    private func show(_ state: String, _ text: String, _ card: Card) {
         hiding?.cancel()
         if model.state == "idle" { panel.present() }
         model.text = text
+        model.card = card
         model.state = state
-        keys.set(.escape, on: state != "cancelled")
+        keys.set(.escape, on: true)
         keys.set(.send, on: state == "listening" && !text.isEmpty)
     }
 

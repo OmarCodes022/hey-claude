@@ -13,6 +13,7 @@ Claude session, starts a new one, or answers a permission request for you.
 | "cancel" or "Claude, cancel" at the end, or Escape | Throws it away |
 | "Claude, yes" or "Claude, no", or the buttons | Answers a waiting permission request, with no "send" |
 | "Claude, stop", or Escape | Stops it talking |
+| "Claude, next song", "pause", "louder", "volume 40", "what's playing?" | Happens right away, in any app, with no "send" |
 | Control-Option-C, or a click on the menu bar burst | Starts listening without saying "Claude" |
 
 Whatever other apps are playing goes down while you or Claude talk. Alerts and Claude's voice do not.
@@ -43,6 +44,7 @@ Needs macOS 26+, Apple's command line tools, Python 3.12+ and Claude Code logged
 | `learn.py` | Learns how you say "Claude", "send" and "cancel" from recordings |
 | `brain.py` | Decides what you mean, always as JSON |
 | `app.py` | Carries out the decision |
+| `media.py` | Controls and names what is playing |
 | `voice.py` | Speaks, one sentence at a time |
 | `sessions.py`, `courier.py` | List, open, start and message sessions |
 | `approvals.py`, `server.py` | Hold permission requests until you answer |

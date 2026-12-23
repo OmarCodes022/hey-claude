@@ -29,8 +29,8 @@ class Screen:
         for line in lines:
             self.on_event(json.loads(line))
 
-    def show(self, state, text=""):
-        wanted = {"state": state, "text": text}
+    def show(self, state, text="", card=None):
+        wanted = {"state": state, "text": text, **(card or {})}
         if wanted != self._shown:
             self._shown = wanted
             self._send(wanted)
@@ -41,8 +41,9 @@ class Screen:
             self._ducking = on
             self._send({"duck": on})
 
-    def flash_cancelled(self):
-        self._send({"flash": "cancelled"})
+    def flash(self, state, card=None):
+        """Show something for a moment: "cancelled", or a card from media.py."""
+        self._send({"flash": state, **(card or {})})
 
     def expect(self, names):
         """Names it should recognise when you say them."""

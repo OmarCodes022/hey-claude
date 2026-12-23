@@ -6,6 +6,7 @@ import time
 from .app import App
 from .approvals import plain_answer
 from .ears import Ears
+from .media import in_words, parse
 from .screen import Screen
 from .voice import Voice
 
@@ -17,6 +18,7 @@ class Conversation:
         self.voice.on_change = self._voice_changed
         self.app = app or App(self._speak)
         self.app.speak = self._speak
+        self.app.show = self._show
         self.screen = screen or Screen(self.on_screen_event)
         self.ears = Ears(self._heard, self.submit, self._cancelled, self.voice.stop, self._is_instant)
         self.lock = threading.RLock()
@@ -25,6 +27,7 @@ class Conversation:
         self.requests = 0
         self.words = ""
         self.saying = None
+        self.cards = {}  # what to show while a sentence is said, if not the sentence itself
         self.hidden = set()
         self.asked = None  # the request on screen
 
@@ -91,13 +94,15 @@ class Conversation:
             self.voice.stop()
         elif self.thinking:
             self.thinking = 0
-            self.screen.flash_cancelled()
+            self.screen.flash("cancelled")
         else:  # hides the question only, the session keeps waiting for an answer
             self.hidden.update(a.ref for a in self.app.approvals.pending())
 
     def submit(self, text):
         with self.lock:
             self.log("You", text)
+            if parse(text) and not self._answers(text):
+                return threading.Thread(target=self._instant, args=(text,)).start()
             self.requests += 1
             self.thinking = self.requests
             self.work.put({"request": self.requests, "text": text})
@@ -110,10 +115,28 @@ class Conversation:
 
     def _cancelled(self, quiet):
         if not quiet:
-            self.screen.flash_cancelled()
+            self.screen.flash("cancelled")
 
     def _is_instant(self, text):
+        return self._answers(text) or parse(text) is not None
+
+    def _answers(self, text):
         return bool(self.app.approvals.pending()) and plain_answer(text) is not None
+
+    def _instant(self, text):
+        """Runs beside the brain, so "pause" never waits for a longer request."""
+        try:
+            self.app.instant(text)
+        except Exception as error:
+            self._speak(f"That didn't work. {error}")
+
+    def _show(self, card, aloud=False):
+        words = in_words(card)
+        if aloud:
+            self.cards = {words: card}
+            return self._speak(words)
+        self.log("Done", words)
+        self.screen.flash(card["kind"], card)
 
     def _speak(self, text):
         self.log("Claude", text)
@@ -156,6 +179,9 @@ class Conversation:
         waiting = [a for a in self.app.approvals.pending() if a.ref not in self.hidden]
         if self.ears.listening:
             self.screen.show("listening", self.words)
+        elif self.saying in self.cards and not self.voice.muted:
+            card = self.cards[self.saying]
+            self.screen.show(card["kind"], card=card)
         elif self.saying:
             question = next((a for a in waiting if a.question == self.saying), None)
             self.asked = question
