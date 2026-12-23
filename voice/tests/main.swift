@@ -19,13 +19,14 @@ struct Story {
     mutating func claude(_ seconds: Double = 2) { talk = .thinking; run(0.2); talk = .speaking; run(seconds); talk = .listening; run(0.1) }
 }
 
-// The one rule: it listens while it talks, and 4 seconds after
+// The one rule: it listens for 4 seconds after its name, and after it talked
 
 var s = Story()
 check("ears are closed until it is called", !s.flow.isOpen)
-s.talk = .speaking; s.run(0.1); check("it listens while it talks", s.flow.isOpen)
-s.run(20); check("however long that is", s.flow.isOpen)
-s.talk = .listening; s.run(3.8); check("and 4 seconds after", s.flow.isOpen)
+s.talk = .speaking; s.run(20, voice: true); check("no sound interrupts it while it talks", !s.flow.isOpen)
+s.call(); check("only its name does", s.flow.isOpen && s.flow.isSilent && s.actions.last == .openEars)
+s.run(9, voice: true); check("then you can go on, and it stays quiet", s.flow.isOpen && s.flow.isSilent)
+s.talk = .listening; s.run(3.8); check("it listens for 4 seconds after", s.flow.isOpen)
 s.run(0.4); check("not longer", !s.flow.isOpen)
 
 s = Story(); s.call(); check("a sound and open ears", s.actions == [.chime, .openEars])
@@ -47,8 +48,8 @@ s.busy = false; s.claude(); check("the same after a result", s.flow.isOpen)
 s = Story(); s.call(); s.run(60, voice: true); check("a noisy room does not keep them open", !s.flow.isOpen)
 
 s = Story(); s.flow.wait = 0; s.call(); s.run(3.8); check("without waiting, the name still gives you time", s.flow.isOpen)
-s.user(); s.talk = .speaking; s.run(1); check("and you can interrupt", s.flow.isOpen)
-s.talk = .listening; s.run(0.1); check("but it ends with its last word", !s.flow.isOpen)
+s.user(); s.talk = .speaking; s.run(1); s.call(); check("and you can interrupt", s.flow.isOpen)
+s.run(5); s.talk = .listening; s.run(5); s.claude(); check("but it ends with its last word", !s.flow.isOpen)
 
 // The call
 
