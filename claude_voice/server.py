@@ -1,16 +1,24 @@
-"""Listens for the hooks that Claude sessions run, over a socket only this user can open."""
+"""One socket, open only to this user, for the hooks of Claude sessions and for the Mac app."""
 import json
 import select
+import socket
 import socketserver
 import threading
 
 from .config import SOCKET
 
 
+def is_running():
+    with socket.socket(socket.AF_UNIX) as link:
+        return link.connect_ex(str(SOCKET)) == 0
+
+
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         event = json.loads(self.rfile.readline())
-        if event.get("hook_event_name") == "Stop":
+        if event.get("hello") == "screen" and self.server.screen:
+            self.server.screen.serve(self.rfile, self.wfile)
+        elif event.get("hook_event_name") == "Stop":
             self.server.on_finished(event)
         elif event.get("hook_event_name") == "PermissionRequest":
             self._ask(event)
@@ -28,7 +36,9 @@ class Handler(socketserver.StreamRequestHandler):
 class HookServer(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
 
-    def __init__(self, approvals, on_permission, on_finished):
+    def __init__(self, approvals, on_permission, on_finished, screen=None):
+        if is_running():
+            raise RuntimeError("Claude Voice is already running")
         SOCKET.parent.mkdir(exist_ok=True)
         SOCKET.unlink(missing_ok=True)
         super().__init__(str(SOCKET), Handler)
@@ -36,6 +46,7 @@ class HookServer(socketserver.ThreadingUnixStreamServer):
         self.approvals = approvals
         self.on_permission = on_permission
         self.on_finished = on_finished
+        self.screen = screen
 
     def start(self):
         threading.Thread(target=self.serve_forever, daemon=True).start()
