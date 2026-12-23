@@ -1,6 +1,6 @@
 # Claude Voice: plan for starting from zero
 
-Status: built in `voice/` and in use. The old code is still there. `HANDOFF.md` has the exact state.
+Status: built in `voice/` and in use. The old code is gone, and stays in the Git history. `HANDOFF.md` has the exact state.
 
 ## The idea
 
@@ -42,7 +42,8 @@ exactly while it hears you. `docs/how-it-works.html` shows all of it, with every
 One short question for the whole piece of work, answered with a plain yes or no, or with a button in the pop-up.
 
 - Claude Code hands each question to our app through its permission hook. This worked in the old version.
-- Our app closes the ears of the call, asks out loud with the Mac's own voice, and hears the yes or no itself, on this Mac.
+- The voice of the call says that something needs a yes. Our app closes the ears of the call and hears the yes or no itself, on
+  this Mac. If the call says nothing, the Mac's own voice asks.
 - Unclear means no answer, and the buttons stay.
 - Claude's card for using a new Mac app stays a click. A yes lasts up to 24 hours.
 
@@ -92,7 +93,7 @@ What the tests taught:
 - During a call the microphone is 15 times quieter, and AVAudioEngine goes silent. A capture session does not.
 - The microphone drops out when a call starts. So the sound only comes once the call can really hear.
 - Whatever is typed into the session is reported by the voice like a message from somebody else ("the agent has answered
-  in your chat"), whatever we tell it. So nothing is typed: the call hears everything, and only after the sound.
+  in your chat"), whatever we tell it. So no request is typed: the call hears everything, and only after the sound. Only a short briefing is typed, between calls.
 - An open call makes sound on its speaker about 6 to 8 dB quieter, so it must not stay open all day.
 - Escape does not end background agents. Control-X Control-K twice does.
 - Claude has no key to make the call silent. Listening in on its sound with a tap that mutes it works at once.
