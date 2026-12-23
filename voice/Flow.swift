@@ -66,7 +66,8 @@ struct Flow {
     }
 
     /// Call this often. isVoice: somebody is talking right now, and it is not Claude.
-    mutating func update(_ new: Talk, isBusy: Bool, isVoice: Bool, at now: Double) -> [Action] {
+    /// hasJob: it still owes you a result, so that its words until then do not open the ears.
+    mutating func update(_ new: Talk, isBusy: Bool, isVoice: Bool, hasJob: Bool = false, at now: Double) -> [Action] {
         let old = talk
         talk = new
         if isOpen, new == .connecting || new == .off && old == .off, now - openedAt > Self.patience { return close() + [.failed] }
@@ -85,7 +86,7 @@ struct Flow {
                 actions = [.chime] + openAfterName(at: now)
             }
             if old == .speaking || old == .thinking {
-                if !isDismissed { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
+                if !isDismissed, isCut || !hasJob || isOpen { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
                 isCut = false
             }
             if isDismissed, now >= quietUntil { isDismissed = false }
