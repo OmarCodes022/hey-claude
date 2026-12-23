@@ -1,0 +1,76 @@
+"""A Claude Code process that stays running, so each turn skips the startup time."""
+import json
+import queue
+import subprocess
+import threading
+import time
+
+from .config import CLAUDE, MODEL, STATE
+
+
+class ClaudeError(RuntimeError):
+    pass
+
+
+class ClaudeProcess:
+    def __init__(self, system_prompt, *args):
+        self.command = [
+            CLAUDE, "-p", "--model", MODEL, "--system-prompt", system_prompt,
+            "--setting-sources", "", "--strict-mcp-config", "--verbose",
+            "--input-format", "stream-json", "--output-format", "stream-json", *args,
+        ]
+        self.process = None
+        self.session_id = None
+
+    def ask(self, text, timeout=60):
+        """Send one turn and return every event up to its result."""
+        if not self.process or self.process.poll() is not None:
+            self._start()
+        message = {"type": "user", "message": {"role": "user", "content": text}}
+        try:
+            self.process.stdin.write(json.dumps(message) + "\n")
+            self.process.stdin.flush()
+        except OSError as error:
+            self.stop()
+            raise ClaudeError("Claude stopped unexpectedly") from error
+        return self._read_turn(time.monotonic() + timeout)
+
+    def stop(self):
+        if self.process:
+            self.process.kill()
+            self.process.wait()
+            self.process = None
+
+    def _start(self):
+        STATE.mkdir(exist_ok=True)
+        resume = ["--resume", self.session_id] if self.session_id else []
+        self.process = subprocess.Popen(
+            self.command + resume, cwd=STATE, text=True,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        self.lines = queue.Queue()
+        threading.Thread(target=self._pump, args=(self.process, self.lines), daemon=True).start()
+
+    @staticmethod
+    def _pump(process, lines):
+        for line in process.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    def _read_turn(self, deadline):
+        events = []
+        while True:
+            try:
+                line = self.lines.get(timeout=max(0, deadline - time.monotonic()))
+            except queue.Empty:
+                line = None
+            if line is None:
+                self.stop()
+                raise ClaudeError("Claude did not answer")
+            event = json.loads(line)
+            events.append(event)
+            if event.get("type") == "result":
+                self.session_id = event.get("session_id", self.session_id)
+                if event.get("is_error"):
+                    raise ClaudeError(str(event.get("result") or "Claude returned an error"))
+                return events
