@@ -51,28 +51,38 @@ check() {
     local version
     version="$(sw_vers -productVersion)"
     if [ "${version%%.*}" -ge 26 ]; then ok "macOS $version"; else bad "macOS $version" "It needs macOS 26 or newer. Update in System Settings > General > Software Update."; fi
-    if [ "$(uname -m)" = arm64 ]; then ok "Apple chip"; else bad "No Apple chip" "It only works on a Mac with an M1 or newer."; fi
-    if xcode-select -p >/dev/null 2>&1 && swiftc --version >/dev/null 2>&1; then ok "Apple's command line tools"
+    if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then ok "Apple chip"; else bad "No Apple chip" "It only works on a Mac with an M1 or newer."; fi
+    if xcode-select -p >/dev/null 2>&1 && swiftc --version >/dev/null 2>&1; then
+        version="$(xcrun --show-sdk-version 2>/dev/null)"
+        if [ "${version%%.*}" -ge 26 ] 2>/dev/null; then ok "Apple's command line tools"; else bad "Apple's command line tools are too old" "Update them in System Settings > General > Software Update."; fi
     else bad "Apple's command line tools are missing" "Run: xcode-select --install"; fi
     check_claude
 }
 
 # In the user's own shell, because that is where the app looks for it too.
-in_shell() { "${SHELL:-/bin/zsh}" -lic "$1" 2>/dev/null </dev/null; }
+# Its answer goes through a file: what a shell starts in the background would keep a pipe open.
+in_shell() {
+    local answer
+    answer="$(mktemp)"
+    "${SHELL:-/bin/zsh}" -lic "$1" >"$answer" 2>/dev/null </dev/null
+    cat "$answer"
+    rm -f "$answer"
+}
 
 check_claude() {
     local path status plan
-    path="$(in_shell 'command -v claude' | grep '^/' | tail -1)"
+    path="$(in_shell 'unalias claude 2>/dev/null; command -v claude' | grep '^/' | tail -1)"
     if [ -z "$path" ]; then bad "Claude Code is not installed" "Get it at https://code.claude.com and open it once."; return; fi
     ok "Claude Code $(in_shell 'claude --version' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tail -1)"
     status="$(in_shell 'claude auth status')"
     if ! printf '%s' "$status" | grep -q '"loggedIn": true'; then bad "Claude Code is not signed in" "Run: claude auth login"; return; fi
     if ! printf '%s' "$status" | grep -q '"authMethod": "claude.ai"'; then
-        bad "Claude Code uses an API key" "The voice call needs a Claude plan. Run: claude auth login"; return
+        bad "Claude Code uses an API key" "The voice call needs a Claude plan. Run: claude auth login, and take ANTHROPIC_API_KEY out of your shell if it is there."; return
     fi
     plan="$(printf '%s' "$status" | sed -n 's/.*"subscriptionType": "\([^"]*\)".*/\1/p')"
     ok "Signed in${plan:+, with the $plan plan}"
-    if LC_ALL=C /usr/bin/grep -qa "Started a call with Claude" "$(/usr/bin/readlink -f "$path")"; then ok "This version of Claude Code knows the voice call"
+    path="$(/usr/bin/readlink -f "$path")"  # a small one only starts the real one
+    if [ "$(stat -f %z "$path")" -lt 1000000 ] || LC_ALL=C /usr/bin/grep -qa "Started a call with Claude" "$path"; then ok "This version of Claude Code knows the voice call"
     else bad "This version of Claude Code has no voice call" "Run: claude update. If it stays like this, the app cannot work here yet."; fi
 }
 
@@ -118,12 +128,15 @@ install_app() {
     ok "Installed in $apps"
     mkdir -p "$data" "$work"
     # Its own folder, because Claude Code does not remember that you trust your home folder.
-    [ -e "$data/settings.json" ] || printf '{\n  "folder": "%s"\n}\n' "$work" > "$data/settings.json"
-    ok "Claude works in $(sed -n 's/.*"folder" *: *"\([^"]*\)".*/\1/p' "$data/settings.json" | sed 's#\\/#/#g')"
+    [ -e "$data/settings.json" ] || printf '{\n  "folder": "%s"\n}\n' "$(printf '%s' "$work" | sed 's/[\\"]/\\&/g')" > "$data/settings.json"
+    local where; where="$(sed -n 's/.*"folder" *: *"\([^"]*\)".*/\1/p' "$data/settings.json" | sed 's#\\/#/#g')"
+    ok "Claude works in ${where:-your home folder}"
 }
 
 first_start() {
-    title "Three questions will come up"
+    title "The setup opens now"
+    [ -e "$data/claude.bin" ] || info "It checks everything, learns to hear its name from your voice, and lets you try it."
+    printf '  %s\n' "Three questions come up:"
     printf '  %s\n' "1. Microphone: to hear its name, and you." \
         "2. Sound of other apps: so that a video cannot call it, and to show what Claude says." \
         "3. Claude Code asks if you trust the folder it works in. Its window opens by itself."
@@ -135,10 +148,7 @@ first_start() {
     fi
     title "Ready"
     if [ -e "$data/claude.bin" ]; then printf '  %s\n' 'Say "Claude", wait for the sound, and talk.'
-    else
-        printf '  %s\n' "Press Control-Option-C or click the burst in the menu bar, wait for the sound, and talk."
-        info "Calling it by name needs a trained sound, which does not come with the app yet."
-    fi
+    else printf '  %s\n' "Follow the setup window. After it, say \"Claude\", wait for the sound, and talk."; fi
     info "To update: git pull && ./install.sh      To remove it: ./install.sh --remove"
 }
 
@@ -146,13 +156,14 @@ first_start() {
 
 to_trash() {
     [ -e "$1" ] || return 0
-    mv "$1" "${CLAUDE_VOICE_TRASH:-$HOME/.Trash}/$(basename "$1") $(date '+%Y-%m-%d %H.%M.%S')" && ok "Moved to the Trash: $1"
+    mv "$1" "${CLAUDE_VOICE_TRASH:-$HOME/.Trash}/$(basename "$1") $(date '+%Y-%m-%d %H.%M.%S')" && ok "Moved to the Trash: $1" || die "It could not be moved to the Trash: $1"
 }
 
 remove() {
     title "Removing Claude Voice"
     [ -e "$app" ] || info "The app is not in $apps."
     quit_app
+    [ -x "$app/Contents/MacOS/ClaudeVoice" ] && "$app/Contents/MacOS/ClaudeVoice" --give-back  # the hooks of other tools as they were, and no start at login
     to_trash "$app"
     if [ -e "$data" ] && ask "Also its settings, its log, and the sound of your voice?"; then to_trash "$data"; else info "Kept: $data"; fi
     if has_certificate && ask "Also its certificate?"; then security delete-identity -c "$certificate" ${keychain:+"$keychain"} >/dev/null 2>&1 && ok "Certificate removed"; fi
