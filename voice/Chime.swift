@@ -2,6 +2,9 @@ import AppKit
 
 /// The short, soft sound that says "I'm listening": two rising notes, like a small bell.
 enum Chime {
+    /// How loud, from 0 to 1. 0 is off.
+    static var level = 1.0
+
     private static let sound: NSSound? = {
         let rate = 44_100.0
         let notes = [(start: 0.0, pitch: 659.25), (start: 0.075, pitch: 987.77)]  // E5, B5
@@ -16,11 +19,12 @@ enum Chime {
             return Int16(level * min((0.32 - time) / 0.02, 1) * 9_000)
         }
         let sound = NSSound(data: wave(samples, rate: Int(rate)))
-        sound?.volume = 0.6
         return sound
     }()
 
     static func play() {
+        guard level > 0 else { return }
+        sound?.volume = Float(0.6 * level)
         sound?.stop()
         sound?.play()
     }
