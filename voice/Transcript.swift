@@ -2,7 +2,7 @@ import Foundation
 
 /// Follows what is said in the call and written by the session, in the file that Claude Code keeps of it.
 final class Transcript {
-    private static let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")
+    private static var folder: URL { ClaudeFolder.url.appendingPathComponent("projects") }
 
     private var id = ""
     private var file: FileHandle?
@@ -10,7 +10,8 @@ final class Transcript {
     private var timer: Timer?
     var onTalk: (_ byClaude: Bool, _ text: String) -> Void = { _, _ in }
     var onText: (String) -> Void = { _ in }
-    var onJob: () -> Void = {}  // the voice handed something over to the session
+    var onTurn: () -> Void = {}
+    var onJob: (String) -> Void = { _ in }  // the voice handed something over to the session
 
     /// Only what is new from now on.
     func follow(_ id: String) {
@@ -47,12 +48,17 @@ final class Transcript {
         guard let entry = try? JSONSerialization.jsonObject(with: line) as? [String: Any], entry["isSidechain"] as? Bool != true
         else { return }
         if entry["subtype"] as? String == "voice_call_talk", let content = entry["content"] as? String {
+            var said: [(byClaude: Bool, text: String)] = []
             for part in content.split(separator: "\n") {
-                if part.hasPrefix("User (voice): ") { onTalk(false, String(part.dropFirst(14))) }
-                if part.hasPrefix("Claude (voice): ") { onTalk(true, String(part.dropFirst(16))) }
+                if part.hasPrefix("User (voice): ") { said.append((false, String(part.dropFirst(14)))) }
+                else if part.hasPrefix("Claude (voice): ") { said.append((true, String(part.dropFirst(16)))) }
+                else if !said.isEmpty { said[said.count - 1].text += " " + part }
             }
+            said.forEach { onTalk($0.byClaude, $0.text) }
+        } else if entry["subtype"] as? String == "turn_duration" {
+            onTurn()
         } else if entry["type"] as? String == "user", let text = (entry["message"] as? [String: Any])?["content"] as? String {
-            if !text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") { onJob() }  // the rest are notes of Claude Code
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") { onJob(text) }  // the rest are notes of Claude Code
         } else if entry["type"] as? String == "assistant",
                   let message = entry["message"] as? [String: Any], message["model"] as? String != "<synthetic>",  // not said by Claude
                   let blocks = message["content"] as? [[String: Any]] {

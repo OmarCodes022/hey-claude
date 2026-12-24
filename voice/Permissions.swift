@@ -4,18 +4,29 @@ import Foundation
 @MainActor
 final class Permissions {
     private(set) var waiting: [(id: Int, step: Step)] = []
+    private var own: [Int: (Bool) -> Void] = [:]  // asked by this app
+    /// Claude does not know of the question, so it cannot ask it.
+    var isOwn: Bool { !own.isEmpty }
+    var onOption: ([String], @escaping (String) -> Void) -> Void = { _, _ in }
+    private var asking: Int?, askedBy: [Int: Int] = [:]  // the command that a question of this app belongs to
     private var allowed: Set<String> = []
+    /// A yes covers more of the same, and not only exactly the same. Not with "Ask me".
+    var isWide: () -> Bool = { true }
+    /// The Mac is locked, and you do not want it to work then. Anybody could say yes.
+    var isLocked: () -> Bool = { false }
+    var onLocked: () -> Void = {}
     private var timer: Timer?
     private let server = HookServer()
     /// There is something to ask, or nothing anymore.
     var onChange: () -> Void = {}
 
     /// Has Claude Code ask us first. If nobody answers, it asks on its own screen.
-    nonisolated static func hook(whileLocked: Bool) -> String {
+    nonisolated static func hook(whileLocked: Bool, language: String = "en") -> String {
         let command: [String: Any] = ["type": "command", "command": "'\(Bundle.main.executablePath!)' --hook", "timeout": 3_600]
         var settings: [String: Any] = ["hooks": ["PermissionRequest": [["matcher": "*", "hooks": [command]] as [String: Any]]],
                                        "remoteControlAtStartup": false]  // or it shows up as one more session in the Claude app
-        if whileLocked { settings["voiceRequestsWhileLocked"] = true }  // else it stays what it is in Claude Code
+        settings["language"] = Words.name(language).lowercased()
+        settings["voiceRequestsWhileLocked"] = whileLocked  // said both ways, so that the switch here is what counts
         return String(decoding: try! JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
     }
 
@@ -25,23 +36,69 @@ final class Permissions {
         try server.start()
     }
 
-    var question: String { Step.question(for: waiting.map(\.step)) }
-    var details: String { waiting.map(\.step.detail).joined(separator: "\n") }
+    /// What the question was about. Something that comes later is not covered by its answer, and gets a question of its own.
+    private var asked: Set<Int> = []
+    private var shown: [(id: Int, step: Step)] { waiting.filter { asked.contains($0.id) } }
+    func beginAsking() { asked = Set(waiting.map(\.id)) }
+    var question: String { Step.question(for: shown.map(\.step)) }
+    var details: String { shown.map(\.step.detail).joined(separator: "\n") }
 
     /// Your answer counts for all of them. A yes also covers more of the same until this work is done.
-    func answer(_ yes: Bool) {
-        if yes { allowed.formUnion(waiting.filter { !$0.step.isSerious }.map(\.step.kind)) }
-        waiting.forEach { server.answer($0.id, yes) }
-        waiting = []
+    func answer(_ yes: Bool) { finish(shown, yes) }
+    /// When everything has to end.
+    func refuseAll() { finish(waiting, false) }
+
+    /// It was locked while a question waited.
+    func lock() {
+        guard isLocked(), !waiting.isEmpty else { return }
+        let all = waiting, answers = own
+        (waiting, own, askedBy) = ([], [:], [:])
+        all.forEach { if let answer = answers[$0.id] { answer(false) } else { server.answer($0.id, HookServer.locked) } }
+        onLocked()
+        onChange()
+    }
+
+    private func finish(_ all: [(id: Int, step: Step)], _ yes: Bool) {
+        if yes { allowed.formUnion(all.filter { !$0.step.isSerious }.map { isWide() ? $0.step.wide : $0.step.kind }) }
+        let done = Set(all.map(\.id)), answers = own
+        waiting.removeAll { done.contains($0.id) }
+        done.forEach { (own[$0], askedBy[$0]) = (nil, nil) }
+        all.forEach { if let answer = answers[$0.id] { answer(yes) } else { server.answer($0.id, yes) } }
         onChange()
     }
 
     func workEnded() { if waiting.isEmpty { allowed = [] } }
 
+    private var lastOwn = 0
+    /// A question of this app itself. Its yes covers nothing else.
+    func ask(_ step: Step, then answer: @escaping (Bool) -> Void) {
+        lastOwn -= 1
+        let id = lastOwn
+        own[id] = answer
+        askedBy[id] = asking
+        waiting.append((id, step))
+        onChange()
+    }
+
+    /// The command that changes a setting, and nothing hidden behind it. The app itself asks where it has to.
+    nonisolated static func isOption(_ command: String) -> Bool {
+        let start = "'\(Bundle.main.executablePath!)' --settings"
+        return command.hasPrefix(start) && command.dropFirst(start.count).range(of: #"^( [\w.+~/'" -]*)?( 2>&1)?$"#, options: .regularExpression) != nil
+    }
+    /// The same command, but with something more to it.
+    nonisolated static func isAboutOptions(_ command: String) -> Bool { command.contains("\(Bundle.main.executablePath!)") && command.contains("--settings") }
+
     private func add(_ id: Int, _ event: [String: Any]) {
+        if let words = event["option"] as? [String] {
+            asking = id
+            onOption(words) { [weak self] in self?.server.answer(id, $0) }
+            return asking = nil
+        }
+        if event["tool_name"] as? String == "Bash", let input = event["tool_input"] as? [String: Any], Self.isOption(input["command"] as? String ?? "") { return server.answer(id, true) }
         let step = Step(tool: event["tool_name"] as? String ?? "", input: event["tool_input"] as? [String: Any] ?? [:])
         if step.isClickOnly { return server.answer(id, nil) }
-        if !step.isSerious, allowed.contains(step.kind) { return server.answer(id, true) }
+        if !step.isSerious, allowed.contains(isWide() ? step.wide : step.kind) { return server.answer(id, true) }
+        if isLocked() { onLocked(); return server.answer(id, HookServer.locked) }
         waiting.append((id, step))
         timer?.invalidate()  // they often come in a row
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
@@ -49,51 +106,12 @@ final class Permissions {
         }
     }
 
-    private func drop(_ id: Int) {
+    /// The command is gone, or was answered elsewhere. A late yes must not count for it.
+    private func drop(_ line: Int) {
+        let id = askedBy.first { $0.value == line }?.key ?? line
+        (askedBy[id], own[id]) = (nil, nil)
         guard waiting.contains(where: { $0.id == id }) else { return }
         waiting.removeAll { $0.id == id }
         onChange()
-    }
-}
-
-/// One step that needs a yes, in words made from the step itself and not from what Claude says about it.
-struct Step {
-    let kind: String  // a yes to one covers others of its kind
-    let title: String  // a few words, to say
-    let detail: String  // everything, to read
-    let isSerious: Bool  // asked every time
-    let isClickOnly: Bool  // Claude wants this one answered on its own screen
-
-    private static let serious = #"\b(rm|sudo|delete|remove|erase|trash|destroy|pay|purchase|buy|transfer|force|reset)\b|git push|pr merge"#
-    private static let clickOnly = ["request_access", "request_full_control", "request_directory", "change_directory"]
-    private static let twoWords: Set = ["git", "gh", "npm", "pnpm", "yarn", "docker", "brew", "make", "cargo", "aws"]
-
-    init(tool: String, input: [String: Any]) {
-        let parts = tool.components(separatedBy: "__"), name = parts.last!.replacingOccurrences(of: "_", with: " ")
-        let all = (try? JSONSerialization.data(withJSONObject: input, options: [.sortedKeys, .withoutEscapingSlashes]))
-            .map { String(decoding: $0, as: UTF8.self) } ?? ""
-        isClickOnly = Self.clickOnly.contains(parts.last!)
-        if tool == "Bash" {
-            let command = input["command"] as? String ?? "", words = command.split { " \n\t".contains($0) }.map(String.init)
-            let program = words.prefix(Self.twoWords.contains(words.first ?? "") ? 2 : 1).joined(separator: " ")
-            isSerious = command.range(of: Self.serious, options: [.regularExpression, .caseInsensitive]) != nil
-            (kind, title, detail) = ("run \(program)", "run a \(program) command", command)
-        } else if let path = (input["file_path"] ?? input["notebook_path"]) as? String {
-            isSerious = false
-            (kind, title, detail) = ("files", "change \((path as NSString).lastPathComponent)", path)
-        } else {
-            let place = parts.count == 3 ? parts[1].replacingOccurrences(of: "claude_ai_", with: "").replacingOccurrences(of: "_", with: " ") : ""
-            let short = name.lowercased().hasPrefix(place.lowercased() + " ") ? String(name.dropFirst(place.count + 1)) : name
-            isSerious = name.range(of: Self.serious, options: [.regularExpression, .caseInsensitive]) != nil
-            (kind, title, detail) = (tool, place.isEmpty ? "use \(short)" : "use \(place) to \(short)", "\(tool) \(all)")
-        }
-    }
-
-    /// One question for all of them. It must not end in an answer, and not contain the name that calls Claude.
-    static func question(for steps: [Step]) -> String {
-        let titles = steps.map(\.title).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        guard titles.count > 2 else { return "I need to \(titles.joined(separator: " and ")). Is that fine?" }
-        let rest = titles.count - 2
-        return "I need to \(titles[0]), \(titles[1]), and \(rest) more thing\(rest == 1 ? "" : "s"). Is that fine?"
     }
 }

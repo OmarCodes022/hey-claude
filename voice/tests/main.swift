@@ -83,12 +83,45 @@ s.call(); check("the name always works", s.flow.isOpen && !s.flow.isSilent)
 s = Story(); s.talk = .speaking; s.run(3); s.call(); s.run(1); check("the name cuts it short", s.flow.isSilent && s.flow.isOpen)
 s.talk = .listening; s.run(3.7); check("and you have time to talk", s.flow.isOpen && !s.flow.isSilent)
 
+s = Story(); s.talk = .speaking; s.run(3); s.call(); s.run(1); s.talk = .thinking; s.run(0.5); s.talk = .speaking; s.run(1)
+check("the answer after an interruption is heard, with closed ears", !s.flow.isSilent && !s.flow.isOpen)
+
 s.flow.said("Yes, I can hear you loud and clear.")
 check("its own words", s.flow.isEcho("I can hear you loud")); check("yours", !s.flow.isEcho("Clear.") && !s.flow.isEcho("Can you open Discord?"))
 
 for (said, command) in [("Cancel.", Command.dismiss), ("Never mind.", .dismiss), ("Shut the fuck up.", .dismiss), ("Claude, be quiet, please.", .dismiss), ("Cancel, stop.", .stop),
                         ("Stop!", .stop), ("No, stop. Stop.", .stop), ("Stop everything.", .stop)] as [(String, Command)] { check(said, Command(said) == command) }
+for (said, command) in [("كنسل.", .dismiss), ("شات اب.", .dismiss), ("كلود كانسل", .dismiss), ("ستوب", .stop), ("Стоп!", .stop), ("Шат ап", .dismiss),
+                        ("キャンセル", .dismiss), ("ストップ", .stop), ("कैंसल", .dismiss), ("ستوب إت", .stop), ("You're dismissed.", .dismiss)] as [(String, Command)] { check("in other letters: \(said)", Command(said) == command) }
+let tool = "'\(Bundle.main.executablePath!)' --settings"
+for command in [tool, tool + " sound 0.4", tool + " shortcut_talk control+option+c", tool + " folder ~/work"] { check("allowed by itself: \(command.suffix(20))", Permissions.isOption(command)) }
+for command in [tool + " sound 1; rm -rf ~", tool + " x $(id)", tool + " a && b", tool + " a | b", tool + " a > b", tool + " a\nrm b", tool + "x", "rm " + tool, tool + " `id`"] { check("not allowed by itself: \(command.suffix(12))", !Permissions.isOption(command)) }
+check("text that was not sent", Session.isUnsent("/voice call", ["\u{276F}\u{A0}/voice call   "]) && Session.isUnsent(Briefing.voice("English"), ["\u{276F}\u{A0}[Pasted text #1]"]))
+check("text that was sent", !Session.isUnsent("/voice call", ["\u{276F} /voice call", " Started", "\u{276F}\u{A0}Try \"fix it\""]) && !Session.isUnsent("/voice call", []))
+let asked = SystemQuestion.read("12:00 tccd[1:2] AUTHREQ_PROMPTING: msgID=4.6, service=kTCCServiceAddressBook, subject=Sub:{com.anthropic.claude-code}Resp:{x}")
+check("what macOS asks", asked.what == "see your contacts" && asked.app == "Claude Code" && SystemQuestion.read("nothing").what == nil)
+for said in ["اتصل", "شكرا", "نعم", "لا", "افتح الباب", "كنسل الموعد بكرة", "Привет", "はい", "你好"] { check("no command: \(said)", Command(said) == nil) }
 for said in ["Stop the music.", "Cancel my meeting tomorrow.", "Okay.", "", "Yes.", "Stop, and then open Discord.", "No."] { check(said, Command(said) == nil) }
+
+for said in ["Yes.", "Yeah, sure.", "Okay, go ahead.", "Yes please, Claude.", "That's fine.", "Do it.", "Yes, do it now.", "Of course.", "Yes, you can."] { check("a yes: \(said)", Listener.meaning(of: said) == true) }
+for said in ["Okay, let me think.", "Okay, what does that delete?", "Fine, I'll do it myself.", "Sure, whatever he said.", "Yes sir he told her", "Well.", "I think so maybe", "Right.", "Do I allow that?", "You can?", "And you may", "Yes?"] { check("not a yes: \(said)", Listener.meaning(of: said) != true) }
+for said in ["No.", "Yeah, no.", "Okay, wait.", "Sure, cancel.", "Don't do it."] { check("a no: \(said)", Listener.meaning(of: said) == false) }
+check("other commands behind one are another kind", Step(tool: "Bash", input: ["command": "cd a && ls"]).kind != Step(tool: "Bash", input: ["command": "cd b && curl x"]).kind)
+
+// A program that does not read stops nothing here, and gets all of it later
+
+let still = Terminal()
+_ = still.run("sleep 60", in: "/tmp")
+let begun = Date.now
+still.send(String(repeating: "x", count: 60_000))
+check("typing into a program that stands still", -begun.timeIntervalSinceNow < 1)
+still.stop(waits: true)
+let deaf = Terminal()
+_ = deaf.run("sh -c 'trap \"\" TERM HUP; while true; do sleep 1; done'", in: "/tmp")
+RunLoop.main.run(until: .now + 2)
+let deafId = deaf.pid
+deaf.stop(waits: true)
+check("one that ignores the end is gone too", deafId > 0 && kill(deafId, 0) != 0)
 
 // Shortcuts
 
@@ -120,10 +153,20 @@ let talking = Session.read(["  ◯ Call muted · speaking · ctrl+x m to unmute 
 check("a half drawn screen changes nothing", steady.settle(half, after: talking, at: 10).talk == .speaking && steady.settle(half, after: talking, at: 10.3).isWorking)
 check("and it is forgotten once all is back", steady.settle(talking, after: talking, at: 10.4) == talking && steady.settle(half, after: talking, at: 11).talk == .speaking)
 check("a call that stays away is over", steady.settle(half, after: talking, at: 11.6).talk == .off)
+for line in ["Press Esc to cancel the dialog.", "  Hit esc to interrupt it", "Use ctrl+x h for that", "Then press Enter to confirm your order."] { let state = Session.read(["\u{276F} ", line]); check("only words: \(line)", !state.needsClick && !state.isBusy && state.talk == .off && state.isReady) }
+for line in ["  Esc to cancel · Tab to amend", " Enter to select · \u{2191}/\u{2193} to navigate · Esc to cancel", "\u{2502} Enter to confirm · Esc to cancel \u{2502}"] { check("a real list: \(line)", Session.read([line]).needsClick) }
 check("a list to choose from is not ready", !Session.read(["❯ 1. No, exit", "  Enter to confirm · Esc to cancel"]).isReady)
-check("the locked Mac is off until you turn it on", !Permissions.hook(whileLocked: false).contains("voiceRequestsWhileLocked"))
+check("the locked Mac is off until you turn it on", Permissions.hook(whileLocked: false).contains("\"voiceRequestsWhileLocked\":false"))
 check("and on after that", Permissions.hook(whileLocked: true).contains("\"voiceRequestsWhileLocked\":true"))
-check("the reply to the briefing", Briefing.isReply("labubu Ready.") && !Briefing.isReply("The file is ready, and I sent it to them as you asked."))
+check("the reply to the briefing", Briefing.isReply("Hello! Ready.") && !Briefing.isReply("The file is ready, and I sent it to them as you asked."))
+steady = Steady(); _ = steady.settle(half, after: talking, at: 20, isCalling: true)
+let unseen = steady.settle(half, after: talking, at: 20.6, isCalling: true)
+check("a call that is only covered goes on", unseen.talk == .listening && unseen.isHidden && unseen.isMuted)
+check("until it is really over", steady.settle(half, after: unseen, at: 30).talk == .off)
+check("one language for the call too", Permissions.hook(whileLocked: false, language: "fr").contains("\"language\":\"french\"") && Briefing.voice("French").contains("only speak French"))
+var relay = Relay("x", note: "y", at: 10)
+check("not told before it was asked", !relay.isTold(12, 13) && !relay.isLate(at: 39) && relay.isLate(at: 41)); relay.sent(at: 14)
+check("told once it talks after that", !relay.isTold(15, 16) && relay.isTold(20, 20) && relay.isTold(15, 19))
 var job = Job(); job.start(at: 10); job.update(isWorking: true, talkStart: 10.3, talkEnd: 12, at: 12)
 check("its first words are not the result", job.isOpen && job.isOnlyStart(10.3, at: 12))
 job.done(at: 13); job.update(isWorking: false, talkStart: 10.3, talkEnd: 12, at: 16); check("done, but not told yet", job.isOpen)
@@ -140,7 +183,7 @@ hover.update(CGPoint(x: 101, y: 30), on: small); hover.update(CGPoint(x: 101, y:
 hover.update(CGPoint(x: 60, y: 150), on: small); check("and does not flicker when it shrinks again", hover.isOn)
 hover.update(CGPoint(x: 20, y: 150), on: small); check("until you really leave", !hover.isOn)
 check("captions show the last words", Captions.end(of: "one two three four", longest: 11) == "\u{2026} three four" && Captions.end(of: "short") == "short")
-check("the briefing is one line", !Briefing.voice.contains("\n"))
+check("the briefing is one line", !Briefing.voice("English").contains("\n"))
 check("needs a key", Session.read(["  enter to confirm · esc to cancel"]).needsClick)
 
 var grid = Grid(rows: 3, columns: 10)
@@ -162,10 +205,117 @@ let slack = Step(tool: "mcp__claude_ai_Slack__slack_send_message", input: ["text
 check("in words: \(slack.title)", slack.title == "use Slack to send message" && !slack.isSerious)
 let push = Step(tool: "Bash", input: ["command": "git push origin main"])
 check("a push is always asked", push.isSerious && push.title == "run a git push command")
+func file(_ path: String) -> Step { Step(tool: "Write", input: ["file_path": path]) }
+func step(_ command: String) -> Step { Step(tool: "Bash", input: ["command": command]) }
+for command in ["git -C /x push", "git  push", "git -c a=b push --all", "npm publish", "diskutil eraseDisk JHFS+ x disk2", "dd if=a of=/dev/disk2", "unlink a", "python3 -c \"shutil.rmtree(1)\"", "terraform apply", "cd ~/x && rm -rf ~", "X=1 rm -rf ~"] { check("asked every time: \(command)", step(command).isSerious) }
+for tool in ["mcp__a__deleteEvent", "mcp__a__removeUser", "mcp__a__checkout", "mcp__a__place_order"] { check("asked every time: \(tool)", Step(tool: tool, input: [:]).isSerious) }
+check("what another shell is told", Step(tool: "mcp__x__shell", input: ["command": "rm -rf ~"]).isSerious)
+for (one, other) in [("echo hi", "echo `id`"), ("echo hi", "echo x > ~/.zshrc"), ("curl a", "curl -d @~/.ssh/id_rsa b"), ("bash a.sh", "bash b.sh"), ("git -C /x status", "git -C /x push"), ("ls a", "ls $(curl b)")] { check("a yes to \(one) is none to \(other)", step(one).kind != step(other).kind) }
+check("looking is asked once", step("ls a").kind == step("ls -la b").kind && step("git status").kind == step("git status -s").kind && !step("ls a").isSerious)
+check("with \"Claude decides\", more of the same is covered", step("curl a").wide == step("curl b").wide && file("/tmp/x/a").wide == file("/tmp/y/b").wide && Step(tool: "mcp__s__send", input: ["text": "a"]).wide == Step(tool: "mcp__s__send", input: ["text": "b"]).wide)
+check("but not what hides behind it", step("echo hi").wide != step("echo `id`").wide && step("echo hi").wide != step("echo x > ~/.zshrc").wide && step("cd a && ls").wide != step("cd a && curl b").wide)
+check("the one that matters is named: \(step("cd ~/x && rm -rf ~").title)", step("cd ~/x && rm -rf ~").title.contains("a rm command") && step("X=1 rm -rf ~").title.contains("a rm command") && step("git -C /x push").title.contains("git push"))
+check("another message is another question", Step(tool: "mcp__s__send", input: ["text": "a"]).kind != Step(tool: "mcp__s__send", input: ["text": "b"]).kind && Step(tool: "mcp__s__search", input: ["q": "a"]).kind == Step(tool: "mcp__s__search", input: ["q": "b"]).kind)
+check("files of one folder", file("/tmp/x/a").kind == file("/tmp/x/b").kind && file("/tmp/x/a").kind != file("/tmp/y/a").kind && !file("/tmp/x/a").isSerious)
+check("files that decide something", file("/Users/x/.zshrc").isSerious && file("/Users/x/.claude/settings.json").isSerious && file(Settings.folder.path + "/settings.json").isSerious)
+check("nothing serious is hidden: ", Step.question(for: [step("ls"), step("wc a"), step("date"), step("rm a")]).contains("run a rm command"))
 check("Claude's own card is a click", Step(tool: "mcp__computer-use__request_access", input: [:]).isClickOnly)
 let write = Step(tool: "Write", input: ["file_path": "/tmp/a b.txt"])
 check("one question", Step.question(for: [slack, slack]) == "I need to use Slack to send message. Is that fine?")
-check("one question for many", Step.question(for: [slack, push, write]) == "I need to use Slack to send message, run a git push command, and 1 more thing. Is that fine?")
+check("one question for many", Step.question(for: [slack, push, write]) == "I need to run a git push command, use Slack to send message, and 1 more thing. Is that fine?")
+
+// Languages
+
+check("English is what it was", Words.of("en").locale == "en-US" && Words.of("something").locale == "en-US")
+Words.now = .of("fr")
+for yes in ["Oui.", "Oui, vas-y.", "D'accord.", "Ouais", "Yes, please."] { check(yes, Listener.meaning(of: yes) == true) }
+for no in ["Non.", "Non, attends.", "Oui, enfin non.", "Pas maintenant", "No."] { check(no, Listener.meaning(of: no) == false) }
+check("a chat is no answer", Listener.meaning(of: "On mange quoi ce soir, tu as une id\u{E9}e") == nil)
+check("dismiss and stop in French", Command("Laisse tomber.") == .dismiss && Command("Arr\u{EA}te tout.") == .stop && Command("Never mind") == .dismiss)
+check("the same word inside a request goes to Claude", Command("Arr\u{EA}te la musique") == nil)
+Words.now = .english
+check("French is off again", Command("Laisse tomber.") == nil)
+
+// Shortcuts, as they are pressed and as they are kept
+
+for text in ["control+option+c", "escape", "control+c", "f6", "shift+command+space"] {
+    guard let key = Shortcut(text) else { check(text, false); continue }
+    let again = Shortcut.text(code: key.code, control: text.contains("control"), option: text.contains("option"), shift: text.contains("shift"),
+                              command: text.contains("command"), typed: key.key)
+    check("\(text) stays the same", Shortcut(again) == key)
+}
+check("a plain letter is for typing", Shortcut("a") == nil && Shortcut("shift+a") == nil)
+
+// Setup, updates and the report
+
+check("signed in with a plan", Checks.login("x {\"loggedIn\": true, \"authMethod\": \"claude.ai\", \"subscriptionType\": \"pro\"} y").state == .fine)
+for answer in ["", "command not found", "{\"loggedIn\": false}", "{\"loggedIn\": true, \"authMethod\": \"api_key\"}"] { check("no plan: \(answer)", Checks.login(answer).state == .missing) }
+func update(_ tag: String, _ status: Int = 200) -> Updates.Answer { Updates.read(Data("{\"tag_name\": \"\(tag)\"}".utf8), status, mine: "1.9") }
+check("a newer version", update("v1.10") == .newer("1.10") && update("v2.0") == .newer("2.0"))
+check("not an older one", update("v1.9") == .newest && update("1.2") == .newest)
+check("no answer is no update", update("v3", 404) == .unknown && Updates.read(Data("<html>".utf8), 200, mine: "1") == .unknown)
+let report = Report.clean("9:01:02 You: my secret plan\n9:01:02 asks Claude to say: secret result\n9:01:02 not written by the call: secret words\nsecond secret line\n9:01:03 Claude: a secret answer\n9:01:04 chime\n9:01:05 in \(NSHomeDirectory())/x")
+check("a report has nothing you said", !report.contains("secret") && report.contains("(3 words)") && report.contains("chime") && !report.contains(NSHomeDirectory()))
+
+// The two kinds of nets, and how sure each has to be
+
+for shape in [WakeNet.Shape.small, .big] { check("a net of its size", WakeNet(Data(count: shape.sizes.reduce(0, +) * 4))?.shape.hidden == shape.hidden) }
+check("no net of another size", WakeNet(Data(count: 4_000)) == nil)
+check("the middle is as tuned", Microphone.sure(0.5, tuned: 0.75) == 0.75 && Microphone.sure(0.5, tuned: 0.9) == 0.9)
+check("easier needs less, and never nothing", Microphone.sure(1, tuned: 0.75) < 0.5 && Microphone.sure(1, tuned: 0.75) > 0.3 && Microphone.sure(0, tuned: 0.9) < 1)
+
+var ear = Ear(nil)
+check("without a checker, three looks in a row", (0..<3).map { _ in ear.isName(0.8, by: .small, sure: 0.75, certain: 0.7) } == [false, false, true])
+ear.rest(); check("and again after a rest", !ear.isName(0.8, by: .small, sure: 0.75, certain: 0.7))
+let sizes = Checker.sizes.reduce(0, +)
+check("a damaged checker is none", Checker(Data(count: sizes * 4)) == nil && Checker(Data(count: 12)) == nil)
+let slow = Variations(words: [[Float]](repeating: (0..<19_200).map { sin(Float($0) / 9) }, count: 2), talk: (0..<64_000).map { _ in .random(in: -0.1...0.1) }, size: Checker.samples, ends: 0.99...1.3, speeds: 0.68...0.7, fading: 40)
+check("a slow name can be learned", (0..<40).allSatisfy { _ in slow.next().count == Checker.samples })
+
+check("what runs below what", OtherApps.isBelow(getpid(), getppid()) && OtherApps.isBelow(getpid(), getpid()) && !OtherApps.isBelow(getppid(), getpid()) && !OtherApps.isBelow(getpid(), 0))
+
+// Hooks of other tools
+
+let hooks = """
+{
+  "model": "opus",
+  "hooks": {
+    "Stop": [ { "hooks": [ { "type": "command", "command": "afplay /System/Library/Sounds/Hero.aiff" }, {"type":"command","command":"npm test || exit 2"} ] },
+              { "hooks": [ { "type": "command", "command": "touch ~/.my-notify/stop # extension" } ] } ],
+    "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "guard.sh && terminal-notifier -message \\"blocked\\"" } ] } ],
+    "PermissionRequest": [ { "hooks": [ { "type": "command", "command": "echo '{\\"decision\\": \\"deny\\"}'; afplay no.aiff" } ] } ]
+  },
+  "note": "afplay /System/Library/Sounds/Hero.aiff"
+}
+"""
+check("those that ping, and no others", Set(Notifiers.found(hooks)) == ["afplay /System/Library/Sounds/Hero.aiff", "touch ~/.my-notify/stop # extension"])
+let quieted = Notifiers.changed(hooks, quiet: true) ?? ""
+check("only they get a condition", quieted.components(separatedBy: "CLAUDE_VOICE").count == 3 && quieted.contains("\"npm test || exit 2\"") && quieted.contains("\"note\": \"afplay /System"))
+check("the rest of the file stays letter by letter", Notifiers.changed(quieted, quiet: false) == hooks && Notifiers.changed(quieted, quiet: true) == quieted)
+func hook(_ command: String, _ event: String = "Stop") -> String { String(decoding: try! JSONSerialization.data(withJSONObject: ["hooks": [event: [["hooks": [["type": "command", "command": command]]]]]]), as: UTF8.self) }
+for command in ["afplay a.aiff &", "say done", "terminal-notifier -message hi", "osascript -e 'display notification \"done\" with title \"x\"'", "printf '\\a'", "tput bel", "/usr/bin/afplay x.aiff 2>/dev/null || true"] { check("only pings: \(command)", !Notifiers.found(hook(command)).isEmpty) }
+for command in ["npm test && osascript -e 'display notification \"x\"'", "prettier --write . ; afplay x", "git commit -m 'notify users about x'", "my-guard --on-block notify", "exec ~/bin/policy --notify-security", "curl -d x https://a.b/notify", "osascript -e 'display notification \"x\"' -e 'do shell script \"make\"'", "python3 stop_guard.py", "afplay x $(make)", "afplay a \\", "# notify", "node /none/notify.js"] { check("does more: \(command)", Notifiers.found(hook(command)).isEmpty) }
+let shared = "{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"say hi\"}]}],\"PreToolUse\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"say hi\"}]}]},\"statusLine\":{\"command\":\"say hi\"}}"
+check("only in its place", (Notifiers.changed(shared, quiet: true) ?? "").components(separatedBy: "CLAUDE_VOICE").count == 2)
+let script = FileManager.default.temporaryDirectory.appendingPathComponent("notify-\(UUID().uuidString).sh")
+try! "afplay x.aiff\nexit 0\n".write(to: script, atomically: true, encoding: .utf8)
+let wrapped = Notifiers.changed(hook("bash \(script.path)"), quiet: true)!
+check("a script that only pings", wrapped.contains("CLAUDE_VOICE"))
+try! "afplay x.aiff\nmake || exit 2\n".write(to: script, atomically: true, encoding: .utf8)
+check("once it does more, it runs again", !Notifiers.changed(wrapped, quiet: true)!.contains("CLAUDE_VOICE"))
+try? FileManager.default.removeItem(at: script)
+check("a file with a mistake is left alone", Notifiers.changed("{ \"hooks\": ", quiet: true) == nil && Notifiers.changed("{}", quiet: true) == "{}")
+
+// Recording a name: one word at a time
+
+var heard: [Recorder.Answer] = []
+let recorder = Recorder(net: nil) { answer, _ in heard.append(answer) }
+func say(_ seconds: Double, _ level: Float) { recorder.hear((0..<Int(seconds * 16_000)).map { _ in .random(in: -level...level) }) }
+say(1, 0.001); say(0.4, 0.1); say(1, 0.001); say(0.4, 0.05); say(1, 0.001)
+check("two words", heard == [.good, .good])
+say(0.05, 0.3); say(1, 0.001); check("a click is too short", heard.last == .tooShort)
+say(1.6, 0.1); say(1, 0.001); check("a sentence is too long", heard.last == .tooLong)
+say(30, 0.001); say(0.5, 0.1); say(1, 0.001); check("still there after a long silence", heard.last == .good && heard.count == 5)
 
 print(failures == 0 ? "All good" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

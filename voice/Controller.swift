@@ -5,7 +5,7 @@ import AppKit
 final class Controller: NSObject, NSApplicationDelegate {
     let settings = Settings()
     lazy var session = Session(settings: settings)
-    lazy var microphone = Microphone(net: settings.wakeSound, over: settings.wakeSoundOver)
+    lazy var microphone = Microphone(net: settings.wakeSound, checker: settings.wakeChecker, isLong: settings.isLongName)
     lazy var window = ClaudeWindow(session: session)
     lazy var menuBar = MenuBar(listen: { [weak self] in self?.called() }, showClaude: { [weak self] in self?.window.show() })
     lazy var keys = HotKeys { [weak self] key in
@@ -18,7 +18,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     var flow = Flow()
     let silencer = Silencer()
     let captions = Captions()
-    let callSound = Playback(of: OtherApps.call)
+    let overheard = Overheard()
+    let callSound = Playback(of: OtherApps.call, removes: true)
     var isCaptioned = false  // what it says now came without its text
     var said = ""  // the last thing Claude said
     var saidAt = Date.distantPast
@@ -27,7 +28,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var spokeAt = Date.distantPast
     var quietAt = Date.distantPast  // the last moment nobody spoke
     var clickSince: Date?
-    var clickShown = false
+    var clickShown = false, clickGoneAt: Double?
     var clickTold = false
     var recordedAt = Date.distantPast
     var wasBusy = false
@@ -52,11 +53,20 @@ final class Controller: NSObject, NSApplicationDelegate {
     var wasSilent = false  // when it began to talk the last time
     var isLate = false  // the call started after the work did, and knows nothing of it
     var wasOff = true
+    var relayed: Relay?, callsForRelayAt: Double?, laterRelays: [Relay] = []  // what Claude has to tell you for the app
+    var noteAtWork = false  // the session only answers such a note, so what it writes is no result
+    var relaySpeech = -1.0, needsOwnVoice = false
+    var isLocked = false, lockedOutAt: Double?
+    var callsAgainUntil = 0.0  // you called just when it was gone
+    var finished: [String] = [], hasTurned = false  // results of the requests before this one
+    var noteEnds: (text: String, isOver: () -> Bool)?  // when a note is not true any more
 
     // Questions
     static let patience = 3.0  // seconds for the call to begin. Measured: it takes about one
     var askedAt: Double?
     var hasSpoken = false  // about the question that waits now
+    var restartsSoon = false, startsFresh = false, pausesSoon: Bool?  // what Claude changed itself
+    var systemAsks = false, systemNote: String?, systemUnsaid: String?  // a window of macOS itself
 
     // Surroundings
     var echoes = (speaker: UInt32(0), count: 0)
@@ -70,56 +80,93 @@ final class Controller: NSObject, NSApplicationDelegate {
     var spokeEarly = false
 
     // Hearing
-    var turnedAt = Date.distantPast
+    var turnedAt = 0.0
+
+    // The app around it
+    lazy var appWindow = AppWindow(model: Model(app: self))
+    var hasBegun = false
+    var pausedUntil: Date?
+    var language = "", wake = ""
+    var languageNote: String? { didSet { appWindow.model.objectWillChange.send() } }
+    var hasCaptions = false
 
     func applicationDidFinishLaunching(_: Notification) {
-        do { try permissions.start() } catch { log("already running"); return NSApp.terminate(nil) }
+        do { try permissions.start() } catch {
+            if case HookServer.Problem.running = error { log("already running") } else {
+                let alert = NSAlert()
+                (alert.messageText, alert.informativeText) = ("Claude Voice cannot start", "It cannot write into its folder: \(Settings.folder.path)")
+                NSApp.activate()
+                alert.runModal()
+            }
+            return NSApp.terminate(nil)
+        }
+        connect()
+        if settings.isSetUp { return begin() }
+        useShortcuts()
+        keys.set(.talk, on: true)  // so that it is not dead when somebody closes the setup
+        appWindow.showSetup()
+    }
+
+    private func connect() {
         permissions.onChange = { [weak self] in self?.askPermission() }
+        permissions.isLocked = { [weak self] in self.map { $0.isLocked && !$0.settings.whileLocked } ?? false }
+        permissions.onLocked = { [weak self] in self?.lockedOutAt = self?.now; self?.log("the Mac is locked, so nobody can say yes") }
+        permissions.isWide = { [weak self] in self?.settings.permissions != "manual" }
+        permissions.onOption = { [weak self] words, answer in self?.option(words, answer: answer) }
         popup.press = { [weak self] in self?.press($0) }
         popup.talk = { [weak self] in self?.log("clicked"); self?.called() }
         session.onSaid = { [weak self] byClaude, text in MainActor.assumeIsolated { self?.heard(byClaude, text) } }
         session.onReport = { [weak self] text in MainActor.assumeIsolated { self?.wrote(text) } }
         session.onJob = { [weak self] in MainActor.assumeIsolated { self?.gotJob() } }
+        session.onTurn = { [weak self] in MainActor.assumeIsolated { self?.hasTurned = true } }
+        session.onCut = { [weak self] in MainActor.assumeIsolated { self?.wasCut() } }
         session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text, hasMore: true) } }
         microphone.onCall = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() } }
-        microphone.onAlmost = { [weak self] looks, own in MainActor.assumeIsolated { self?.log("maybe its name: \(looks) looks, in its own words \(own)") } }
+        microphone.onRefused = { [weak self] sure in MainActor.assumeIsolated { self?.log("like its name, but it was not: \((sure * 100).rounded().formatted())%") } }
         microphone.onLevel = { [weak self] level in MainActor.assumeIsolated { self?.popup.trail.hear(Double(level)) } }
-        microphone.onSound = { [weak self] sound, likeness in DispatchQueue.main.async { MainActor.assumeIsolated { self?.listener.hear(sound, likeness) } } }
+        microphone.onSound = { [weak self] sound, likeness in DispatchQueue.main.async { MainActor.assumeIsolated { self?.listener.hear(sound, likeness); self?.overheard.hear(sound) } } }
+        overheard.onLost = { [weak self] in self?.log("not written by the call: \($0)") }
+        microphone.voice = callSound
+        callSound.onSound = { [weak self] sound in DispatchQueue.main.async { MainActor.assumeIsolated { self?.captions.hear(sound) } } }
         listener.onPlayed = { [weak self] in self?.log("not from you: \($0)") }
+        menuBar.openSettings = { [weak self] in self?.appWindow.showSettings() }
+    }
+
+    /// Everything that listens and works. In the setup it only starts once all is allowed.
+    func begin() {
+        guard !hasBegun else { return }
+        hasBegun = true
         session.start()
         menuBar.isPaused = false
-        menuBar.switches = [Login.toggle { [weak self] in self?.tell($0) }] + Access.switches(settings) { [weak self] in self?.session.restart(); if self?.settings.hasFullAccess == true { self?.window.show() } }
+        menuBar.switches = [pauseSwitch, Login.toggle { [weak self] in self?.tell($0) }] + Access.switches(settings) { [weak self] in self?.accessChanged() }
         useSettings()
         keys.set(.talk, on: true)
         repeating(0.05) { $0.tick() }
         repeating(1) { controller in
-            if controller.settings.reload() { controller.useSettings() }
+            if controller.settings.reload() { controller.useSettings(); controller.appWindow.model.objectWillChange.send() }
+            if let news = controller.settings.news { controller.settings.news = nil; controller.tell(news) }
             OtherApps.look()
             controller.microphone.playback.follow()
             controller.callSound.follow()
             controller.microphone.check()
+            controller.checkLock()
             controller.checkOtherApps()
             controller.checkMicrophone()
             controller.checkSpeaker()
+            controller.checkSystemQuestion()
         }
         Task {
             if await !microphone.start() { tell("Turn on the microphone for Claude Voice in System Settings") }
-            if !microphone.hasNet { tell("There is no trained name yet. Use the shortcut") }
+            if !microphone.hasNet, settings.isSetUp { tell("It does not know your voice yet. Learn it in the settings, or use the shortcut") }
         }
-        microphone.voice = callSound
-        callSound.onSound = { [weak self] sound in DispatchQueue.main.async { MainActor.assumeIsolated { self?.captions.hear(sound) } } }
-        Task { do { try await captions.start() } catch { log("captions are off: \(error)") } }
-        Task { do { try await listener.start() } catch { log("spoken listener are off: \(error)") } }
+        startDictations()
+        checkUpdates()
     }
 
-    /// What can change while the app runs.
-    func useSettings() {
-        flow.wait = settings.listenSeconds
-        let problems = keys.use(settings.shortcuts)
-        popup.keys = [.dismiss: keys.shortcuts[.dismiss]?.label, .stop: keys.shortcuts[.stop]?.label].compactMapValues { $0 }
-        menuBar.shortcut = keys.shortcuts[.talk]?.label
-        log("shortcuts: " + HotKeys.Key.allCases.map { "\($0.name) \(keys.shortcuts[$0]?.label ?? "off")" }.joined(separator: ", "))
-        if !problems.isEmpty { tell(problems.joined(separator: ". ")) } else if note?.hasPrefix("The shortcut") == true { note = nil }
+    /// Opened once more, for example from the Applications folder.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if settings.isSetUp { appWindow.showSettings() } else { appWindow.showSetup(at: appWindow.model.step) }
+        return false
     }
 
     func applicationWillTerminate(_: Notification) {
@@ -135,14 +182,17 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     func tick() {
         let state = session.state, tickedAt = now
+        if let ends = noteEnds, note != ends.text || ends.isOver() { if note == ends.text { note = nil }; noteEnds = nil }
+        if now < callsAgainUntil, state.isReady { callsAgainUntil = 0; log("it is ready again, so the call comes"); called() }
+        if hasBegun, appWindow.model.learning == .listening, flow.isOpen { act(flow.close()) }  // you talk to the page, and not to Claude
         if state.talk == .speaking || listener.isSpeaking { spokeAt = .now } else { quietAt = .now }
         if state.talk == .speaking {
             if -callSpokeAt.timeIntervalSinceNow > 0.3 { startedTalking = tickedAt; log("Claude talks") }
-            if -callSpokeAt.timeIntervalSinceNow > 1.2 { isCaptioned = false; captions.begin() }  // a shorter pause belongs to it
+            if -callSpokeAt.timeIntervalSinceNow > 1.2 { isCaptioned = false; if settings.hasLiveWords { captions.begin() } }  // a shorter pause belongs to it
             if -callSpokeAt.timeIntervalSinceNow > 0.5, -saidAt.timeIntervalSinceNow > 1.5 { said = "" }  // the words come a bit later
             callSpokeAt = .now
             if !flow.isSilent { (popup.isFollowing, popup.hasSpoken) = (true, false) }  // else you called it, and want to talk
-            if said.isEmpty, now - startedTalking > 1.8, !captions.text.isEmpty, !isCaptioned {
+            if settings.hasLiveWords, said.isEmpty, now - startedTalking > 1.8, !captions.text.isEmpty, !isCaptioned {
                 isCaptioned = true  // usually its text is there by then
                 log("captions")
             }
@@ -154,6 +204,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         job.update(isWorking: state.isWorking, talkStart: startedTalking, talkEnd: talkedAt, at: now)
         if job.isOpen, flow.isOpen, calledAt < jobAt, !isVoice, state.talk != .speaking { act(flow.close()) }  // from now on only its name
         act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, hasJob: job.isOpen, at: now))
+        if state.talk == .speaking { silencer.follow() }
         silencer.isOn = (flow.isSilent || listener.isSpeaking) && state.talk != .off  // never two voices
         microphone.isTalkedOver = state.talk == .speaking && !silencer.isOn
         if startedTalking == tickedAt { wasSilent = flow.isSilent }
@@ -164,7 +215,9 @@ final class Controller: NSObject, NSApplicationDelegate {
         if wasOff, state.talk != .off { isLate = state.isWorking } else if !wasBusy, state.isWorking { isLate = false }
         (wasBusy, wasOff) = (state.isWorking, state.talk == .off)
         checkUntold(state)
+        checkRelay(state)
         checkClick(state)
+        checkSoon(state)
         draw(state)
     }
 
@@ -175,7 +228,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             case .startCall: session.startCall()
             case .hangUp: session.hangUp()
             case .chime: Chime.play(); (popup.isFollowing, popup.hasSpoken) = (false, false)
-            case .failed: session.hangUp(); tell("The call did not start. Say \u{201C}Claude\u{201D} to try again")
+            case .failed: session.hangUp(); tell(session.state.refusal ?? "The call did not start. Say \u{201C}\(settings.call)\u{201D} to try again")
             case .openEars, .closeEars: break  // keepEars does it, and repeats it if a key press got lost
             }
         }
@@ -184,23 +237,28 @@ final class Controller: NSObject, NSApplicationDelegate {
     /// Mutes the call unless it may listen.
     func keepEars() {
         let state = session.state
-        guard state.talk != .off, state.talk != .connecting else { return popup.hears = listener.isListening }
+        guard state.talk != .off, state.talk != .connecting else { overheard.listen(false); return popup.hears = listener.isListening }
         let open = flow.isOpen && askedAt == nil && !listener.isSpeaking
         popup.hears = !state.isMuted && open || listener.isListening
-        guard state.isMuted == open, -turnedAt.timeIntervalSinceNow > 0.4 else { return }
-        turnedAt = .now
+        overheard.listen(open)
+        guard state.isMuted == open, now - turnedAt > 0.4 else { return }
+        turnedAt = now
         session.setMuted(!open)
+    }
+
+    private func obey(_ command: Command) {
+        if command == .stop { stopEverything() } else { dismiss(spoken: true) }
     }
 
     func heard(_ byClaude: Bool, _ text: String) {
         log("\(byClaude ? "Claude" : "You"): \(text)")
         guard byClaude else {
             popup.yours = text
-            switch Command(text) {
-            case .dismiss: return dismiss(spoken: true)
-            case .stop: return stopEverything()
-            case nil: break
-            }
+            overheard.saidAt = .now
+            if let command = Command(text) { overheard.begin(); return obey(command) }
+            if Overheard.isDoubtful(text) {
+                Task { if let command = await overheard.command() { log("it was: \(command)"); obey(command) } }
+            } else { overheard.begin() }
             guard flow.isEcho(text) else { return }
             log("it heard itself")
             echoes.count += 1

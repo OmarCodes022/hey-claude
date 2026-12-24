@@ -37,6 +37,8 @@ extension Controller {
 
     func gotJob() {
         log("got a job")
+        if hasTurned, !report.isEmpty, !noteAtWork, !session.state.hasAgents { finished.append(report); report = "" }  // that was the result of the one before
+        hasTurned = false
         (jobAt, hidesWork) = (now, false)
         job.start(at: now)
     }
@@ -57,6 +59,7 @@ extension Controller {
 
     /// Hovering shows all of it. Its own text is better than ours, once it is there.
     var spoken: String {
+        guard settings.hasLiveWords else { return "" }
         guard isCaptioned else { return said }
         return !popup.isExpanded ? captions.text : said.isEmpty ? captions.all : said
     }
