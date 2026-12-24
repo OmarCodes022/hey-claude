@@ -6,6 +6,7 @@ import SwiftUI
 final class MenuBar: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let listen: () -> Void, showClaude: () -> Void
+    var openSettings: () -> Void = {}
 
     init(listen: @escaping () -> Void, showClaude: @escaping () -> Void) {
         (self.listen, self.showClaude) = (listen, showClaude)
@@ -40,6 +41,9 @@ final class MenuBar: NSObject {
         let window = NSMenuItem(title: "Show Claude\u{2019}s screen", action: #selector(show), keyEquivalent: "")
         window.target = self
         menu.addItem(window)
+        let settings = NSMenuItem(title: "Settings\u{2026}", action: #selector(open), keyEquivalent: "")
+        settings.target = self
+        menu.addItem(settings)
         menu.addItem(.separator())
         for (index, option) in switches.enumerated() {
             let entry = NSMenuItem(title: option.title, action: #selector(turn), keyEquivalent: "")
@@ -56,4 +60,5 @@ final class MenuBar: NSObject {
     @objc private func talk() { listen() }
     @objc private func turn(_ entry: NSMenuItem) { switches[entry.tag].turn() }
     @objc private func show() { showClaude() }
+    @objc private func open() { openSettings() }
 }
