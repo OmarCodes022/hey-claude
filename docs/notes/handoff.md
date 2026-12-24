@@ -37,6 +37,41 @@ Written on 23 December 2026. Read this first, then `docs/guide.md` and `voice/RE
 **read it first when something felt wrong.** `claude` points to `claude-shown.sh`, which shares the hidden session with the
 Claude app as "Voice (hidden session)", because the user wants to watch it for now. Remove that key to hide it.
 
+## Since 24 December
+
+Built and tested on `feat/app-settings`:
+
+- **The app has a window:** setup, settings, learning a voice, updates, a report, removing everything. The first page has the voice
+  mark. The burst stays in the pop-up and the menu bar.
+- **Claude's own voice comes first, always.** `Relay` writes a note into the chat, the session answers it, and the voice of the call
+  says it: 9 seconds in a call, 16 when it has to start one. The Mac's voice only follows after 30 seconds, or where a note cannot
+  be typed: a list on Claude's screen, a permission without a call, and the two risky settings.
+- **A covered call is not over.** While Claude uses the Mac, its status line can disappear. `Steady` keeps the call for as long as Claude
+  Code has the microphone.
+- **After an interruption, the next answer counts.** It stayed muted before, with open ears, and the call then talked with itself. That
+  is also where text in other languages came from.
+- **One language.** Claude Code's `language` does not change the call. The sentence in `Briefing.voice` does.
+- **The name:** the small net asks less, and `Checker` has to agree. It is measured in `state/dev/wake`. Its layers are Google's speech
+  embedding (Apache 2.0), taken from openWakeWord, whose own models are not for commercial use. Settle that before going public.
+- **Claude knows what it is** (`Briefing.session`), takes the shortest way, and remembers it. Measured in `state/dev/how`: a job in an app
+  takes half as long the second time. Do not name single apps there: everybody has others.
+- **Quiet for notifiers:** `Notifiers` finds hooks that ping, and puts `if [ -z "$CLAUDE_VOICE" ]` in front of them in Claude Code's settings,
+  for every user. Hooks that can decide something always run. Removing the app takes it out again, letter by letter.
+- **The same for everybody.** Nothing is trained or edited by hand any more. `EarOver` replaced `claude-over.bin`: the usual net and the checker,
+  with Claude's voice taken out. Measured in `state/dev/overcheck`: a new voice, learned from ten recordings, is found as often as the one of the
+  user before.
+- **"Hey Claude"** uses the same net, and a checker that learned from ten recordings that the "Hey" has to be there: the app cuts "Claude" out of
+  them, and teaches it as wrong. It also learns them with a short pause, as in "Hey, Claude". Measured with 36 computer voices, 25 of them with an
+  accent, in `state/dev/review2/sound`: about as good as "Claude" for native voices, weaker for some strong accents, when said very fast, or
+  over talk. No real person was measured with it yet.
+- **How much a yes covers** follows "Before changes": more of the same with "Claude decides", only that one with "Ask me" (`Step`).
+- **While the Mac is locked**, a yes does not count, unless working while locked is on. Claude says so, and goes on after the unlocking.
+- macOS' own permission windows cannot be answered by the app, on purpose. Claude only tells you about them.
+- **A yes is only a yes** when every word of it is one ("okay, let me think" is not), and it only covers what was asked aloud. What comes
+  later gets a question of its own.
+- **Claude's window for a question** has the look of the app, comes by itself, and closes 1.2 seconds after the last question.
+- Three reviews of flow, sound and settings are in `state/dev/review`, with the tests that proved about 40 bugs. All of those are fixed.
+
 ## Working on it
 
     voice/tests/run.sh          # 1 minute, no sound
@@ -57,9 +92,8 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 - The last fixes, live: Dismiss closes at once under the mouse and silences a late reply, and the full 4 seconds after a pause
   (the pause was measured once in a test: exactly 4.0).
 - Clicks, hovering, the ripple, and pressing the shortcuts. No tool here can do that.
-- Voices: Claude's voice announces both kinds of permissions, our own ears take the yes or no. The Mac's voice speaks only when
-  there is no call, or when the call started after the work did, because such a call never tells its result. While a call can
-  tell something, the Mac stays silent, even if Claude is late. The user finds two voices in one conversation confusing.
+- Voices: Claude's voice announces both kinds of permissions, our own ears take the yes or no. The Mac's voice is only the backup, see
+  above. While a call can tell something, the Mac stays silent, even if Claude is late. The user finds two voices in one conversation confusing.
 - The hidden screen is often read half drawn. Without `Steady` the app then believed that the call or the work was over.
 - An answer from a video: 8 of 8 right with a real call open, with the test program in `state/dev/played/`. In the whole app only
   an earlier version was tested, which missed some. The last version still needs that test, with the Mac unlocked.
@@ -75,10 +109,8 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 
 ## Known weak spots
 
-- The name while Claude talks has a detector of its own, `claude-over.bin`, made in `state/training/talk/`. On recordings of the
-  user it was not trained on, mixed with Claude's real voice from the Echo: 40 of 40 when as loud as Claude, 38 of 40 at half, and
-  1 false stop in 349 seconds. Live, at the microphone: found at full volume and at a third, missed at an eighth. The log
-  says "maybe its name" when it was close: read that first when the user could not interrupt.
+- A name at a tenth of the volume, while Claude talks, is at the limit: live it was found in some tries and missed in others. Coughs still stop
+  Claude now and then, about 3 times in 16 minutes full of them.
 - The call itself answers 0.6 seconds after a sentence that sounds complete, and about 3 seconds in the middle of one. A briefing
   does not change that (measured with `state/dev/test_pauses.py`). The user feels rushed by it.
 - The text of what it says comes about 2 seconds after it starts. But when the voice looks something up itself, Claude Code gives no
@@ -97,7 +129,7 @@ The user decided this on 23 December 2026. Decide first, then draw, then build. 
 2. An install script that checks, builds, installs, and brings up each permission. `install.sh`, tested in a separate folder with
    stand-ins: nothing installed, not signed in, an API key, an old version, install, update, remove. Not tested on a clean Mac.
 3. A detector for the name that knows everybody. In the app, people then add their own voice with about ten recordings.
-4. The app: a guided setup and settings. The user marks what goes in on a page: https://claude.ai/artifact/HPxpxmPwc8ZZAsVp8N2FPd
+4. The app: a guided setup and settings. Built, not merged yet.
 5. A clean Mac, played by a second user account. Before or after the app.
 6. Public: another name, because Anthropic does not allow its names in products, an Apple certificate, and a fresh repository
    without the personal traces in the history. The user checks Anthropic's rules.
