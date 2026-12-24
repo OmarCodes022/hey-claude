@@ -1,0 +1,233 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var model: Model
+    static let pages = [("gearshape", "General"), ("mic", "Listening"), ("speaker.wave.2", "Sound and language"), ("capsule", "Pop-up"), ("sparkles", "Claude"), ("questionmark.circle", "Help")]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Self.pages.indices, id: \.self) { index in
+                    Button { model.stopWaiting(); model.page = index } label: {
+                        HStack(spacing: 9) {
+                            Image(systemName: Self.pages[index].0).font(.system(size: 13, weight: .medium)).foregroundStyle(index == model.page ? .white : orange).frame(width: 18)
+                            Text(Self.pages[index].1).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(index == model.page ? 1 : 0.8)).fixedSize()
+                        }
+                        .padding(.horizontal, 9).frame(width: 170, height: 30, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 7).fill(index == model.page ? orange.opacity(0.85) : .white.opacity(0.001)))
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(index == model.page ? .isSelected : [])
+                }
+                Spacer()
+            }
+            .padding(10).padding(.top, 34).frame(maxHeight: .infinity).background(.black.opacity(0.22))
+            VStack(alignment: .leading, spacing: 13) {
+                Text(Self.pages[model.page].1).font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.95))
+                page
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+        }
+        .ignoresSafeArea()
+    }
+
+    @ViewBuilder private var page: some View {
+        switch model.page {
+        case 0: GeneralPage(model: model)
+        case 1: ListeningPage(model: model)
+        case 2: SoundPage(model: model)
+        case 3: PopupPage(model: model)
+        case 4: ClaudePage(model: model)
+        default: HelpPage(model: model)
+        }
+    }
+}
+
+private struct GeneralPage: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        Card {
+            Row(title: "Start at login") { LoginFlip(model: model) }
+            Line()
+            Row(title: "Tell me about updates", detail: "It asks GitHub once a day. You decide when to install") {
+                Flip(isOn: model.settings.tellsUpdates) { model.set("tells_updates", !model.settings.tellsUpdates) }
+            }
+        }
+        Card {
+            key(.talk, "Talk", "Click a shortcut, then press the new one")
+            Line()
+            key(.dismiss, "Dismiss", "Only works while it listens or talks")
+            Line()
+            key(.stop, "Stop", "Only works while there is something to stop")
+        }
+        if !model.problem.isEmpty { Text(model.problem).font(.system(size: 12, weight: .medium)).foregroundStyle(orange) }
+        Card {
+            Row(title: "Pause for an hour", detail: model.app.pausedUntil.map { "Paused until \($0.formatted(date: .omitted, time: .shortened))" } ?? "It hears nothing, not even its name. Also in the menu") {
+                Push(title: model.app.pausedUntil == nil ? "Pause" : "Go on") { model.app.pause(model.app.pausedUntil == nil); model.objectWillChange.send() }
+            }
+        }
+    }
+
+    private func key(_ key: HotKeys.Key, _ title: String, _ detail: String) -> some View {
+        Row(title: title, detail: model.waitsFor == key ? "Press it now. Delete turns it off" : detail) {
+            KeyField(label: model.label(key), isWaiting: model.waitsFor == key) { model.wait(for: key) }
+        }
+    }
+}
+
+struct LoginFlip: View {
+    @ObservedObject var model: Model
+    @State private var isOn = SMAppService.mainApp.status == .enabled
+    var body: some View {
+        Flip(isOn: isOn) {
+            Login.toggle { model.app.tell($0) }.turn()
+            isOn = SMAppService.mainApp.status == .enabled
+        }
+    }
+}
+
+private struct ListeningPage: View {
+    @ObservedObject var model: Model
+    /// The usual ones, and the one somebody asked for by voice.
+    private var seconds: [Double] { Set([0, 2, 3, 4, 6, 8, 10, model.settings.listenSeconds]).sorted() }
+    var body: some View {
+        Card {
+            Row(title: "Microphone", detail: "For the whole Mac, because Claude uses that one") {
+                HStack(spacing: 11) {
+                    Meter(level: model.level)
+                    Picker(options: model.microphones, value: model.microphone) { model.use(microphone: $0) }
+                }
+            }
+            Line()
+            Row(title: "Its name", detail: model.settings.knowsLongName ? "The longer one is safer" : "The longer one is safer. You say it ten times first") {
+                Choice(options: [("claude", "Claude"), ("hey-claude", "Hey Claude")], value: model.settings.wake) { model.call(it: $0) }
+            }
+        }
+        Card {
+            Row(title: "How easily it wakes up", detail: "Say its name. Green has to pass the dot") {
+                Slide(value: model.easily, level: model.heardAt) { model.set("wakes_easily", abs($0 - 0.5) < 0.04 ? nil : ($0 * 100).rounded() / 100) }
+            }
+            Line()
+            Row(title: "Your voice", detail: model.learnedOn) { Push(title: model.app.microphone.hasNet ? "Learn again" : "Learn it") { model.app.appWindow.showLearning(long: model.settings.isLongName) } }
+        }
+        Card {
+            Row(title: "Listens for", detail: "After its name, and after its answer") {
+                Picker(options: seconds.map { ($0.formatted(), $0 == 0 ? "Only after its name" : "\($0.formatted()) seconds") }, value: model.settings.listenSeconds.formatted()) { model.set("listen_seconds", Double($0)) }
+            }
+        }
+    }
+}
+
+private struct SoundPage: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        Card {
+            Row(title: "Sound when it listens") {
+                HStack(spacing: 12) {
+                    if model.settings.sound > 0 {
+                        Slide(value: model.settings.sound, width: 110) { model.set("sound", max(0.1, ($0 * 20).rounded() / 20)) }
+                        Push(title: "Play") { Chime.play() }
+                    }
+                    Flip(isOn: model.settings.sound > 0) { model.set("sound", model.settings.sound > 0 ? 0 : nil) }
+                }
+            }
+        }
+        Card {
+            Row(title: "Language", detail: model.app.languageNote ?? "The one language you and Claude speak") {
+                Picker(options: Words.all.map { ($0.code, $0.name) }, value: model.settings.language) { model.set("language", $0, restart: true) }
+            }
+        }
+    }
+}
+
+private struct PopupPage: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        Card {
+            HStack(spacing: 26) { place("Bottom", false); place("Top", true) }.padding(.vertical, 16).frame(maxWidth: .infinity)
+            Line()
+            Row(title: "Screen") {
+                Picker(options: [("", "Where the mouse is")] + NSScreen.screens.map { ($0.localizedName, $0.localizedName) }, value: model.settings.popupScreen ?? "") { model.set("popup_screen", $0.isEmpty ? nil : $0) }
+            }
+        }
+        Card {
+            Row(title: "Live words", detail: "Shows what Claude says, as it talks") { Flip(isOn: model.settings.hasLiveWords) { model.set("live_words", !model.settings.hasLiveWords) } }
+        }
+    }
+
+    private func place(_ title: String, _ isTop: Bool) -> some View {
+        let isOn = model.settings.isPopupAtTop == isTop
+        return Button { model.set("popup_at_top", isTop) } label: {
+            VStack(spacing: 7) {
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(LinearGradient(colors: [Color(red: 0.2, green: 0.24, blue: 0.42), Color(red: 0.72, green: 0.48, blue: 0.48)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 132, height: 82)
+                    .overlay(alignment: isTop ? .top : .bottom) { Capsule().fill(.black.opacity(0.85)).frame(width: 46, height: 11).padding(8) }
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(isOn ? orange : .white.opacity(0.2), lineWidth: isOn ? 2.5 : 1))
+                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(isOn ? 1 : 0.6))
+            }
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+private struct ClaudePage: View {
+    @ObservedObject var model: Model
+    private static let asks = ["manual": "Each yes covers only that", "auto": "Rarely asks. A yes covers more of the same, for that job", "bypassPermissions": "It does everything without a question"]
+    var body: some View {
+        Card {
+            Row(title: "Before changes", detail: Self.asks[model.settings.permissions] ?? "") {
+                Choice(options: [("manual", "Ask me"), ("auto", "Claude decides"), ("bypassPermissions", "Never ask")], value: model.settings.permissions) { model.ask($0) }
+            }
+            Line()
+            Row(title: "Work while the Mac is locked", detail: "Anyone near your Mac could give it work") { Flip(isOn: model.settings.whileLocked) { model.work(whileLocked: !model.settings.whileLocked) } }
+        }
+        Card {
+            Row(title: "Which Claude") { Picker(options: Model.models, value: model.model) { if $0 != model.model { model.set("model", $0, restart: true) } } }
+            Line()
+            Row(title: "How long it thinks", detail: "Longer is smarter, and slower") {
+                Choice(options: [("low", "Short"), ("medium", "Medium"), ("high", "Long")], value: model.settings.effort) { if $0 != model.settings.effort { model.set("effort", $0, restart: true) } }
+            }
+            Line()
+            Row(title: "Works in", detail: model.settings.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~")) { Push(title: "Change") { model.chooseFolder() } }
+            Line()
+            Row(title: "Keep other pings quiet", detail: Notifiers.note) { Flip(isOn: model.settings.quietsOthers) { model.set("quiet_others", !model.settings.quietsOthers, restart: true) } }
+            Line()
+            Row(title: "Show in the Claude app") { Flip(isOn: model.settings.showsSession) { model.set("show_in_app", !model.settings.showsSession, restart: true) } }
+        }
+        Card { Row(title: "Start fresh", detail: "Claude forgets your earlier talks") { Push(title: "Start fresh") { model.startFresh() } } }
+        Text("A change here starts Claude again. Work that is running then ends.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5))
+    }
+}
+
+private struct HelpPage: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        if let report = model.report {
+            Card { ScrollView { Text(report).font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.85)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12) }.frame(height: 340) }
+            HStack {
+                Push(title: "Copy", kind: .main) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(report, forType: .string) }
+                Push(title: "Close") { model.report = nil }
+            }
+        } else {
+            Card {
+                Row(title: "Something went wrong?", detail: "Collects what is needed to find it, without what you said. You see all of it first") { Push(title: "Show me", kind: .main) { model.makeReport() } }
+                Line()
+                Row(title: "Check everything again", detail: "Runs the setup once more") { Push(title: "Check") { model.app.appWindow.showSetup(at: 1) } }
+                Line()
+                Row(title: "Claude\u{2019}s own screen", detail: "The hidden window it works in") { Push(title: "Open") { model.app.window.show() } }
+            }
+            Card {
+                Row(title: "Version \(Updates.version)", detail: model.update) {
+                    HStack {
+                        if model.update.hasSuffix("is there") { Push(title: "Open the page", kind: .main) { NSWorkspace.shared.open(Updates.page) } }
+                        Push(title: "Look for updates") { model.lookForUpdates() }
+                    }
+                }
+            }
+            Card { Row(title: "Remove everything", detail: "The app, its settings and your voice go to the Trash") { Push(title: "Remove", kind: .danger) { model.removeEverything() } } }
+        }
+    }
+}
