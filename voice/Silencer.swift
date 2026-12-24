@@ -14,7 +14,12 @@ final class Silencer {
         }
     }
 
+    private var triedAt = Date.distantPast
+    /// When it was switched on before the call made a sound, there was nothing to silence yet.
+    func follow() { if isOn, callback == nil, -triedAt.timeIntervalSinceNow > 0.3 { start() } }
+
     private func start() {
+        triedAt = .now
         OtherApps.look()
         let voices = OtherApps.voices()
         guard !voices.isEmpty, let speaker = Speaker.id(Speaker.ofCall) else { return }

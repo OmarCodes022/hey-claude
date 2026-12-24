@@ -8,8 +8,15 @@ enum OtherApps {
     private static let ownCall = "com.anthropic.claude-code"  // the voice call in our session
     private static let players = ["music", "podcasts", "tv", "quicktimeplayer", "safari", "webkit"]
 
-    private struct App { let id: AudioObjectID, name: String, records: Bool, plays: Bool }
+    private struct App { let id: AudioObjectID, name: String, pid: pid_t, records: Bool, plays: Bool }
     private static var apps: [App] = []
+
+    /// The terminal with our Claude. macOS does not always say the name of what runs in it, and then its call would look like another app.
+    static var terminal: pid_t = 0
+    private static func program(_ pid: pid_t) -> String {
+        var name = [CChar](repeating: 0, count: 256)
+        return proc_name(pid, &name, 256) > 0 ? String(cString: name) : String(pid)
+    }
 
     /// Call this once a second. Asking macOS is slow, so all the questions below share one look.
     static func look() {
@@ -19,7 +26,7 @@ enum OtherApps {
             let plays = (value(object, kAudioProcessPropertyIsRunningOutput) ?? UInt32(0)) != 0
             guard records || plays, let pid: pid_t = value(object, kAudioProcessPropertyPID), pid != getpid() else { return nil }
             let name = text(object, kAudioProcessPropertyBundleID)
-            return App(id: object, name: name.isEmpty ? "process \(pid)" : name, records: records, plays: plays)
+            return App(id: object, name: isBelow(pid, terminal) ? ownCall : name.isEmpty ? "process \(program(pid))" : name, pid: pid, records: records, plays: plays)
         }
     }
 
@@ -32,8 +39,29 @@ enum OtherApps {
     /// The voice call itself, while it plays.
     static func voices() -> [AudioObjectID] { apps.filter { $0.plays && $0.name == ownCall }.map(\.id) }
 
+    /// This app, as Core Audio knows it.
+    static func own() -> AudioObjectID? {
+        let all: [AudioObjectID] = list(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList)
+        return all.first { (value($0, kAudioProcessPropertyPID) as pid_t?) == getpid() }
+    }
+
     /// The voice call itself, also while it is quiet.
     static func call() -> [AudioObjectID] { apps.filter { $0.name == ownCall }.map(\.id) }
+
+    /// Whether the Claude in this terminal has the microphone. Another one may be in a call or dictation of its own.
+    static var isCalling: Bool { apps.contains { $0.records && isBelow($0.pid, terminal) } }
+
+    static func isBelow(_ pid: pid_t, _ parent: pid_t) -> Bool {
+        guard parent > 0 else { return false }
+        var pid = pid
+        for _ in 0..<12 where pid > 1 {
+            if pid == parent { return true }
+            var info = proc_bsdinfo()
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return false }
+            pid = pid_t(info.pbi_ppid)
+        }
+        return pid == parent
+    }
 
     /// Of Apple's own programs only some.
     private static func counts(_ app: App, _ apple: [String]) -> Bool {
