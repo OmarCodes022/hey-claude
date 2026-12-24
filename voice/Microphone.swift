@@ -1,59 +1,92 @@
 import AVFoundation
+import os
 
 /// Listens for the name, on this Mac only. Nothing it hears is kept or sent.
 ///
 /// It uses a capture session and not AVAudioEngine, because that one goes silent as soon as a call starts. During a call
 /// the microphone has three channels, and is about 15 times quieter.
 final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
-    private static let sure: Float = 0.75
-    private static let looks = 3  // in a row, because a single one can be wrong
+    /// How easily its name wakes it, from 0 to 1, and 0.5 is what the net was tuned for.
+    var easily = 0.5
+    /// How sure it has to be that it heard the name.
+    var sure: Float { Self.sure(easily, tuned: tuned) }
+    private var tuned = WakeNet.Shape.small.sure
+    static func sure(_ easily: Double, tuned: Float) -> Float {
+        easily <= 0.5 ? tuned + (1 - tuned) * 0.8 * Float(1 - 2 * easily) : tuned - 0.35 * Float(2 * easily - 1)
+    }
+    var onScore: ((Float) -> Void)? { didSet { queue.async { [self, onScore] in scores = onScore } } }  // while somebody looks at it
+    private var scores: ((Float) -> Void)?
     private static let step = 1_280  // samples between two looks, 0.08 seconds
     private static let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: WakeNet.rate, channels: 1, interleaved: false)!
 
     private var session: AVCaptureSession?
     private let queue = DispatchQueue(label: "microphone")
     private var kind = AudioStreamBasicDescription()
-    private let net: WakeNet?
-    private let overNet: WakeNet?  // trained on the name under Claude's own voice
-    private var own: [Int] = []  // for how many looks Claude's own sound was like its name, lately
+    private var net: WakeNet?
+    private var ear: Ear
+    private var over = EarOver()
+    private var isLong = false  // it only answers to "Hey Claude"
     /// What Claude says right now, while it can be heard. Then your name for it is buried under its voice.
     var isTalkedOver = false
     var voice: Playback?
     private var converter: AVAudioConverter?
     private var source: AVAudioFormat?
     private var recent = [Float](repeating: 0, count: WakeNet.samples)
+    private var cleaned = [Float](repeating: 0, count: Ear.samples)  // the same, without Claude's own voice
     private var fresh = 0
-    private var hits = 0
     private var calledAt = Date.distantPast
     private var levels: [Float] = []  // of the last three seconds
     private var gain = Gain()
-    private var loudAt = Date.distantPast
     private var loudFor = 0
 
     /// What other apps play. A name in a video is not a call.
     let playback = Playback()
     var onCall: () -> Void = {}
-    var onAlmost: (_ looks: Int, _ own: Int) -> Void = { _, _ in }  // it could have been the name
+    var onRefused: (Float) -> Void = { _ in }  // it sounded like the name, but the checker was only this sure
     /// likeness: how much the last second is like something another app played. Only while comparing, because it costs power.
     var onSound: (_ sound: AVAudioPCMBuffer, _ likeness: Float?) -> Void = { _, _ in }
     var isComparing = false
     private var likeness: Float?
     var onLevel: (Float) -> Void = { _ in }
-    var hasNet: Bool { net != nil }
+    /// While it learns a voice: gets all sound, and then no name wakes it.
+    var onLearn: (([Float]) -> Void)? { didSet { queue.async { [self, onLearn] in 
+        learns = onLearn
+        forget()  // the last name it learned from is no call
+    } } }
+    /// Only on its queue. What was heard before a pause must not wake it after.
+    private func forget() {
+        (over, fresh) = (EarOver(), 0)
+        ear.forget()
+        recent = [Float](repeating: 0, count: WakeNet.samples)
+        cleaned = [Float](repeating: 0, count: Ear.samples)
+    }
+    private var learns: (([Float]) -> Void)?
+    private(set) var hasNet = false
     /// Somebody is talking, or was a moment ago. Also when it cannot know yet, right after the microphone changed.
-    var isVoice: Bool { isTalking || levels.count < 19 }
-    var isTalking: Bool { -loudAt.timeIntervalSinceNow < 0.7 }
+    var isVoice: Bool { isTalking || heard.withLock(\.isNew) }
+    var isTalking: Bool { -heard.withLock(\.loudAt).timeIntervalSinceNow < 0.7 }
     /// Words, and not only a short sound or the end of what Claude said: half of the last 0.8 seconds were loud.
-    var isSaying: Bool { loud.filter { $0 }.count >= 5 }
+    var isSaying: Bool { heard.withLock(\.isSaying) }
     private var loud: [Bool] = []
+    /// What the rest of the app may read at any time, while the sound goes on coming in.
+    private struct Heard { var loudAt = Date.distantPast, isNew = true, isSaying = false }
+    private let heard = OSAllocatedUnfairLock(initialState: Heard())
 
     /// Its name, when nothing has come out of it for three seconds. A room is never perfectly silent.
     var dead: String? { session != nil && Self.uptime - aliveAt > 3 ? AVCaptureDevice.default(for: .audio)?.localizedName ?? "the microphone" : nil }
     private var aliveAt = uptime
     private static var uptime: Double { ProcessInfo.processInfo.systemUptime }  // stands still while the Mac sleeps
 
-    /// over: may be missing, then the usual one has to do.
-    init(net: URL, over: URL) { (self.net, overNet) = (Self.load(net), Self.load(over)) }
+    init(net: URL, checker: URL, isLong: Bool) {
+        (self.net, ear, self.isLong) = (Self.load(net), Ear(.load(own: checker)), isLong)
+        (hasNet, tuned) = (self.net != nil, (self.net?.shape ?? .small).sure)
+    }
+    /// Another name, or a newer sound of it.
+    func use(net: URL, checker: URL, isLong: Bool) {
+        let new = Self.load(net), newEar = Ear(.load(own: checker))
+        (hasNet, tuned) = (new != nil, (new?.shape ?? .small).sure)
+        queue.async { [self] in (self.net, over, ear, self.isLong) = (new, EarOver(), newEar, isLong) }
+    }
     private static func load(_ file: URL) -> WakeNet? { (try? Data(contentsOf: file)).flatMap { WakeNet($0) } }
 
     func start() async -> Bool {
@@ -77,6 +110,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     private func listen() {
         session?.stopRunning()
         session = nil
+        queue.async { [self] in forget() }
         guard !isPaused, let microphone = AVCaptureDevice.default(for: .audio), let input = try? AVCaptureDeviceInput(device: microphone)
         else { return }
         let new = AVCaptureSession(), output = AVCaptureAudioDataOutput()
@@ -103,6 +137,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         source = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: new.mSampleRate, channels: 1, interleaved: false)
         converter = source.flatMap { AVAudioConverter(from: $0, to: Self.format) }
         (levels, gain) = ([], Gain())  // it is much louder or quieter now
+        heard.withLock { $0.isNew = true }
     }
 
     /// Only the first channel.
@@ -120,31 +155,34 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
 
     private func hear(_ source: AVAudioPCMBuffer) {
         guard let converter, let buffer = Self.convert(source, with: converter, to: Self.format) else { return }
-        recent += UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))
+        let sound = UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))
+        recent += sound
+        ear.hear(sound)
+        if let voice { cleaned = (cleaned + voice.echo.hear(sound)).suffix(Ear.samples) }
         fresh += Int(buffer.frameLength)
         recent.removeFirst(max(0, recent.count - WakeNet.samples))
         guard fresh >= Self.step else { return }
         measure(sqrt(recent.suffix(fresh).reduce(0) { $0 + $1 * $1 } / Float(fresh)))
+        let new = Array(recent.suffix(fresh))
         fresh = 0
+        if let learns { return learns(new) }
         if isComparing { likeness = playback.likeness(of: recent) }
-        if isTalkedOver, let overNet, let voice { return listenOver(voice, with: overNet) }
-        own = []
-        hits = (net?.score(recent) ?? 0) > Self.sure ? hits + 1 : 0
+        if isTalkedOver, let voice, let net, let checker = ear.checker {
+            ear.rest()
+            let isName = over.isName([ear.sound] + (voice.echo.isReady ? [cleaned] : []), own: voice.latest(Ear.samples), net: net, checker: checker,
+                                     certain: isLong ? Checker.certainLong : net.shape.certainOver)
+            if isName, -calledAt.timeIntervalSinceNow > 1.5 { found() }
+            return
+        }
+        over = EarOver()
+        let score = net?.score(recent) ?? 0
+        let shape = net?.shape ?? .small, isName = ear.isName(score, by: shape, sure: sure, certain: Self.sure(easily, tuned: isLong ? Checker.certainLong : shape.certain), isLong: isLong)
+        if let scores { DispatchQueue.main.async { [shown = ear.shown(score)] in scores(shown) } }
+        if let refused = ear.refused { DispatchQueue.main.async { [onRefused] in onRefused(refused) } }
         // Every time and not only once: said over other sound, a name is like that sound at first, and then it is not.
-        guard hits >= Self.looks, -calledAt.timeIntervalSinceNow > 1.5, !playback.isSource(of: recent) else { return }
+        guard isName, -calledAt.timeIntervalSinceNow > 1.5, !playback.isSource(of: recent) else { return }
         found()
     }
-
-    /// While Claude talks. Its own words can sound like its name too, but then they do so in its clean sound as well.
-    private func listenOver(_ voice: Playback, with net: WakeNet) {
-        own = own.suffix(Self.late) + [(voice.latest().map(net.score) ?? 0) > 0.9 ? (own.last ?? 0) + 1 : 0]
-        let before = hits
-        hits = net.score(recent) > 0.99 ? hits + 1 : 0
-        if hits == 0, before > 1, -calledAt.timeIntervalSinceNow > 1.5 { DispatchQueue.main.async { [onAlmost, own] in onAlmost(before, own.max()!) } }
-        guard hits >= 5, -calledAt.timeIntervalSinceNow > 1.5, own.max()! < Self.looks else { return }
-        found()
-    }
-    private static let late = 20  // looks, 1.6 seconds: a wireless speaker plays that much later at most
 
     private func found() {
         calledAt = .now
@@ -157,7 +195,10 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         let above = 20 * log10(levels.last! / levels.min()!)
         loudFor = above > 12 ? loudFor + 1 : 0
         loud = loud.suffix(9) + [above > 12]
-        if loudFor >= 2 { loudAt = .now }
+        heard.withLock { [loudFor, isNew = levels.count < 19, isSaying = loud.filter { $0 }.count >= 5] in
+            if loudFor >= 2 { $0.loudAt = .now }
+            ($0.isNew, $0.isSaying) = (isNew, isSaying)
+        }
         DispatchQueue.main.async { [onLevel] in onLevel(min(1, max(0, (above - 6) / 24))) }
     }
 
