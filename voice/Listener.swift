@@ -4,17 +4,14 @@ import AVFoundation
 /// this Mac.
 @MainActor
 final class Listener: NSObject, AVSpeechSynthesizerDelegate {
-    private nonisolated static let yes: Set = ["yes", "yeah", "yep", "yup", "sure", "okay", "ok", "fine", "allow", "allow it", "go ahead", "do it",
-                                   "approve", "that's fine", "it's fine", "of course", "absolutely"]
-    private nonisolated static let no: Set = ["no", "nope", "nah", "not", "don't", "dont", "never", "stop", "cancel", "deny", "refuse", "wait", "hold"]
-
     private let voice = AVSpeechSynthesizer()
-    private let dictation = Dictation()
+    private var dictation = Dictation()
     private var from = 0.0  // where this turn began, in seconds of sound
     private var onAnswer: ((Bool) -> Void)?
     private(set) var isListening = false
     private var written = "", unsure = ""
-    private var changedAt = Date.distantPast
+    private var turn = 0, isMakingSure = false
+    private var changedAt = Date.distantPast, caughtUpAt = Date.distantPast
     private var endsAt = 0.0  // the last word, in seconds of sound
     private var likeness: [(at: Double, value: Float)] = []  // to what other apps play
     var onPlayed: (String) -> Void = { _ in }  // an answer that came out of the speaker
@@ -23,12 +20,16 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
 
     func start() async throws {
         voice.delegate = self
+        dictation.onWords = { _, _, _, _ in }  // one of another language, that is left behind
+        dictation.close()
+        dictation = Dictation(Words.now.locale)
+        (isListening, onAnswer, from) = (false, nil, 0)
         dictation.onWords = { [weak self] words, isFinal, from, to in
             guard let self, from >= self.from - 0.05 else { return }  // older words are not for this
             endsAt = to
             hear(words, isFinal: isFinal)
         }
-        try await dictation.start(expecting: ["yes", "no", "go ahead", "not now"])
+        try await dictation.start(expecting: Words.now.expected)
     }
 
     func ask(_ question: String, then onAnswer: @escaping (Bool) -> Void) {
@@ -45,6 +46,7 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     private func listen() {
         (written, unsure, from, isListening, likeness) = ("", "", dictation.given, true, [])
         changedAt = .now
+        (turn, isMakingSure) = (turn + 1, false)
     }
 
     private func rest() {
@@ -92,15 +94,41 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
 
     /// Call this often. The answer counts once nothing follows it, since "yes" can go on as "yes, but not that one".
     func check() {
-        guard isListening, let onAnswer, -changedAt.timeIntervalSinceNow > 0.7, let answer = Self.meaning(of: written + unsure) else { return }
+        guard isListening, let onAnswer, !isMakingSure, -changedAt.timeIntervalSinceNow > 0.7 else { return }
+        guard let answer = Self.meaning(of: written + unsure) else {
+            if !unsure.isEmpty, caughtUpAt != changedAt {  // "yes, well" may go on with a no that is not written down yet
+                caughtUpAt = changedAt
+                Task { await dictation.catchUp() }
+            }
+            if !written.isEmpty, unsure.isEmpty, -changedAt.timeIntervalSinceNow > 1.5 { listen() }  // that was talk about something else, so the next words count anew
+            return
+        }
         if Playback.isSource(likeness.filter { (-0.5...0.05).contains($0.at - endsAt) }.map(\.value)) {
             onPlayed(written + unsure)
             rest()
             return listen()
         }
+        if answer { return makeSure() }
         stop()
         onAnswer(answer)
     }
+
+    /// A yes only counts if nothing was said after it that is not written down yet, as in "yes, actually, no".
+    private func makeSure() {
+        let words = Self.letters(of: written + unsure), turn = turn
+        isMakingSure = true
+        Task {
+            await dictation.catchUp()
+            try? await Task.sleep(for: .seconds(0.1))
+            guard turn == self.turn, isListening, let onAnswer else { return }
+            isMakingSure = false
+            guard Self.letters(of: written + unsure) == words else { return }  // check() looks at the new words
+            stop()
+            onAnswer(true)
+        }
+    }
+
+    private static func letters(of text: String) -> String { text.lowercased().filter(\.isLetter) }
 
     /// Only a short, plain answer counts. Anything longer may not be meant for this. A no wins wherever it is: "yeah, no" is
     /// not a yes, and a wrong no costs less than a wrong yes.
@@ -108,8 +136,15 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
         let words = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").filter { $0.isLetter || $0 == " " || $0 == "'" }
             .split(separator: " ").map(String.init).filter { !["claude", "please", "um", "uh", "oh", "hey"].contains($0) }
         guard !words.isEmpty, words.count <= 5 else { return nil }
-        let parts = [words.joined(separator: " "), words.prefix(3).joined(separator: " "), words.prefix(2).joined(separator: " "), words[0]]
-        if words.contains(where: no.contains) { return false }
-        return parts.contains(where: yes.contains) ? true : nil
+        if words.contains(where: Words.now.no.contains) { return false }
+        if text.contains("?") { return nil }  // you ask something yourself
+        // Every word has to be part of a yes: "okay, let me think" is none.
+        var at = 0, isYes = false
+        while at < words.count {
+            if let length = (1...3).reversed().first(where: { at + $0 <= words.count && Words.now.yes.contains(words[at..<at + $0].joined(separator: " ")) }) { (at, isYes) = (at + length, true) }
+            else if Words.now.polite.contains(words[at]) { at += 1 }
+            else { return nil }
+        }
+        return isYes ? true : nil
     }
 }
