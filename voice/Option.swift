@@ -1,0 +1,118 @@
+import AppKit
+
+/// One setting as Claude can see and change it, by its name.
+@MainActor
+struct Option {
+    let name: String, about: String, values: String
+    let now: () -> String
+    /// Gives back what is wrong with it, or nothing.
+    let change: (String) -> String?
+    var restarts = false  // Claude only reads it when it starts
+    var warning: ((String) -> Step?)?  // you have to say yes to it yourself
+
+    static func isOn(_ text: String) -> Bool? { ["on": true, "yes": true, "true": true, "off": false, "no": false, "false": false][text.lowercased()] }
+    static func text(_ isOn: Bool) -> String { isOn ? "on" : "off" }
+}
+
+/// All of them. Only removing the app is left out: that takes a click.
+extension Controller {
+    var options: [Option] {
+        let settings = settings, model = appWindow.model
+        func flip(_ name: String, _ about: String, _ isOn: @escaping () -> Bool, restarts: Bool = false, warning: ((String) -> Step?)? = nil, _ set: @escaping (Bool) -> Void) -> Option {
+            Option(name: name, about: about, values: "on, off", now: { Option.text(isOn()) }, change: { Option.isOn($0).map { set($0); return nil } ?? "on or off" }, restarts: restarts, warning: warning)
+        }
+        func number(_ name: String, _ about: String, _ range: ClosedRange<Double>, isWhole: Bool = false, _ now: @escaping () -> Double) -> Option {
+            Option(name: name, about: about, values: "\(range.lowerBound.formatted()) to \(range.upperBound.formatted())", now: { now().formatted(.number.locale(Locale(identifier: "en_US"))) }, change: {
+                guard $0.allSatisfy({ $0.isNumber || $0 == "." }), let new = Double($0), range.contains(new), !isWhole || new == new.rounded() else { return "a \(isWhole ? "whole " : "")number from \(range.lowerBound.formatted()) to \(range.upperBound.formatted())" }
+                settings.set(name, new)
+                return nil
+            })
+        }
+        func choice(_ name: String, _ about: String, _ all: [String], restarts: Bool = false, _ now: @escaping () -> String) -> Option {
+            Option(name: name, about: about, values: all.joined(separator: ", "), now: now, change: {
+                guard all.contains($0) else { return "one of: \(all.joined(separator: ", "))" }
+                settings.set(name, $0)
+                return nil
+            }, restarts: restarts)
+        }
+        var all = [
+            number("listen_seconds", "how long it listens after its name and after an answer; 0 is only after its name", 0...60, isWhole: true) { settings.listenSeconds },
+            number("wakes_easily", "how easily its name wakes it; more also means more false alarms; 0.5 is usual", 0...1) { settings.easily },
+            number("sound", "how loud the sound is that says it listens; 0 is off", 0...1) { settings.sound },
+            choice("language", "the one language you both speak, also for yes and no, stop and dismiss", Words.all.map(\.code), restarts: true) { settings.language },
+            flip("popup_at_top", "the pop-up is at the top and not at the bottom", { settings.isPopupAtTop }) { settings.set("popup_at_top", $0) },
+            choice("popup_screen", "where the pop-up is; mouse is the screen with the mouse", ["mouse"] + NSScreen.screens.map(\.localizedName)) { settings.popupScreen ?? "mouse" },
+            flip("live_words", "shows the words while Claude talks", { settings.hasLiveWords }) { settings.set("live_words", $0) },
+            flip("tells_updates", "asks GitHub once a day for a new version", { settings.tellsUpdates }) { [weak self] in settings.set("tells_updates", $0); self?.checkUpdates() },
+            flip("quiet_others", "hooks of other tools that ping when Claude Code is done stay quiet in this app; elsewhere they go on", { settings.quietsOthers }, restarts: true) { settings.set("quiet_others", $0) },
+            choice("model", "which Claude works", Model.models.map(\.value), restarts: true) { model.model },
+            choice("effort", "how long it thinks; low is the quickest", ["low", "medium", "high"], restarts: true) { settings.effort },
+            flip("show_in_app", "the hidden session also shows in the Claude app", { settings.showsSession }, restarts: true, warning: { Option.isOn($0) == true ? Step(title: "show this session in the Claude app", detail: "Whoever is signed in there with your account can then follow and steer it") : nil }) { settings.set("show_in_app", $0) },
+        ]
+        all.append(Option(name: "wake", about: "its name; the longer one is safer, and has to be learned first with: open learn_hey_claude", values: "claude, hey-claude", now: { settings.wake }, change: {
+            guard ["claude", "hey-claude"].contains($0) else { return "one of: claude, hey-claude" }
+            guard $0 == "claude" || settings.knowsLongName else { return "learned first. Run: open learn_hey_claude, and tell the user to say it ten times" }
+            settings.set("wake", $0)
+            return nil
+        }, restarts: true))
+        all.append(Option(name: "permissions", about: "how much it asks before changes: manual asks every time, auto lets Claude judge, never does not ask", values: "manual, auto, never",
+            now: { settings.hasFullAccess ? "never" : settings.permissions }, change: {
+                guard let new = ["manual": "manual", "auto": "auto", "never": "bypassPermissions"][$0] else { return "one of: manual, auto, never" }
+                settings.set("permissions", new)
+                return nil
+            }, restarts: true, warning: { value in
+                if value == "never" { return Step(title: "get full access, and never ask you again", detail: "It can then change and delete files, run commands, and send things in your name") }
+                return value == "auto" && settings.permissions == "manual" ? Step(title: "decide myself what to ask you", detail: "Until now you are asked before every change") : nil
+            }))
+        all.append(Option(name: "while_locked", about: "also works while the Mac is locked", values: "on, off", now: { Option.text(settings.whileLocked) },
+            change: { Option.isOn($0).map { settings.whileLocked = $0; return nil } ?? "on or off" }, restarts: true,
+            warning: { Option.isOn($0) == true ? Step(title: "take work while this Mac is locked, from anyone near it", detail: "Anyone near your Mac can then give it work by voice, without your password") : nil }))
+        all.append(Option(name: "folder", about: "where Claude works", values: "a folder that exists", now: { settings.folder }, change: {
+            let path = ($0 as NSString).expandingTildeInPath
+            var isFolder: ObjCBool = false
+            guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return "a folder that exists" }
+            settings.set("folder", path)
+            return nil
+        }, restarts: true))
+        for key in HotKeys.Key.allCases {
+            all.append(Option(name: "shortcut_\(key.name)", about: "the keys for \(key.name)", values: "like \(key.usual), or off", now: { [weak self] in self?.keys.shortcuts[key] == nil ? "off" : settings.shortcuts[key.name].flatMap { Shortcut($0) == nil ? nil : $0 } ?? key.usual }, change: { [weak self] text in
+                if text != "off" {
+                    guard let new = Shortcut(text) else { return "like control+option+c, or off" }
+                    if let other = self?.keys.shortcuts.first(where: { $0.key != key && $0.value == new })?.key { return "another one: that is already the one for \(other.name)" }
+                }
+                settings.set("shortcuts", settings.shortcuts.merging([key.name: text]) { $1 })
+                return nil
+            }))
+        }
+        let microphones = model.microphones
+        all.append(Option(name: "microphone", about: "for the whole Mac", values: microphones.map(\.title).joined(separator: ", "), now: { microphones.first { $0.value == model.microphone }?.title ?? "unknown" }, change: { name in
+            guard let new = microphones.first(where: { $0.title.lowercased() == name.lowercased() }) else { return "one of: \(microphones.map(\.title).joined(separator: ", "))" }
+            model.use(microphone: new.value)
+            return model.microphone == new.value ? nil : "one that macOS accepts"
+        }))
+        let login = Login.toggle { [weak self] in self?.tell($0) }
+        all.append(Option(name: "start_at_login", about: "starts when you log in", values: "on, off", now: { Option.text(login.isOn()) }, change: {
+            guard let new = Option.isOn($0) else { return "on or off" }
+            if new != login.isOn() { login.turn() }
+            return new == login.isOn() ? nil : "allowed in System Settings first, under Login Items"
+        }))
+        all.append(flip("pause", "hears nothing for an hour, not even its name; only a click in the menu ends it earlier", { [weak self] in self?.pausedUntil != nil }) { [weak self] in self?.pausesSoon = $0 })
+        all.append(Option(name: "start_fresh", about: "forgets the earlier talks, this one too", values: "now", now: { "" }, change: { [weak self] in
+            guard $0 == "now" else { return "now" }
+            self?.startsFresh = true
+            return nil
+        }, restarts: true))
+        all.append(Option(name: "open", about: "opens a window: the settings, or the one where it learns the voice", values: "settings, learn_voice, learn_hey_claude", now: { "" }, change: { [weak self] in
+            switch $0 {
+            case "settings": self?.appWindow.showSettings()
+            case "learn_voice": self?.appWindow.showLearning()
+            case "learn_hey_claude":
+                guard self?.microphone.hasNet == true else { return "learn_voice first, because it needs that" }
+                self?.appWindow.showLearning(long: true)
+            default: return "one of: settings, learn_voice, learn_hey_claude"
+            }
+            return nil
+        }))
+        return all
+    }
+}
