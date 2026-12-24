@@ -3,14 +3,24 @@ import Foundation
 /// What you do: its name, a click, a key, or a spoken word.
 extension Controller {
     func called() {
-        guard !microphone.isPaused else { return tell("Another app is using the microphone") }
+        guard hasBegun else { return appWindow.showSetup(at: appWindow.model.step) }
+        if let pausedUntil { return tell("Paused until \(pausedUntil.formatted(date: .omitted, time: .shortened))", until: { [weak self] in self?.pausedUntil == nil }) }
+        guard !microphone.isPaused else { return tell("Another app is using the microphone", until: { [weak self] in self?.microphone.isPaused != true }) }
         if let deafness { return tell(deafness) }
         note = nil
         if askedAt != nil {  // first the question that is waiting
             Chime.play()
             return hasSpoken = true
         }
-        guard session.state.isReady || session.state.talk != .off else { return tell("Claude is still starting") }
+        if session.state.needsClick, session.state.talk == .off {  // you closed its window, and the question is still there
+            Chime.play()
+            return window.showQuestion()
+        }
+        guard session.state.isReady || session.state.talk != .off else {
+            session.retry()
+            callsAgainUntil = now + 20  // it comes as soon as it can
+            return tell("Claude is starting", until: { [weak self] in self?.session.state.isReady != false })
+        }
         listener.stop()
         calledAt = now
         act(flow.update(talk, isBusy: session.state.isWorking, isVoice: false, hasJob: job.isOpen, at: now) + flow.called(at: now))
@@ -44,9 +54,12 @@ extension Controller {
     func dismiss(spoken: Bool = false) {
         note = nil
         if popup.state == .working || job.isOpen { hidesWork = true }
-        if session.state.talk == .connecting { session.hangUp() }
+        if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
+        callsAgainUntil = 0
+        let isTelling = listener.isSpeaking && !listener.isAsking || relayed != nil
+        if isTelling { listener.stop(); dropRelay() }
         // It may still say something about what came before. But not to hear a result would be as if the work had stopped.
-        act(flow.dismiss(at: now, for: untold.isEmpty && (spoken || flow.isOpen || session.state.isWorking) ? 4 : 0))
+        act(flow.dismiss(at: now, for: untold.isEmpty && (isTelling || spoken || flow.isOpen || session.state.isWorking) ? (isTelling ? 12 : 4) : 0))
         dismissedAt = now
         popup.dismiss()
     }
@@ -54,12 +67,25 @@ extension Controller {
     /// Ends the work, the talking and the questions.
     func stopEverything() {
         listener.stop()
-        (note, report, untold) = (nil, "", "")
+        (note, report, untold, finished, callsAgainUntil) = (nil, "", "", [], 0)
+        if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
+        dropRelay()
+        (noteAtWork, laterRelays) = (false, [])
         job.drop()
-        if !permissions.waiting.isEmpty { permissions.answer(false) }
+        if !permissions.waiting.isEmpty { permissions.refuseAll() }
         if session.state.isWorking { stoppingSince = now }
         session.stopWork()
         act(flow.dismiss(at: now, for: 8))
+    }
+
+    /// Claude is gone, because of a new setting or by itself. What it was doing did not get done, so nothing it wrote is a result.
+    func wasCut() {
+        let hadJob = job.isOpen || session.state.isWorking && !noteAtWork
+        if flow.isOpen, session.state.talk == .off || session.state.talk == .connecting { callsAgainUntil = now + 20 }
+        (report, finished, noteAtWork, stoppingSince) = ("", [], false, nil)
+        job.drop()
+        act(flow.close())
+        if hadJob { tell("Claude had to start again. What it was working on did not get done") }
     }
 
     /// Until it has really stopped. A key press can get lost, so it tries again.
