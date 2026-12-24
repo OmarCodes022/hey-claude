@@ -40,7 +40,8 @@ struct Flow {
     mutating func called(at now: Double) -> [Action] {
         if isOpen, talk == .listening { return openAfterName(at: now) }  // it already listens, so no sound
         var actions: [Action] = []
-        if talk == .off { actions.append(.startCall); chimeDue = true }
+        if talk == .off, !(isOpen && chimeDue) { actions.append(.startCall) }  // it was not asked to start already
+        if talk == .off { chimeDue = true }
         if talk == .connecting { chimeDue = true }
         if !chimeDue { actions.append(.chime) }
         (isDismissed, isCut) = (false, talk == .speaking)
@@ -75,9 +76,11 @@ struct Flow {
         switch new {
         case .off:
             isDismissed = false
-            return old == .off ? [] : close()
+            return old == .off ? [] : old == .connecting && isOpen ? close() + [.failed] : close()
         case .connecting: break
-        case .thinking: if isOpen { stayOpen(at: now) }
+        case .thinking:
+            if isOpen { stayOpen(at: now) }
+            isCut = false  // what you interrupted is over, and what comes now is a new answer. With open ears it would hear itself
         case .speaking:
             if isCut { stayOpen(at: now) } else { actions += close() }
         case .listening:
