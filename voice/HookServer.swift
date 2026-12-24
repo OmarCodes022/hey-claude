@@ -2,9 +2,16 @@ import Foundation
 
 /// The line between Claude Code's permission hook and this app: a socket that only this user can open.
 final class HookServer {
-    struct Problem: Error {}
+    enum Problem: Error { case running, folder }
 
-    private static var path: String { Settings.folder.appendingPathComponent("voice.sock").path }
+    /// macOS takes only 103 letters for it. With a very long home folder it goes to the temporary folder of this user.
+    private static var path: String {
+        let usual = Settings.folder.appendingPathComponent("voice.sock").path
+        guard usual.utf8.count > 103 else { return usual }
+        var folder = [CChar](repeating: 0, count: 1_024)
+        confstr(_CS_DARWIN_USER_TEMP_DIR, &folder, folder.count)
+        return String(cString: folder) + "claude-voice.sock"
+    }
     private var next = 0
     private var open: [Int: (file: Int32, source: DispatchSourceRead)] = [:]
     private var door: DispatchSourceRead?
@@ -12,10 +19,10 @@ final class HookServer {
     var onGone: (Int) -> Void = { _ in }
 
     func start() throws {
-        guard Self.connected() == nil else { throw Problem() }  // it is already running
+        guard Self.connected() == nil else { throw Problem.running }  // it is already running
         unlink(Self.path)
         let file = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard Self.withAddress({ bind(file, $0, $1) }) == 0, chmod(Self.path, 0o600) == 0, listen(file, 32) == 0 else { throw Problem() }
+        guard Self.withAddress({ bind(file, $0, $1) }) == 0, chmod(Self.path, 0o600) == 0, listen(file, 32) == 0 else { throw Problem.folder }
         let door = DispatchSource.makeReadSource(fileDescriptor: file, queue: .main)
         door.setEventHandler { [weak self] in self?.accept(from: file) }
         door.resume()
@@ -26,6 +33,13 @@ final class HookServer {
     func answer(_ id: Int, _ yes: Bool?) {
         guard let line = open.removeValue(forKey: id) else { return }
         if let yes { _ = Darwin.write(line.file, yes ? "yes" : "no", yes ? 3 : 2) }
+        line.source.cancel()
+    }
+
+    /// The same with words, for a setting.
+    func answer(_ id: Int, _ text: String) {
+        guard let line = open.removeValue(forKey: id) else { return }
+        try? FileHandle(fileDescriptor: line.file).write(contentsOf: Data(text.utf8))
         line.source.cancel()
     }
 
@@ -54,6 +68,11 @@ final class HookServer {
         source.resume()
     }
 
+    /// The answer while nobody may give one. Claude says it itself then, because the question would only wait without a word.
+    static let locked = "locked"
+    private static let whyLocked = "Nobody could answer: the user's Mac is locked, and then a yes does not count. This is not a no. Do not try another way. "
+        + "Stop here, and tell them in one or two sentences what you need a yes for, that their Mac is locked, and that you go on once it is unlocked."
+
     // The other end: Claude Code runs this app with --hook for each question
 
     static func ask() {
@@ -62,9 +81,17 @@ final class HookServer {
         let line = FileHandle(fileDescriptor: file)
         try? line.write(contentsOf: data + [10])
         guard let said = try? line.readToEnd(), !said.isEmpty else { return }
-        let decision: [String: Any] = said == Data("yes".utf8) ? ["behavior": "allow"] : ["behavior": "deny", "message": "The user said no."]
+        let decision: [String: Any] = said == Data("yes".utf8) ? ["behavior": "allow"] : ["behavior": "deny", "message": said == Data(locked.utf8) ? whyLocked : "The user said no."]
         let answer = ["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision] as [String: Any]]
         try? FileHandle.standardOutput.write(contentsOf: JSONSerialization.data(withJSONObject: answer))
+    }
+
+    /// Claude runs this app with --settings to see or change one. What follows is the name and the value.
+    static func option(_ words: [String]) {
+        guard let file = connected(), let data = try? JSONSerialization.data(withJSONObject: ["option": words]) else { return print("Claude Voice is not running.") }
+        let line = FileHandle(fileDescriptor: file)
+        try? line.write(contentsOf: data + [10])
+        print(String(decoding: (try? line.readToEnd()) ?? Data(), as: UTF8.self))
     }
 
     private static func connected() -> Int32? {
