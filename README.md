@@ -30,7 +30,7 @@ You can go on with something else while it works. It speaks up when it is done.
 ## What you need
 
 - A Mac with an Apple chip and macOS 26 or newer
-- [Claude Code](https://code.claude.com), signed in with a Claude plan, and with its voice call. Type `/voice call` in Claude Code to see if you have it
+- [Claude Code](https://code.claude.com), signed in with a Claude plan, and with its voice call. That is new, and may change with any update. Type `/voice call` in Claude Code to see if you have it
 - Apple's command line tools: `xcode-select --install`
 
 Not sure? `./install.sh --check` looks at all of it and changes nothing.
@@ -43,22 +43,26 @@ cd claude-voice
 ./install.sh
 ```
 
-It checks your Mac first and tells you what is missing. Then it builds the app, puts it into Applications and opens it. Three
-questions come up that only you can answer:
+It checks your Mac first and tells you what is missing. Then it builds the app, puts it into Applications and opens the setup: it
+checks Claude Code, learns your voice, and lets you try it. Three questions come up that only you can answer:
 
 1. **Microphone:** to hear its name, and you
 2. **Sound of other apps:** so that a video cannot call it, and to show what Claude says
 3. **Trust the folder** `Claude Voice` in your home folder, where Claude works
 
-To update, run `git pull && ./install.sh`. To take everything away again, run `./install.sh --remove`.
+To update, run `git pull && ./install.sh`. To remove it, run `./install.sh --remove`. It asks before it removes
+your settings and your voice. The folder `Claude Voice` and the chats of Claude Code stay.
 
-> **Not ready for everyone yet.** The trained sound of its name is not part of this repository. Until there is one for every
-> voice, start it with `Control-Option-C` or a click on the burst in the menu bar.
+Two things change on your Mac besides the app: it makes a signing certificate in your keychain, so that macOS remembers what you allowed.
+And if you have hooks that ping when Claude Code is done, they stay quiet in this app. You can turn that off, and removing it undoes it.
+
+In the setup you say "Claude" ten times, and it learns your voice on your Mac. "Hey Claude" can be learned in the settings.
 
 ## Privacy
 
 - Listening for its name, your yes or no, and the live words on the screen all stay on your Mac.
-- What you say after the sound goes to Anthropic, as in any voice call with Claude. Only while the edge is orange.
+- What you say after the sound goes to Anthropic, as in any voice call with Claude. Only while the edge is orange. So does what Claude
+  reads and does for you, as in any session of Claude Code.
 - A log of what was said and done stays on your Mac, in `~/Library/Application Support/Claude Voice/log.txt`.
 
 ## More
