@@ -109,7 +109,7 @@ struct Pill: View {
         case .stopped: Label("Stopped", systemImage: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
         default:
             VStack(alignment: .leading, spacing: 3) {
-                if popup.isExpanded, popup.text.count > 900 { ScrollView { words }.defaultScrollAnchor(popup.state == .speaking ? .bottom : .top).frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : 3) }
+                if popup.isExpanded, popup.text.count > 900 { ScrollView { words }.defaultScrollAnchor(popup.state == .speaking ? .bottom : .top).frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : popup.state == .asking ? 6 : 3) }
                 if popup.state == .speaking { hint }
             }
         }
@@ -121,7 +121,7 @@ struct Pill: View {
     }
 
     private var hint: some View {
-        Text("Say \u{201C}Claude\u{201D} to interrupt").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+        Text("Say \u{201C}\(popup.call)\u{201D} to interrupt").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
     }
 
     private var words: some View {

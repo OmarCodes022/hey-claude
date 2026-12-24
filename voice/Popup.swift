@@ -21,11 +21,15 @@ final class Popup: ObservableObject {
     private(set) var touchedPoint = CGPoint.zero
     var talk: () -> Void = {}  // a click on the pill itself: the same as its name
     @Published var hears = false  // you, right now
+    @Published var call = "Claude"  // what one says to interrupt it
     @Published var hasWork = false  // so there is something to stop
     @Published var hasMore = false  // on Claude's screen, about this note
     private(set) var changedAt = Date.now.timeIntervalSinceReferenceDate  // to the state it is in
     fileprivate var frame = CGRect.zero
     private var hiding: Task<Void, Never>?
+    @Published var isAtTop = false { didSet { if isAtTop != oldValue { move() } } }
+    var screen: String? { didSet { if screen != oldValue { move() } } }  // its name, or the one with the mouse
+    private func move() { if state != .hidden { panel.present(atTop: isAtTop, on: screen) } }
     private lazy var panel = Panel(popup: self)
     var press: (Button) -> Void = { _ in }
 
@@ -43,7 +47,7 @@ final class Popup: ObservableObject {
         if new == .hidden { return hide() }
         hiding?.cancel()
         hiding = nil
-        if state == .hidden { panel.present() }
+        if state == .hidden { panel.present(atTop: isAtTop, on: screen) }
         if new != state { changedAt = Date.now.timeIntervalSinceReferenceDate }
         (state, self.text) = (new, text)
     }
@@ -109,11 +113,11 @@ private final class Panel: NSPanel {
         isVisible ? CGRect(x: frame.minX + pill.minX, y: frame.maxY - pill.maxY, width: pill.width, height: pill.height) : nil
     }
 
-    /// On the screen that has the mouse, just above the Dock.
-    func present() {
-        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+    /// Just above the Dock, or just below the menu bar.
+    func present(atTop: Bool, on name: String?) {
+        let screen = NSScreen.screens.first { $0.localizedName == name } ?? NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
-        setFrameOrigin(NSPoint(x: area.midX - frame.width / 2, y: area.minY))
+        setFrameOrigin(NSPoint(x: area.midX - frame.width / 2, y: atTop ? area.maxY - frame.height : area.minY))
         orderFrontRegardless()
     }
 }
@@ -128,12 +132,13 @@ private struct PopupView: View {
 
     var body: some View {
         VStack {
-            Spacer()
+            if !popup.isAtTop { Spacer() }
             if popup.state != .hidden {
                 TimelineView(.animation(minimumInterval: 1 / 60)) { Pill(popup: popup, time: popup.moved(to: $0.date)) }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { popup.frame = $0 }
-                    .transition(.scale(scale: 0.4, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 30)))
+                    .transition(.scale(scale: 0.4, anchor: popup.isAtTop ? .top : .bottom).combined(with: .opacity).combined(with: .offset(y: popup.isAtTop ? -30 : 30)))
             }
+            if popup.isAtTop { Spacer() }
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

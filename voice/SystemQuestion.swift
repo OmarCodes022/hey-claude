@@ -1,0 +1,48 @@
+import AppKit
+
+/// A window in which macOS itself asks something, for example whether an app may see your contacts. Claude knows nothing of
+/// it, and no app may answer it for you. So all this does is notice it, and say what it asks.
+enum SystemQuestion {
+    private static let askers: Set = ["com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.accessibility.universalAccessAuthWarn",
+                                      "com.apple.coreservices.uiagent"]
+
+    static func isOpen() -> Bool {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return windows.contains { window in
+            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, let bounds = window[kCGWindowBounds as String] as? [String: Any],
+                  let height = bounds["Height"] as? Double, height > 60 else { return false }
+            return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier.map(askers.contains) ?? false
+        }
+    }
+
+    /// In words to say. macOS writes down what it asks, but only an administrator may read that.
+    static func words() async -> String {
+        let written = await Checks.shell(#"/usr/bin/log show --last 15s --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"'"#, seconds: 5)
+        let (what, app) = read(written)
+        let question = what.map { "macOS asks if \(app ?? "an app") may \($0)." } ?? "macOS asks something."
+        return question + (hasVoiceControl ? " Say: click Allow, or: click Don\u{2019}t Allow." : " Only you can answer it, on the screen.")
+    }
+
+    /// The newest question in it.
+    static func read(_ written: String) -> (what: String?, app: String?) {
+        guard let line = written.split(separator: "\n").last(where: { $0.contains("AUTHREQ_PROMPTING") }) else { return (nil, nil) }
+        func after(_ mark: String, until end: Character) -> String? {
+            line.range(of: mark).map { String(line[$0.upperBound...].prefix { $0 != end }) }
+        }
+        let service = after("service=kTCCService", until: ",") ?? "", id = after("Sub:{", until: "}") ?? ""
+        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { $0.deletingPathExtension().lastPathComponent }
+        return (known[service] ?? "do something new", id == Bundle.main.bundleIdentifier ? "Claude Voice" : id.contains("claude-code") ? "Claude Code" : app)
+    }
+
+    private static let known = [
+        "AddressBook": "see your contacts", "Calendar": "see your calendar", "Reminders": "see your reminders", "Photos": "see your photos",
+        "MediaLibrary": "see your music", "Microphone": "use the microphone", "Camera": "use the camera", "SpeechRecognition": "use speech recognition",
+        "AudioCapture": "listen to what other apps play", "ScreenCapture": "record the screen", "AppleEvents": "control another app",
+        "Accessibility": "control this Mac", "SystemPolicyDesktopFolder": "see your desktop folder", "SystemPolicyDocumentsFolder": "see your documents folder",
+        "SystemPolicyDownloadsFolder": "see your downloads folder", "SystemPolicyNetworkVolumes": "see files on the network",
+        "SystemPolicyRemovableVolumes": "see files on an external drive", "SystemPolicyAppData": "see the data of other apps",
+    ]
+
+    /// Apple's own way to click by voice.
+    private static var hasVoiceControl: Bool { UserDefaults(suiteName: "com.apple.Accessibility")?.bool(forKey: "CommandAndControlEnabled") ?? false }
+}
