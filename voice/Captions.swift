@@ -3,7 +3,7 @@ import AVFoundation
 /// What Claude is saying right now. Its own text often only comes when it is done, for example after it looked something up.
 @MainActor
 final class Captions {
-    private let dictation = Dictation()
+    private var dictation = Dictation()
     private var from = 0.0
     private var written = "", unsure = ""
     private var isOn = false
@@ -11,6 +11,10 @@ final class Captions {
     var all: String { (written + unsure).trimmingCharacters(in: .whitespaces) }
 
     func start() async throws {
+        dictation.onWords = { _, _, _, _ in }  // one of another language, that is left behind
+        dictation.close()
+        dictation = Dictation(Words.now.locale)
+        (from, isOn) = (0, false)
         dictation.onWords = { [weak self] words, isFinal, from, _ in
             guard let self, isOn, from >= self.from - 0.05 else { return }
             if isFinal { (written, unsure) = (written + words, "") } else { unsure = words }
