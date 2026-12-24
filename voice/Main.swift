@@ -1,9 +1,19 @@
 import AppKit
+import ServiceManagement
 
 @main
 enum Main {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--hook") { return HookServer.ask() }
+        if let at = CommandLine.arguments.firstIndex(of: "--settings") { return HookServer.option(Array(CommandLine.arguments[(at + 1)...])) }
+        if CommandLine.arguments.contains("--give-back") {  // before it is removed
+            let done = DispatchSemaphore(value: 0)
+            Task.detached { _ = await ClaudeFolder.look(); done.signal() }
+            _ = done.wait(timeout: .now() + 10)
+            try? SMAppService.mainApp.unregister()
+            Notifiers.set(quiet: false)
+            return
+        }
         keepLog()
         setvbuf(stdout, nil, _IOLBF, 0)
         signal(SIGPIPE, SIG_IGN)
