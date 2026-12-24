@@ -6,9 +6,10 @@ final class Terminal {
 
     private(set) var grid = Grid(rows: rows, columns: columns)
     private var main: Int32 = -1
-    private var pid: pid_t = 0
+    private(set) var pid: pid_t = 0
     private var source: DispatchSourceRead?
     private var bytes: [UInt8] = []
+    private var unsent: [UInt8] = [], isWaiting = false
     var onChange: () -> Void = {}
     var onEnd: () -> Void = {}
 
@@ -21,6 +22,7 @@ final class Terminal {
         defer { close(side) }  // not before the program has it open, or the size is forgotten
         grid = Grid(rows: Self.rows, columns: Self.columns)
         _ = fcntl(main, F_SETFD, FD_CLOEXEC)
+        _ = fcntl(main, F_SETFL, O_NONBLOCK)  // a program that does not read must not stop this one
 
         var files: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&files)
@@ -30,13 +32,21 @@ final class Terminal {
         posix_spawn_file_actions_addchdir_np(&files, folder)
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT))
+        var usual = sigset_t()
+        sigemptyset(&usual)
+        [SIGTERM, SIGHUP, SIGINT, SIGPIPE].forEach { sigaddset(&usual, $0) }  // this app ignores some, and its child would too
+        posix_spawnattr_setsigdefault(&attributes, &usual)
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF))
         defer { posix_spawn_file_actions_destroy(&files); posix_spawnattr_destroy(&attributes) }
 
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let arguments = Self.copies([shell, "-lic", "exec \(command)"]), environment = Self.copies(Self.environment())
         defer { (arguments + environment).forEach { free($0) } }
-        guard posix_spawn(&pid, shell, &files, &attributes, arguments, environment) == 0 else { return false }
+        guard posix_spawn(&pid, shell, &files, &attributes, arguments, environment) == 0 else {
+            close(main)
+            (pid, main) = (0, -1)
+            return false
+        }
         listen()
         return true
     }
@@ -45,6 +55,9 @@ final class Terminal {
     private static func environment() -> [String] {
         var all = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") && !$0.key.hasPrefix("ANTHROPIC") }
         all["TERM"] = "xterm-256color"
+        // You hear and see this app already. So what somebody added to Claude Code to tell them that it is done can stay quiet here:
+        // the first is for your own hooks to look at, the second is what a common one listens to.
+        (all["CLAUDE_VOICE"], all["CLAUDE_NOTIFIER_DISABLE"]) = ("1", "1")
         all["LANG"] = all["LANG"] ?? "en_US.UTF-8"
         return all.map { "\($0.key)=\($0.value)" }
     }
@@ -57,15 +70,37 @@ final class Terminal {
     }
 
     func send(_ keys: String) {
-        let data = Array(keys.utf8)
-        _ = data.withUnsafeBytes { Darwin.write(main, $0.baseAddress, $0.count) }
+        guard main >= 0 else { return }
+        unsent += Array(keys.utf8)
+        if !isWaiting { push() }
     }
 
-    func stop() {
+    /// As much as the program takes, and the rest a moment later.
+    private func push() {
+        isWaiting = false
+        guard main >= 0, !unsent.isEmpty else { return unsent = [] }
+        let count = unsent.withUnsafeBytes { Darwin.write(main, $0.baseAddress, $0.count) }
+        if count > 0 { unsent.removeFirst(count) } else if errno != EAGAIN, errno != EINTR { return unsent = [] }
+        guard !unsent.isEmpty else { return }
+        isWaiting = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self, main] in if let self, self.main == main { push() } }
+    }
+
+    /// waits: until it is really gone, because this app is about to be gone too.
+    func stop(waits: Bool = false) {
+        (unsent, isWaiting) = ([], false)
         source?.cancel()
         source = nil
-        if pid > 0 { kill(pid, SIGHUP); kill(pid, SIGTERM); waitpid(pid, nil, WNOHANG) }
-        pid = 0
+        if pid > 0 {
+            kill(pid, SIGHUP)
+            kill(pid, SIGTERM)
+            let end = { [pid] in
+                for _ in 0..<60 where waitpid(pid, nil, WNOHANG) == 0 { usleep(50_000) }  // three seconds
+                if kill(pid, 0) == 0 { kill(pid, SIGKILL); waitpid(pid, nil, 0) }  // it did not listen
+            }
+            if waits { end() } else { DispatchQueue.global().async(execute: end) }
+        }
+        (pid, main) = (0, -1)
     }
 
     private func listen() {
@@ -75,6 +110,7 @@ final class Terminal {
             guard let self else { return }
             var buffer = [UInt8](repeating: 0, count: 65_536)
             let count = read(file, &buffer, buffer.count)
+            if count < 0, errno == EAGAIN || errno == EINTR { return }
             guard count > 0 else { return self.ended() }
             self.bytes += buffer.prefix(count)
             self.grid.feed(self.takeText())
