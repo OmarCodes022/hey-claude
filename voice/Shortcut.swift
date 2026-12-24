@@ -8,6 +8,7 @@ struct Shortcut: Equatable {
     let key: String
 
     private static let named = ["escape": kVK_Escape, "space": kVK_Space, "return": kVK_Return, "tab": kVK_Tab, "delete": kVK_Delete,
+                                "pageup": kVK_PageUp, "pagedown": kVK_PageDown, "home": kVK_Home, "end": kVK_End,
                                 "up": kVK_UpArrow, "down": kVK_DownArrow, "left": kVK_LeftArrow, "right": kVK_RightArrow,
                                 "f1": kVK_F1, "f2": kVK_F2, "f3": kVK_F3, "f4": kVK_F4, "f5": kVK_F5, "f6": kVK_F6, "f7": kVK_F7, "f8": kVK_F8,
                                 "f9": kVK_F9, "f10": kVK_F10, "f11": kVK_F11, "f12": kVK_F12, "f13": kVK_F13, "f14": kVK_F14, "f15": kVK_F15,
@@ -29,7 +30,14 @@ struct Shortcut: Equatable {
         guard let code = Self.named[key] ?? Self.code(typing: key) else { return nil }
         let worksAlone = key == "escape" || key.count > 1 && key.hasPrefix("f")
         guard worksAlone || modifiers & ~shiftKey != 0 else { return nil }
+        guard modifiers != cmdKey || key.count != 1 || !key.first!.isLetter else { return nil }  // Command-C and the like belong to every app
         (self.code, self.modifiers, self.key) = (code, modifiers, key)
+    }
+
+    /// The other way round: what was pressed, as it is written in the settings.
+    static func text(code: Int, control: Bool, option: Bool, shift: Bool, command: Bool, typed: String) -> String {
+        let key = named.first { $0.value == code }?.key ?? plain(code) ?? typed.lowercased()  // with Shift, 1 is typed as !
+        return ([(control, "control"), (option, "option"), (shift, "shift"), (command, "command")].filter(\.0).map(\.1) + [key]).joined(separator: "+")
     }
 
     /// As menus show it.
@@ -40,18 +48,27 @@ struct Shortcut: Equatable {
     /// In a terminal, Control with a letter already means something.
     var belongsToTerminals: Bool { modifiers == controlKey && key.count == 1 }
 
+    private static func plain(_ code: Int) -> String? {
+        guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(), let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
+        let typed = data.withUnsafeBytes { Self.typed(by: code, $0) }.trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? nil : typed
+    }
+
+    private static func typed(by code: Int, _ layout: UnsafeRawBufferPointer) -> String {
+        var dead: UInt32 = 0, count = 0, typed = [UniChar](repeating: 0, count: 4)
+        UCKeyTranslate(layout.bindMemory(to: UCKeyboardLayout.self).baseAddress!, UInt16(code), UInt16(kUCKeyActionDisplay), 0,
+                       UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, 4, &count, &typed)
+        return String(utf16CodeUnits: typed, count: count).lowercased()
+    }
+
     /// Where a letter is depends on the keyboard: Q and A trade places on a French one.
     private static func code(typing letter: String) -> Int? {
         guard letter.count == 1, let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
               let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
         let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
         return data.withUnsafeBytes { layout in
-            (0..<128).first { code in
-                var dead: UInt32 = 0, count = 0, typed = [UniChar](repeating: 0, count: 4)
-                UCKeyTranslate(layout.bindMemory(to: UCKeyboardLayout.self).baseAddress!, UInt16(code), UInt16(kUCKeyActionDisplay), 0,
-                               UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, 4, &count, &typed)
-                return count > 0 && String(utf16CodeUnits: typed, count: count).lowercased() == letter
-            }
+            (0..<128).first { typed(by: $0, layout) == letter }
         }
     }
 }
