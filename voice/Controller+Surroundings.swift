@@ -12,9 +12,11 @@ extension Controller {
     func checkOtherApps() {
         let recording = OtherApps.recording()
         if !recording.isEmpty { recordedAt = .now }
-        let isPaused = -recordedAt.timeIntervalSinceNow < 2  // apps often stop and start again
+        if let until = pausedUntil, until <= .now { pausedUntil = nil }
+        let isPaused = pausedUntil != nil || -recordedAt.timeIntervalSinceNow < 2  // apps often stop and start again
+        if isPaused, microphone.isPaused, session.state.talk != .off { session.hangUp() }  // it was just starting
         guard isPaused != microphone.isPaused else { return }
-        log(isPaused ? "microphone is used by \(recording)" : "listening again")
+        log(pausedUntil != nil ? "paused" : isPaused ? "microphone is used by \(recording)" : "listening again")
         microphone.isPaused = isPaused
         menuBar.isPaused = isPaused || deafness != nil
         if isPaused { act(flow.close()); session.hangUp() }
@@ -30,10 +32,18 @@ extension Controller {
     }
 
     /// hasMore: Claude's screen shows more about it.
-    func tell(_ text: String, hasMore: Bool = false) {
+    /// until: when it is not true any more. Then it goes by itself.
+    func tell(_ text: String, hasMore: Bool = false, until isOver: (() -> Bool)? = nil) {
         log(text)
         (note, popup.hasMore) = (text, hasMore)
+        noteEnds = isOver.map { (text, $0) }
     }
 
-    func log(_ text: String) { print(Date.now.formatted(date: .omitted, time: .standard), text) }
+    func log(_ text: String) { print(Self.clock.string(from: .now), text) }
+    /// The same everywhere, or a report could not read it.
+    private static let clock: DateFormatter = {
+        let format = DateFormatter()
+        (format.locale, format.dateFormat) = (Locale(identifier: "en_US_POSIX"), "HH:mm:ss")
+        return format
+    }()
 }
