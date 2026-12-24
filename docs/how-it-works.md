@@ -32,10 +32,12 @@ flowchart TD
 ## Hearing the name
 
 A very small neural network looks at the last second of sound, 12 times a second. It only knows this one word, and nothing it
-hears is kept.
+hears is kept. When it believes that it heard its name, a larger one looks again, and both have to agree. That one also learned what
+sighs, coughs and snoring sound like. In the setup, both learn your voice from ten recordings, on your Mac.
 
+- **"Hey Claude":** the second network learns the longer name from ten more recordings. "Claude" alone is one of its counterexamples.
 - **In a video:** the app compares the microphone with what other apps play, and ignores a name that came out of the speaker.
-- **While Claude talks:** a second network takes over. It was trained on the name under another voice. It also listens to
+- **While Claude talks:** its voice is taken out of the sound, and the same two networks look at what is left. They also listen to
   Claude's clean sound, so Claude cannot call itself.
 
 ## Working with Claude Code
