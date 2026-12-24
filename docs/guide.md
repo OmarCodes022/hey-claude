@@ -31,9 +31,20 @@ say its name first.
 
 It asks once for everything that waits. Say yes or no, or use the buttons. Any "no" in your answer counts as a no.
 
-- A yes also covers more of the same, until that work is done.
-- Deleting, paying and pushing code are asked every time.
-- Controlling a new Mac app has to be allowed on the screen. The window opens by itself.
+How much it asks is up to you. Choose it in the settings, under Claude, or say it: "never ask me for permission again".
+
+| | When it asks | What your yes covers |
+|---|---|---|
+| **Never ask** | Never | |
+| **Claude decides**, the usual | Only when Claude finds it necessary | More of the same, until that job is done: the same program, the same tool, or other files |
+| **Ask me** | Before every change | Only that. Not asked again: exactly the same, commands that only look, and files in the same folder |
+
+- With the last two, deleting, paying, pushing and publishing are asked every time, and so are files that decide what other programs do.
+- While the Mac is locked, a yes does not count, because anybody could say it. Claude tells you what it needs, and goes on once you unlock it.
+  With "Work while the Mac is locked" turned on, you can answer as always.
+- Controlling a new Mac app has to be allowed on the screen. The window opens by itself, and closes once nothing is left to answer.
+- macOS asks some things itself, for example whether an app may see your contacts. Claude tells you what it asks. No app may
+  answer that for you.
 
 ## What else can happen
 
@@ -43,13 +54,18 @@ It asks once for everything that waits. Say yes or no, or use the buttons. Any "
 | Its name is said in a video | It ignores that |
 | You talk before the sound | The pop-up says "Wait for the sound" |
 | The microphone gives no sound, for example with the lid closed | It says so once |
-| The call ended before the work did | The Mac's own voice reads the result |
+| There is something to tell you, but no call | It starts one, and Claude tells you |
+| Claude's voice says nothing for 30 seconds, or cannot | The Mac's own voice says it. That is only the backup |
+| Another tool pings when Claude Code is done | It stays quiet here, and goes on everywhere else. The app puts a condition in front of that hook in Claude Code's settings, only when the hook does nothing but ping. Removing the app in its settings or with `install.sh --remove` takes it out. Left behind, it changes nothing |
+| Sighs, snoring, coughs or doors | A second, better detector looks again before anything happens |
 | Your Mac is locked | It talks, but Claude Code does not start work by voice |
 
 ## The menu
 
 Click the burst in the menu bar to talk. Right-click it for the menu:
 
+- **Settings:** a window with all of them
+- **Pause for an hour**
 - **Show Claude's screen:** the hidden Claude Code window, to see what it does
 - **Start at login**
 - **Full access, never ask:** no more questions before it changes, deletes or sends something
@@ -59,7 +75,10 @@ The last two are off until you turn them on, and tell you first what that means.
 
 ## Settings
 
-In `~/Library/Application Support/Claude Voice/settings.json`:
+All of them are in the settings window. You can also ask Claude: "listen for six seconds". It changes one only when you clearly ask
+for that. If you just complain, it asks first. What gives it more freedom, such as "never ask me" or "work while the Mac is locked", needs your spoken yes.
+
+They are kept in `~/Library/Application Support/Claude Voice/settings.json`. The ones you may want to write by hand:
 
 | Name | Meaning | Without it |
 |---|---|---|
@@ -67,9 +86,13 @@ In `~/Library/Application Support/Claude Voice/settings.json`:
 | `model`, `effort` | Which Claude, and how long it thinks | `sonnet`, `low` |
 | `permissions` | How much it asks: `auto`, `manual`, or `bypassPermissions` for never | `auto` |
 | `while_locked` | `true`: also works while the Mac is locked | `false` |
-| `wake` | `claude` or `hey-claude` | `claude` |
+| `wake` | `claude` or `hey-claude`. The longer one is learned first: choose it in the settings, and say it ten times | `claude` |
+| `language` | The one language you and Claude speak: `en` or `fr` | `en` |
+| `quiet_others` | Hooks of other tools that ping when Claude Code is done stay quiet in this app | `true` |
+| `wakes_easily` | How easily its name wakes it, from `0` to `1` | `0.5` |
 | `listen_seconds` | Seconds it listens after its name and its answer. `0`: always say the name | `4` |
 | `shortcuts` | `talk`, `dismiss` and `stop`, such as `{"talk": "f6", "stop": "off"}` | `control+option+c`, `escape`, `control+c` |
 
-A change of `shortcuts` or `listen_seconds` works right away, the others after a restart. A shortcut needs control, option or
+What Claude itself needs to know (`folder`, `model`, `effort`, `permissions`, `while_locked`, `language`, `wake`, `quiet_others`) counts after a restart, the
+rest right away. In the window and by voice, the app does that restart for you. A shortcut needs control, option or
 command, except escape and the F keys.
