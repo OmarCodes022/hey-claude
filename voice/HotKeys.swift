@@ -13,6 +13,7 @@ final class HotKeys {
     private static var action: (Key) -> Void = { _ in }
     private var active: [Key: EventHotKeyRef] = [:]
     private var wanted: Set<Key> = []
+    private var isResting = false
     private(set) var shortcuts: [Key: Shortcut] = [:]
 
     init(action: @escaping (Key) -> Void) {
@@ -54,9 +55,15 @@ final class HotKeys {
         return (chosen, problems)
     }
 
+    /// While a new one is being pressed, the old ones must not act.
+    func rest(_ isResting: Bool) {
+        self.isResting = isResting
+        if isResting { active.values.forEach { UnregisterEventHotKey($0) }; active = [:] } else { wanted.forEach { set($0, on: true) } }
+    }
+
     func set(_ key: Key, on: Bool) {
         if on { wanted.insert(key) } else { wanted.remove(key) }
-        if on, active[key] == nil, let shortcut = shortcuts[key] {
+        if on, !isResting, active[key] == nil, let shortcut = shortcuts[key] {
             var reference: EventHotKeyRef?
             let id = EventHotKeyID(signature: 0x434C_4155, id: key.rawValue)
             RegisterEventHotKey(UInt32(shortcut.code), UInt32(shortcut.modifiers), id, GetApplicationEventTarget(), 0, &reference)
