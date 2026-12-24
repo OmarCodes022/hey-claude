@@ -5,28 +5,43 @@ import Foundation
 /// The input is made independent of loudness, so a whisper looks the same as a shout.
 struct WakeNet {
     static let rate = 16_000.0, samples = 15_600, frames = 96, bands = 40
-    static let channels = [1, 24, 32, 48], hidden = 48
-    /// Sizes of the weights, in the order they are stored.
-    static var sizes: [Int] {
-        var all: [Int] = []
-        for layer in 1..<channels.count { all += [channels[layer] * channels[layer - 1] * 9, channels[layer]] }
-        return all + [hidden * channels.last! * 12 * 5, hidden, hidden, 1]
+    /// The small one was made for a single voice. The big one learned from many, and then the voice of its user.
+    struct Shape {
+        let channels: [Int], hidden: Int
+        /// How sure it has to be, as it was measured.
+        let sure: Float
+        /// The same for the checker behind it.
+        let certain: Float
+        /// And while Claude talks.
+        let certainOver: Float
+        static let small = Shape(channels: [1, 24, 32, 48], hidden: 48, sure: 0.75, certain: 0.7, certainOver: 0.85), big = Shape(channels: [1, 32, 64, 96], hidden: 96, sure: 0.9, certain: 0.95, certainOver: 0.97)
+        /// Sizes of the weights, in the order they are stored.
+        var sizes: [Int] {
+            var all: [Int] = []
+            for layer in 1..<channels.count { all += [channels[layer] * channels[layer - 1] * 9, channels[layer]] }
+            return all + [hidden * channels.last! * 12 * 5, hidden, hidden, 1]
+        }
     }
 
-    private var weights: [[Float]] = []
+    let shape: Shape
+    let weights: [[Float]]
 
     init?(_ data: Data) {
         let floats = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-        guard floats.count == Self.sizes.reduce(0, +) else { return nil }
+        guard let shape = [Shape.small, .big].first(where: { $0.sizes.reduce(0, +) == floats.count }) else { return nil }
         var start = 0
-        for size in Self.sizes { weights.append(Array(floats[start..<start + size])); start += size }
+        self.shape = shape
+        weights = shape.sizes.map { size in
+            defer { start += size }
+            return Array(floats[start..<start + size])
+        }
     }
 
     /// How sure it is that the word was just said, from 0 to 1.
     func score(_ sound: [Float]) -> Float {
         var input = Self.features(sound), height = Self.frames, width = Self.bands
-        for layer in 1..<Self.channels.count {
-            input = Self.convolve(input, height, width, Self.channels[layer - 1], Self.channels[layer],
+        for layer in 1..<shape.channels.count {
+            input = Self.convolve(input, height, width, shape.channels[layer - 1], shape.channels[layer],
                                   weights[layer * 2 - 2], weights[layer * 2 - 1])
             height /= 2
             width /= 2
@@ -105,7 +120,8 @@ struct WakeNet {
     }
 
     /// How much of each pitch there is over time, every 0.01 seconds.
-    static func spectrum(_ sound: [Float], frames: Int) -> [Float] {
+    static func spectrum(_ sound: [Float], frames: Int, _ filters: [(first: Int, weights: [Float])] = filters) -> [Float] {
+        let bands = filters.count
         var output = [Float](repeating: 0, count: frames * bands)
         var real = [Float](repeating: 0, count: 256), imaginary = real, power = real
         var frame = [Float](repeating: 0, count: 512)
