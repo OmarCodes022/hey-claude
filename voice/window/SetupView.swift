@@ -108,7 +108,7 @@ private struct Allow: View {
                 CheckRow(title: "Sound of other apps", detail: model.hasAskedForSound ? "macOS asked you. It does not tell the app what you chose" : "So that a video cannot call it, and to show what Claude says",
                          state: model.hasAskedForSound ? .fine : .waiting, button: model.hasAskedForSound ? "" : "Allow") { model.allowSound() }
                 Line()
-                CheckRow(title: "A folder for Claude", detail: model.isTrusted ? "Claude works in \(model.settings.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~"))" : model.isStarting ? model.settings.hasFullAccess ? "Choose yes in Claude\u{2019}s window: for the folder, and for never asking" : "Claude\u{2019}s window asks if you trust the folder. Choose yes there" : "Claude Voice, in your home folder. Claude works there",
+                CheckRow(title: "A folder for Claude", detail: model.isTrusted ? "Claude works in \(model.settings.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~"))" : model.isStarting ? "Claude\u{2019}s window asks if you trust the folder. Choose yes there" : "Claude Voice, in your home folder. Claude works there",
                          state: model.isTrusted ? .fine : .waiting, button: model.isTrusted ? "" : "Trust") { model.trustFolder() }
                 if model.others > 0 {
                     Line()
@@ -123,8 +123,8 @@ private struct Allow: View {
 private struct Try: View {
     @ObservedObject var model: Model
     var body: some View {
-        let hasName = model.app.microphone.hasNet, key = model.label(.talk) ?? "the burst in the menu bar"
-        SetupStep(model: model, title: "Now for real", text: hasName ? "Say \u{201C}\(model.settings.call)\u{201D}, wait for the sound, then ask: \u{201C}What can you do?\u{201D}" : "Press \(key), wait for the sound, then ask: \u{201C}What can you do?\u{201D}",
+        let hasName = model.app.microphone.hasNet && !model.settings.isPushToTalk, key = model.label(.talk) ?? "the burst in the menu bar"
+        SetupStep(model: model, title: "Now for real", text: model.settings.isPushToTalk ? "Hold \(key), wait for the sound, then ask: \u{201C}What can you do?\u{201D}" : hasName ? "Say \u{201C}\(model.settings.call)\u{201D}, wait for the sound, then ask: \u{201C}What can you do?\u{201D}" : "Press \(key), wait for the sound, then ask: \u{201C}What can you do?\u{201D}",
              next: model.tried == 3 ? "Continue" : "Skip") {
             VStack(spacing: 18) {
                 Card {
@@ -149,7 +149,7 @@ private struct Done: View {
             Card {
                 Row(title: "Start at login", detail: "So that it is always there") { LoginFlip(model: model) }
                 Line()
-                Row(title: "To interrupt it", detail: "A cough or a friend does not stop it") { Text("Say \u{201C}\(model.settings.call)\u{201D}").modifier(Hint()) }
+                Row(title: "To interrupt it", detail: "A cough or a friend does not stop it") { Text(model.settings.howToCall).modifier(Hint()) }
                 Line()
                 Row(title: "Quiet, but keep working") { Text("Dismiss").modifier(Hint()) }
                 Line()

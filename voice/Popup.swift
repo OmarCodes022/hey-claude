@@ -22,6 +22,8 @@ final class Popup: ObservableObject {
     var talk: () -> Void = {}  // a click on the pill itself: the same as its name
     @Published var hears = false  // you, right now
     @Published var call = "Claude"  // what one says to interrupt it
+    @Published var hint = "Say \u{201C}Claude\u{201D} to interrupt"  // how to interrupt it
+    @Published var isHeld = false  // you hold the key, so it listens until you let go
     @Published var hasWork = false  // so there is something to stop
     @Published var hasMore = false  // on Claude's screen, about this note
     private(set) var changedAt = Date.now.timeIntervalSinceReferenceDate  // to the state it is in

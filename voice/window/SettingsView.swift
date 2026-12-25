@@ -55,7 +55,7 @@ private struct GeneralPage: View {
             }
         }
         Card {
-            key(.talk, "Talk", "Click a shortcut, then press the new one")
+            key(.talk, model.settings.isPushToTalk ? "Hold to talk" : "Talk", "Click a shortcut, then press the new one")
             Line()
             key(.dismiss, "Dismiss", "Only works while it listens or talks")
             Line()
@@ -70,7 +70,7 @@ private struct GeneralPage: View {
     }
 
     private func key(_ key: HotKeys.Key, _ title: String, _ detail: String) -> some View {
-        Row(title: title, detail: model.waitsFor == key ? "Press it now. Delete turns it off" : detail) {
+        Row(title: title, detail: model.waitsFor == key ? "Press it now, or tap Command twice" + (key == .talk && model.settings.isPushToTalk ? "" : ". Delete turns it off") : detail) {
             KeyField(label: model.label(key), isWaiting: model.waitsFor == key) { model.wait(for: key) }
         }
     }
@@ -92,6 +92,14 @@ private struct ListeningPage: View {
     /// The usual ones, and the one somebody asked for by voice.
     private var seconds: [Double] { Set([0, 2, 3, 4, 6, 8, 10, model.settings.listenSeconds]).sorted() }
     var body: some View {
+        let isPush = model.settings.isPushToTalk
+        Card {
+            Row(title: "How you talk") { EmptyView() }
+            Line()
+            Mark(title: "Hands free", detail: "Say \u{201C}\(model.settings.call)\u{201D}, then talk. Best in quiet places", isOn: !isPush) { model.talk("hands_free") }
+            Line()
+            Mark(title: "Push to talk", detail: "Hold the key while you talk, let go to send. Best in loud places", isOn: isPush) { model.talk("push_to_talk") }
+        }
         Card {
             Row(title: "Microphone", detail: "For the whole Mac, because Claude uses that one") {
                 HStack(spacing: 11) {
@@ -103,7 +111,18 @@ private struct ListeningPage: View {
             Row(title: "Its name", detail: model.settings.knowsLongName ? "The longer one is safer" : "The longer one is safer. You say it ten times first") {
                 Choice(options: [("claude", "Claude"), ("hey-claude", "Hey Claude")], value: model.settings.wake) { model.call(it: $0) }
             }
+            .modifier(Faded(isOn: isPush))
         }
+        Group { waking }.modifier(Faded(isOn: isPush))
+    }
+
+    /// Only hands free needs it. It stays there, so that nothing jumps.
+    private struct Faded: ViewModifier {
+        let isOn: Bool
+        func body(content: Content) -> some View { content.disabled(isOn).opacity(isOn ? 0.4 : 1) }
+    }
+
+    @ViewBuilder private var waking: some View {
         Card {
             Row(title: "How easily it wakes up", detail: "Say its name. Green has to pass the dot") {
                 Slide(value: model.easily, level: model.heardAt) { model.set("wakes_easily", abs($0 - 0.5) < 0.04 ? nil : ($0 * 100).rounded() / 100) }
@@ -180,6 +199,10 @@ private struct ClaudePage: View {
                 Choice(options: Asking.all.map { ($0.value, $0.title) }, value: model.settings.permissions) { model.ask($0) }
             }
             Line()
+            if !model.settings.apps.isEmpty {
+                Row(title: "Your usual apps", detail: model.settings.apps.joined(separator: ", ") + ". Asked for together, so one yes lasts for the day") { Push(title: "Forget") { model.set("apps", nil, restart: true) } }
+                Line()
+            }
             Row(title: "Work while the Mac is locked", detail: "Anyone near your Mac could give it work") { Flip(isOn: model.settings.whileLocked) { model.work(whileLocked: !model.settings.whileLocked) } }
         }
         Card {

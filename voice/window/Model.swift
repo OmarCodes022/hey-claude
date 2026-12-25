@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Carbon.HIToolbox
 import CoreAudio
 
 /// What the windows show and change. Everything is kept in the settings file, so that it is the same as writing it there.
@@ -29,7 +30,8 @@ final class Model: ObservableObject {
     var learnsName: String { learnsLong ? "Hey Claude" : "Claude" }
     @Published var tried = 0  // heard its name, heard you, answered
     var triedAt = 0.0
-    private var monitor: Any?
+    private var agrees: ((Settings) -> Bool)?
+    private var monitor: Any?, tap = DoubleTap()
     private var timer: Timer?
 
     init(app: Controller) { self.app = app }
@@ -68,6 +70,14 @@ final class Model: ObservableObject {
         return score >= sure ? easily + (1 - easily) * (score - sure) / max(0.01, 1 - sure) : easily * score / sure
     }
 
+    /// Claude has to know it too, but work that is running goes first.
+    func talk(_ mode: String) {
+        guard mode != settings.talkMode else { return }
+        let isBusy = app.session.state.isWorking || app.job.isOpen
+        set("talk_mode", mode, restart: !isBusy)
+        if isBusy { app.restartsSoon = true }
+    }
+
     // Microphones. The call uses the one of the Mac, so that is what changes.
 
     var microphones: [(value: String, title: String)] {
@@ -95,10 +105,13 @@ final class Model: ObservableObject {
         stopWaiting()
         (waitsFor, problem) = (key, "")
         app.keys.rest(true)
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
+        tap = DoubleTap()
+        _ = tap.look(0, keys: 0, at: 0)  // nothing is down
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged, .leftMouseDown]) { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self, self.waitsFor != nil else { return event }
                 if event.type == .leftMouseDown { DispatchQueue.main.async { self.stopWaiting() }; return event }
+                if event.type == .flagsChanged { self.tapped(event.modifierFlags, at: event.timestamp); return event }
                 self.pressed(event.keyCode, event.modifierFlags, event.charactersIgnoringModifiers ?? "")
                 return nil
             }
@@ -108,9 +121,21 @@ final class Model: ObservableObject {
     func pressed(_ code: UInt16, _ flags: NSEvent.ModifierFlags, _ typed: String) {
         guard let key = waitsFor else { return }
         let isPlain = flags.isDisjoint(with: [.control, .option, .command, .shift])
-        let text = code == 51 && isPlain ? "off" : Shortcut.text(code: Int(code), control: flags.contains(.control), option: flags.contains(.option), shift: flags.contains(.shift), command: flags.contains(.command), typed: typed)
+        tap = DoubleTap()  // a key belongs to no double tap
+        take(code == 51 && isPlain ? "off" : Shortcut.text(code: Int(code), control: flags.contains(.control), option: flags.contains(.option), shift: flags.contains(.shift), command: flags.contains(.command), typed: typed), for: key, withCommand: flags.contains(.command) && flags.isDisjoint(with: [.control, .option]))
+    }
+
+    /// Command, Option or Control, tapped twice.
+    func tapped(_ flags: NSEvent.ModifierFlags, at time: Double) {
+        let all: [(NSEvent.ModifierFlags, Int)] = [(.command, cmdKey), (.option, optionKey), (.control, controlKey), (.shift, shiftKey)]
+        let event = tap.look(all.reduce(0) { flags.contains($1.0) ? $0 | $1.1 : $0 }, keys: 0, at: time)
+        if let key = waitsFor, case .up(let kind, isShort: true) = event { take(Shortcut.text(double: kind), for: key) }
+    }
+
+    private func take(_ text: String, for key: HotKeys.Key, withCommand: Bool = false) {
+        if text == "off", key == .talk, settings.isPushToTalk { return problem = "Push to talk needs this one" }
         if text != "off" {
-            guard let new = Shortcut(text) else { return problem = flags.contains(.command) && flags.isDisjoint(with: [.control, .option]) ? "Every app needs that one. Add Control or Option to it" : "Add Control or Option to it" }
+            guard let new = Shortcut(text) else { return problem = withCommand ? "Every app needs that one. Add Control or Option to it" : "Add Control or Option to it" }
             if let other = app.keys.shortcuts.first(where: { $0.key != key && $0.value == new })?.key { return problem = "That is already the one for \(other.name)" }
         }
         var all = settings.shortcuts
@@ -143,10 +168,13 @@ final class Model: ObservableObject {
 
     func ask(_ permissions: String) {
         guard permissions != settings.permissions else { return }
-        if permissions == "bypassPermissions" { guard Access.agreesFull() else { return } }
+        if permissions == "bypassPermissions" { guard agreesFull(settings) else { return } }
         set("permissions", permissions)
         if app.hasBegun { app.accessChanged() }
     }
+
+    /// Another one in tests, because it waits for a click.
+    var agreesFull: (Settings) -> Bool { get { agrees ?? Access.agreesFull } set { agrees = newValue } }
 
     func work(whileLocked: Bool) {
         if whileLocked { guard Access.agreesLocked() else { return } }

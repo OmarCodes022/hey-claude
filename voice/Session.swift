@@ -75,7 +75,7 @@ final class Session {
         let words = [settings.isShownByScript && !settings.showsSession ? "claude" : settings.claude, known == nil ? "--session-id" : "--resume", id, "--name", Briefing.name,
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
                      "--disallowedTools", "AskUserQuestion,EnterPlanMode",
-                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language), "--append-system-prompt", Briefing.session(settings.call)]
+                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language), "--append-system-prompt", Briefing.session(settings.call, key: settings.isPushToTalk ? settings.talkKey : nil, apps: settings.apps)]
             + (settings.showsSession && !settings.isShownByScript ? ["--remote-control", "Voice (hidden session)"] : [])
         let command = words.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
         try? FileManager.default.createDirectory(atPath: settings.folder, withIntermediateDirectories: true)  // it may have been moved or deleted
@@ -208,6 +208,7 @@ final class Session {
                 session.terminal.send("\r")
                 return session.after(1.5, start) { $0.confirm(text, tries: 0, start) }
             }
+            if isUnsent { session.terminal.send("\u{15}") }  // too late for it, and the next one must not be added to it
             if !session.typing.isEmpty { session.typing.removeFirst() }
             session.enter()
         }
@@ -311,7 +312,7 @@ final class Session {
         if isGone { failures = 0 }
         if failures > 3 {
             hasGivenUp = true
-            return onProblem("Claude Code keeps stopping. Say \u{201C}\(settings.call)\u{201D} to try it again")
+            return onProblem("Claude Code keeps stopping. \(settings.howToCall) to try it again")
         }
         start(in: 1)
     }

@@ -15,6 +15,7 @@ extension Controller {
             log("may Claude set \(name) to \(value)?")
             permissions.ask(step) { [weak self] yes in
                 guard yes else { return answer("The user said no. \(name) stays \(old).") }
+                if name == "permissions", value == "never" { self?.settings.agreedAt = .now }
                 self?.change(option, to: value, from: old, answer)
             }
             return

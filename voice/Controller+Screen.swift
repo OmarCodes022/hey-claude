@@ -8,6 +8,8 @@ extension Controller {
         let isVoice = microphone.isTalking && -spokeAt.timeIntervalSinceNow > 0.8
         if isVoice != popup.isVoice, flow.isOpen { log(isVoice ? "you talk" : "pause") }
         popup.isVoice = isVoice
+        popup.isHeld = flow.isByHand
+        if flow.isByHand { popup.isFollowing = false }
         popup.timeLeft = popup.isVoice ? 1 : flow.timeLeft(at: now)
         if askedAt != nil { popup.show(.asking, popupQuestion) }
         else if stoppingSince != nil { popup.show(.stopping) }
@@ -15,16 +17,17 @@ extension Controller {
         else if let note { popup.show(.note, note) }
         else if state.talk == .speaking, !flow.isSilent { drawTalking() }
         else if flow.isOpen, talk == .connecting || talk == .off { drawLoading() }
-        else if flow.isOpen, state.talk == .thinking, now - (thinksSince ?? now) > 1 { popup.show(.thinking) }
+        else if flow.isOpen, !flow.isHeld, state.talk == .thinking, now - (thinksSince ?? now) > 1 { popup.show(.thinking) }
         else if flow.isOpen {
             if isVoice, microphone.isSaying { (popup.isFollowing, popup.hasSpoken) = (false, true) }  // now you do, so it is like after its name
             popup.show(popup.isFollowing ? .following : .listening, popup.isFollowing ? spoken : "")
         }
+        else if let sent, sent.hasVoice || state.talk == .thinking { popup.show(.thinking) }
         else if hasWork, !hidesWork, !state.needsClick { popup.show(.working) }
         else { popup.show(.hidden) }
         thinksSince = state.talk == .thinking ? thinksSince ?? now : nil
-        keys.set(.dismiss, on: flow.isOpen || state.talk == .speaking && !flow.isSilent)
-        let isActive = flow.isOpen || state.isWorking || state.talk == .speaking || !permissions.waiting.isEmpty
+        keys.set(.dismiss, on: isYourTurn || state.talk == .speaking && !flow.isSilent)
+        let isActive = isYourTurn || state.isWorking || state.talk == .speaking || !permissions.waiting.isEmpty
         keys.set(.stop, on: isActive && !(keys.shortcuts[.stop]?.belongsToTerminals == true && isTerminalInFront))
     }
 
@@ -48,7 +51,7 @@ extension Controller {
         if popup.state != .connecting { (loadingSince, spokeEarly) = (now, false) }
         let seconds = now - loadingSince
         if seconds > 1.6, microphone.isTalking { spokeEarly = true }
-        popup.show(.connecting, spokeEarly ? "Wait for the sound" : seconds > 5 ? "Still getting ready" : "")
+        popup.show(.connecting, spokeEarly || flow.isHeld && settings.sound > 0 ? "Wait for the sound" : seconds > 5 ? "Still getting ready" : "")
     }
 
     /// There, Control-C and the like already mean something, so they stay theirs.

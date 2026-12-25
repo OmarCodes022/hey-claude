@@ -89,6 +89,26 @@ struct Choice: View {
     }
 }
 
+/// One of a few, as a row with a round mark.
+struct Mark: View {
+    let title: String, detail: String, isOn: Bool
+    let choose: () -> Void
+    var body: some View {
+        Button(action: choose) {
+            HStack(spacing: 12) {
+                Image(systemName: isOn ? "largecircle.fill.circle" : "circle").font(.system(size: 17)).foregroundStyle(isOn ? orange : .white.opacity(0.35))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.95))
+                    Text(detail).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.52))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 9).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
 struct Picker: View {
     let options: [(value: String, title: String)]
     let value: String

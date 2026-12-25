@@ -16,7 +16,7 @@ struct ChoicesView: View {
                     Line()
                     ForEach(Asking.all, id: \.value) { choice in
                         if choice.value != Asking.all[0].value { Line() }
-                        option(choice)
+                        Mark(title: choice.long, detail: choice.detail, isOn: model.settings.permissions == choice.value) { model.ask(choice.value) }
                     }
                 }
                 Text("It also works while your Mac is locked, for anyone near it. You can turn that off in the settings.")
@@ -25,22 +25,6 @@ struct ChoicesView: View {
             .frame(width: 510)
         }
         .task { model.guessLanguage() }
-    }
-
-    private func option(_ choice: Asking) -> some View {
-        let isOn = model.settings.permissions == choice.value
-        return Button { model.ask(choice.value) } label: {
-            HStack(spacing: 12) {
-                Image(systemName: isOn ? "largecircle.fill.circle" : "circle").font(.system(size: 17)).foregroundStyle(isOn ? orange : .white.opacity(0.35))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(choice.long).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.95))
-                    Text(choice.detail).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.52))
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 9).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

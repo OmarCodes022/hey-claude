@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Foundation
 
 // Every situation that must feel right, without sound or Claude. Run: tests/run.sh
@@ -343,6 +344,72 @@ tidy.begin(at: 711); check("it has not begun, so it has not ended", !tidy.hasEnd
 tidy.size = 150_000; check("not again and again", !tidy.isDue(isQuiet: true, at: 800) && !tidy.isDue(isQuiet: true, at: 900) && tidy.isDue(isQuiet: true, at: 2_600))
 tidy.begin(at: 2_600); tidy.stop(); check("later, if you came in between", !tidy.isRunning && !tidy.isDue(isQuiet: true, at: 2_610) && tidy.isDue(isQuiet: true, at: 2_680))
 
+// Push to talk
+
+extension Story { mutating func press() { call(); flow.hold(at: now) }; mutating func letGo(heard: Bool = true) { actions += flow.letGo(at: now, wasHeard: heard) } }
+s = Story(); s.flow.isPush = true; s.press(); check("holding opens the ears, with a sound", s.actions == [.chime, .openEars] && s.flow.isHeld)
+s.run(60); check("no silence closes them", s.flow.isOpen); s.run(90, voice: true); check("and no noise", s.flow.isOpen)
+s.letGo(); s.run(0.3); check("the last word is not cut", s.flow.isOpen && !s.flow.isHeld); s.run(0.2, voice: true); check("then they close, whatever is heard", !s.flow.isOpen)
+s.claude(); s.run(1); check("after its answer it does not listen", !s.flow.isOpen && !s.flow.isSilent)
+s.talk = .speaking; s.run(1); s.press(); s.run(1); check("holding interrupts it", s.flow.isOpen && s.flow.isSilent)
+s.letGo(); s.run(1); check("what you interrupted stays silent", !s.flow.isOpen && s.flow.isSilent)
+s.talk = .thinking; s.run(0.2); s.talk = .speaking; s.run(1); check("the answer to that is heard", !s.flow.isSilent && !s.flow.isOpen)
+s.press(); s.run(0.5); s.letGo(); s.run(1); s.talk = .listening; s.run(1); check("and nothing opens after an interrupted one", !s.flow.isOpen && !s.flow.isSilent)
+s = Story(); s.flow.isPush = true; s.press(); s.run(2, voice: true); s.claude(3); check("an answer in the middle stays silent while you hold", s.flow.isOpen)
+s.talk = .speaking; s.run(1); check("and you go on", s.flow.isSilent && s.flow.isHeld); s.letGo(); s.run(0.5); check("until you let go", !s.flow.isOpen)
+s = Story(.off); s.flow.isPush = true; s.press(); s.talk = .connecting; s.run(3); s.talk = .listening; s.run(0.1); check("the sound comes when it can hear you", s.actions.last == .chime)
+s.run(30); check("and it stays open", s.flow.isOpen)
+s = Story(.off); s.flow.isPush = true; s.press(); s.talk = .connecting; s.run(1); s.letGo(heard: false); check("let go before it could hear: closed at once", !s.flow.isOpen)
+s.talk = .listening; s.run(5); check("and no sound later", !s.flow.isOpen && !s.actions.contains(.chime))
+s = Story(.off); s.flow.isPush = true; s.press(); s.run(13); check("a call that does not come", s.actions.last == .failed && !s.flow.isHeld)
+s = Story(); s.flow.isPush = true; s.press(); s.run(299); check("a very long hold", s.flow.isOpen); s.run(2); check("but not for ever", !s.flow.isOpen)
+s = Story(); s.flow.isPush = true; s.press(); s.actions += s.flow.close(); s.letGo(); s.run(5); check("closed while held: letting go does nothing", !s.flow.isOpen && s.actions.last == .closeEars)
+s = Story(); s.flow.isPush = true; s.press(); s.letGo(); s.run(0.2); s.press(); s.run(3); check("held again at once", s.flow.isOpen && s.actions.filter { $0 == .closeEars }.isEmpty)
+s = Story(); s.flow.isPush = true; s.call(); s.run(4.2); check("a click is still like the name", s.actions == [.chime, .openEars, .closeEars])
+s = Story(); s.press(); s.run(20); check("holding in hands free", s.flow.isOpen); s.letGo(); s.run(0.5); check("sends too", !s.flow.isOpen)
+s.claude(); s.run(3.7); check("and after the answer it listens as always", s.flow.isOpen); s.run(0.4); check("for 4 seconds", !s.flow.isOpen)
+
+var key = TalkKey()
+check("a press", key.press(at: 10) && !key.isLong(at: 10.6) && key.isLong(at: 10.75))
+check("a held key that repeats is one press", !key.press(at: 10.4) && !key.press(at: 10.45) && key.isLong(at: 10.75))
+check("a press after a lost end is a new one", key.press(at: 20) && !key.isLong(at: 20.1))
+check("the keyboard only counts once it has said yes", !key.isLost(isPressed: false) && !key.isLost(isPressed: true) && key.isLost(isPressed: false))
+key.release(); check("let go", !key.isDown && !key.isLong(at: 90) && !key.isLost(isPressed: false))
+
+// Two taps of a modifier
+
+/// Plays taps as they are seen every 16 milliseconds. Each step: seconds, what is down, and other keys pressed at its beginning.
+func taps(_ steps: [(Double, Int, UInt32)]) -> [DoubleTap.Event] {
+    var tap = DoubleTap(), now = 0.0, keys: UInt32 = 7, events: [DoubleTap.Event] = []
+    for (seconds, modifiers, pressed) in [(0.1, 0, 0)] + steps {
+        keys += pressed
+        for _ in 0..<max(1, Int(seconds / 0.016)) { now += 0.016; if let event = tap.look(modifiers, keys: keys, at: now) { events.append(event) } }
+    }
+    return events
+}
+let command = cmdKey, twice = [(0.08, command, UInt32(0)), (0.1, 0, 0), (0.08, command, 0), (0.1, 0, 0)]
+check("two taps", taps(twice) == [.down(command), .up(command, isShort: true)])
+for kind in DoubleTap.kinds { check("each of the three", taps(twice.map { ($0.0, $0.1 == 0 ? 0 : kind, 0) }).first == .down(kind)) }
+check("the second one held", taps([(0.08, command, 0), (0.1, 0, 0), (3, command, 0)]) == [.down(command)] && taps([(0.08, command, 0), (0.1, 0, 0), (3, command, 0), (0.1, 0, 0)]).last == .up(command, isShort: false))
+check("one tap, or one long press, is none", taps([(0.08, command, 0), (2, 0, 0)]).isEmpty && taps([(3, command, 0), (0.1, 0, 0)]).isEmpty)
+check("too slow", taps([(0.08, command, 0), (0.5, 0, 0), (0.08, command, 0), (0.1, 0, 0)]).isEmpty && taps([(0.5, command, 0), (0.05, 0, 0), (0.08, command, 0), (0.1, 0, 0)]).isEmpty)
+check("Command-C twice", taps([(0.05, command, 0), (0.05, command, 1), (0.08, 0, 0), (0.05, command, 0), (0.05, command, 1), (0.1, 0, 0)]).isEmpty)
+check("a key in between", taps([(0.08, command, 0), (0.05, 0, 0), (0.05, 0, 1), (0.08, command, 0), (0.1, 0, 0)]).isEmpty)
+check("a tap, and then Command-C", taps([(0.08, command, 0), (0.1, 0, 0), (0.06, command, 0), (0.05, command, 1), (0.1, 0, 0)]) == [.down(command), .spoiled(command)])
+check("a tap, and then Command-Shift", taps([(0.08, command, 0), (0.1, 0, 0), (0.06, command, 0), (0.05, command | shiftKey, 0), (0.1, 0, 0)]).last == .spoiled(command))
+check("a key much later does not end a hold", taps([(0.08, command, 0), (0.1, 0, 0), (1, command, 0), (1, command, 1), (0.1, 0, 0)]) == [.down(command), .up(command, isShort: false)])
+check("two different ones", taps([(0.08, command, 0), (0.1, 0, 0), (0.08, optionKey, 0), (0.1, 0, 0)]).isEmpty)
+check("with another one down", taps([(0.2, shiftKey, 0)] + twice.map { ($0.0, $0.1 | shiftKey, 0) }).isEmpty && taps(twice.map { ($0.0, $0.1 == 0 ? 0 : shiftKey, 0) }).isEmpty)
+check("a slow tap can be followed by two good ones", taps([(0.08, command, 0), (0.6, 0, 0)] + twice).count == 2)
+check("one that was down before does not count", { var tap = DoubleTap(); return tap.look(command, keys: 0, at: 0) == nil && tap.look(0, keys: 0, at: 0.1) == nil && tap.look(command, keys: 0, at: 0.2) == nil }())
+
+check("written and shown", Shortcut("double command")?.label == "\u{2318}\u{2318}" && Shortcut("Double cmd") == Shortcut("double command") && Shortcut("double alt")?.label == "\u{2325}\u{2325}" && Shortcut("double ctrl")?.label == "\u{2303}\u{2303}")
+check("and nothing like it", ["double", "double shift", "double c", "double command c", "command command"].allSatisfy { Shortcut($0) == nil } && !Shortcut("double control")!.belongsToTerminals)
+check("as it is kept", Shortcut.text(double: cmdKey) == "double command")
+(keys, problems) = HotKeys.read(["talk": "double command", "stop": "double command"])
+check("not twice the same", keys[.talk]?.isDouble == true && keys[.stop]?.label == "\u{2303}C" && problems.count == 1)
+check("Claude knows how you talk", Briefing.session("Claude", key: "\u{2318}\u{2318}").contains("they hold \u{2318}\u{2318} while they speak") && !Briefing.session("Claude", key: "x").contains("They say \"Claude\", wait") && Briefing.session("Claude").contains("- They say \"Claude\", wait for a sound"))
+
 check("the limit of the plan is said plainly", Transcript.limit("You've hit your 5-hour limit \u{B7} resets 12am (Europe/Paris)") == "Your Claude plan has reached its limit. It goes on at 12am")
 check("also without a time, and nothing else is one", Transcript.limit("You've hit your weekly limit") == "Your Claude plan has reached its limit." && Transcript.limit("API Error: 500") == nil)
 
@@ -353,9 +420,16 @@ check("which apps it wants", ScreenQuestion(forApps)?.title == "use TextEdit and
 let onYes = forApps.map { $0.replacingOccurrences(of: "\u{276F} Deny", with: "  Deny").replacingOccurrences(of: "  Allow for", with: "\u{276F} Allow for") }
 check("the mark is on the yes, and it is the same question", ScreenQuestion(onYes) == ScreenQuestion(forApps) && ScreenQuestion(forApps)?.isOnYes(onYes) == true)
 check("also with the line of the call below it", ScreenQuestion(forApps + ["  \u{2714} Call \u{B7} listening \u{B7} ctrl+x m to mute"]) == ScreenQuestion(forApps))
+let single = screen("  Claude wants to use TextEdit", "     \u{25C9} TextEdit (full access)", "   \u{276F} Deny, and tell Claude what to do differently", "     Allow for this session (1 app)")
+check("a single app has another title", ScreenQuestion(single)?.title == "use TextEdit" && ScreenQuestion(single)?.names == ["TextEdit"] && ScreenQuestion(forApps)?.names == ["TextEdit", "YT Music"])
+check("usual apps are asked for together", Briefing.session("Claude", apps: ["Slack", "Notes"]).contains("Slack, Notes") && !Briefing.session("Claude").contains("usually allow"))
 check("the whole screen", ScreenQuestion(screen("  Take over the screen?", "   esc to deny", "   \u{276F} Deny", "     Allow"))?.title == "take over the screen")
-check("other lists stay for a click", ScreenQuestion(screen("  WARNING: Claude Code running in Bypass Permissions mode", "  \u{276F} No, exit", "    Yes, I accept")) == nil && ScreenQuestion(screen("  Trust this folder?", "  \u{276F} No", "    Yes, Allow")) == nil)
+let warning = screen("  WARNING: Claude Code running in Bypass Permissions mode", "", "  By proceeding, you accept all responsibility.", "  https://code.claude.com", "  \u{276F} No, exit", "    Yes, I accept")
+check("the warning for never asking is asked in its own words", ScreenQuestion(warning)?.detail == "By proceeding, you accept all responsibility." && ScreenQuestion(warning)?.isOnYes(warning) == false && ScreenQuestion(warning)?.isOnYes(warning.map { $0.replacingOccurrences(of: "    Yes", with: "  \u{276F} Yes") }) == true)
+check("other lists stay for a click", ScreenQuestion(screen("  Trust this folder?", "  \u{276F} No", "    Yes, Allow")) == nil)
 check("what Claude writes is not a question", ScreenQuestion(["Claude wants to use these apps", "\u{25C9} TextEdit", "Allow for this session", "\u{276F} "]) == nil)
+
+check("soft at night, but not while somebody is there", Chime.isNight(hour: 3, idle: 900) && Chime.isNight(hour: 23, idle: 900) && !Chime.isNight(hour: 3, idle: 60) && !Chime.isNight(hour: 14, idle: 9_000))
 
 print(failures == 0 ? "All good" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

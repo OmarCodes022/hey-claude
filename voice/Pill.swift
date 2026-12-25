@@ -117,11 +117,12 @@ struct Pill: View {
 
     private var title: String {
         if popup.state == .connecting { return popup.text.isEmpty ? "Getting ready" : popup.text }
+        if popup.isHeld { return popup.hears ? "Listening. Let go to send" : "Wait for the sound" }
         return popup.isVoice || popup.hasSpoken ? "I hear you" : age < 2 && !popup.isFollowing ? "Go ahead" : "Listening"
     }
 
     private var hint: some View {
-        Text("Say \u{201C}\(popup.call)\u{201D} to interrupt").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+        Text(popup.hint).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
     }
 
     private var words: some View {

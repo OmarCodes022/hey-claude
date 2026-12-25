@@ -8,8 +8,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     lazy var microphone = Microphone(net: settings.wakeSound, checker: settings.wakeChecker, isLong: settings.isLongName)
     lazy var window = ClaudeWindow(session: session)
     lazy var menuBar = MenuBar(listen: { [weak self] in self?.called() }, showClaude: { [weak self] in self?.window.show() })
-    lazy var keys = HotKeys { [weak self] key in
-        MainActor.assumeIsolated { key == .talk ? self?.called() : self?.press(key == .stop ? .stop : .dismiss) }
+    lazy var keys = HotKeys(released: { [weak self] in MainActor.assumeIsolated { self?.talkReleased() } }, spoiled: { [weak self] in MainActor.assumeIsolated { self?.talkSpoiled() } }) { [weak self] key in
+        MainActor.assumeIsolated { key == .talk ? self?.talkPressed() : self?.press(key == .stop ? .stop : .dismiss) }
     }
     let listener = Listener()
     let permissions = Permissions()
@@ -44,6 +44,12 @@ final class Controller: NSObject, NSApplicationDelegate {
     var isSpeakerLate = false
     var callSpokeAt = Date.distantPast
     var startedTalking = 0.0
+
+    // Holding the key
+    var talkKey = TalkKey()
+    var hold = (wasHeard: false, hasVoice: false)  // since you hold it
+    var sent: (at: Double, hasVoice: Bool)?  // you let go, and it has not reacted yet
+    var quick: NSObjectProtocol?
 
     // Stopping
     var stoppingSince: Double?
@@ -151,6 +157,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         pausedUntil = settings.pausedUntil
         checkOtherApps()
         keys.set(.talk, on: true)
+        watchForSleep()
         repeating(0.05) { $0.tick() }
         repeating(1) { controller in
             if controller.settings.reload() { controller.useSettings(); controller.appWindow.model.objectWillChange.send() }
@@ -167,7 +174,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         Task {
             if await !microphone.start() { tell("Turn on the microphone for Claude Voice in System Settings") }
-            if !microphone.hasNet, settings.isSetUp { tell("It does not know your voice yet. Learn it in the settings, or use the shortcut") }
+            if !microphone.hasNet, settings.isSetUp, !settings.isPushToTalk { tell("It does not know your voice yet. Learn it in the settings, or use the shortcut") }
         }
         startDictations()
         checkUpdates()
@@ -194,6 +201,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let state = session.state, tickedAt = now
         if let ends = noteEnds, note != ends.text || ends.isOver() { if note == ends.text { note = nil }; noteEnds = nil }
         if now < callsAgainUntil, state.isReady { callsAgainUntil = 0; log("it is ready again, so the call comes"); called() }
+        checkHold()
         if hasBegun, appWindow.model.learning == .listening, flow.isOpen { act(flow.close()) }  // you talk to the page, and not to Claude
         if state.talk == .speaking || listener.isSpeaking { spokeAt = .now } else { quietAt = .now }
         if state.talk == .speaking {
@@ -213,8 +221,11 @@ final class Controller: NSObject, NSApplicationDelegate {
         if state.talk == .speaking { talkedAt = now }
         let isAtWork = isAtWork(state)
         job.update(isWorking: isAtWork, talkStart: startedTalking, talkEnd: talkedAt, at: now)
-        if job.isOpen, !state.needsClick, flow.isOpen, calledAt < jobAt, !isVoice, state.talk != .speaking { act(flow.close()) }  // from now on only its name
+        if job.isOpen, !state.needsClick, flow.isOpen, !flow.isByHand, calledAt < jobAt, !isVoice, state.talk != .speaking { act(flow.close()) }  // from now on only its name
         act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, hasJob: job.isOpen && !state.needsClick, isPlaying: microphone.playback.isPlaying && !quieter.isWorking, at: now))
+        if flow.isByHand, isVoice { hold.hasVoice = true }
+        checkSent(state)
+        checkNeeds()
         keepQuiet()
         if state.talk == .speaking { silencer.follow() }
         silencer.isOn = (flow.isSilent || listener.isSpeaking) && state.talk != .off  // never two voices
@@ -242,7 +253,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             case .startCall: session.startCall()
             case .hangUp: session.hangUp()
             case .chime: Chime.play(); (popup.isFollowing, popup.hasSpoken) = (false, false)
-            case .failed: session.hangUp(); tell(session.limit ?? session.state.refusal ?? "The call did not start. Say \u{201C}\(settings.call)\u{201D} to try again")
+            case .failed: session.hangUp(); tell(session.limit ?? session.state.refusal ?? "The call did not start. \(settings.howToCall) to try again")
             case .openEars, .closeEars: break  // keepEars does it, and repeats it if a key press got lost
             }
         }
@@ -255,6 +266,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let open = flow.isOpen && askedAt == nil && !listener.isSpeaking
         popup.hears = !state.isMuted && open || listener.isListening
         overheard.listen(open)
+        if flow.isHeld, open, !state.isMuted { hold.wasHeard = true }
         guard state.isMuted == open, now - turnedAt > 0.4 else { return }
         turnedAt = now
         session.setMuted(!open)

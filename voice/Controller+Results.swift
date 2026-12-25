@@ -46,7 +46,7 @@ extension Controller {
         guard let relay = relayed else { return }
         guard !microphone.isPaused else { return relayed!.wait(at: now) }
         if relay.isTold(startedTalking, talkedAt) { return (relayed, relaySpeech) = (nil, startedTalking) }
-        let isTaken = state.talk == .speaking || flow.isOpen || microphone.isTalking || listener.isAsking || listener.isSpeaking || askedAt != nil
+        let isTaken = state.talk == .speaking || isYourTurn || microphone.isTalking || listener.isAsking || listener.isSpeaking || askedAt != nil
         if relay.isLate(at: now) || state.needsClick {  // a list on its screen would take the note for an answer
             guard !isTaken else { return }
             session.forget(relay.note)

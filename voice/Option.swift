@@ -36,6 +36,7 @@ extension Controller {
             }, restarts: restarts)
         }
         var all = [
+            choice("talk_mode", "how they talk; hands_free: say the name, then talk; push_to_talk: it only listens while they hold the key of shortcut_talk, for loud places", ["hands_free", "push_to_talk"], restarts: true) { settings.talkMode },
             number("listen_seconds", "how long it listens after its name and after an answer; 0 is only after its name", 0...60, isWhole: true) { settings.listenSeconds },
             number("wakes_easily", "how easily its name wakes it; more also means more false alarms; 0.5 is usual", 0...1) { settings.easily },
             number("sound", "how loud the sound is that says it listens; 0 is off", 0...1) { settings.sound },
@@ -61,7 +62,7 @@ extension Controller {
                 settings.set("permissions", new)
                 return nil
             }, restarts: true, warning: { value in
-                if value == "never" { return Step(title: "get full access, and never ask you again", detail: "It can then change and delete files, run commands, and send things in your name") }
+                if value == "never" { return Step(title: "get full access and never ask you again. That can be dangerous, and is your responsibility", detail: "I can then change and delete files, run commands, and send things in your name. Claude Code warns that this is meant for a Mac that can easily be restored, and that you take all responsibility. Your yes is also the answer to that warning") }
                 return value == "auto" && settings.permissions == "manual" ? Step(title: "decide myself what to ask you", detail: "Until now you are asked before every change") : nil
             }))
         all.append(Option(name: "while_locked", about: "also works while the Mac is locked", values: "on, off", now: { Option.text(settings.whileLocked) },
@@ -74,8 +75,15 @@ extension Controller {
             settings.set("folder", path)
             return nil
         }, restarts: true))
+        all.append(Option(name: "apps", about: "apps that are asked for together, so that one yes lasts for the day", values: "names with commas between them, or none", now: { settings.apps.isEmpty ? "none" : settings.apps.joined(separator: ", ") }, change: {
+            let names = $0 == "none" ? [] : $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            guard names.count <= 12, names.allSatisfy({ $0.count < 40 }) else { return "up to 12 names of apps" }
+            settings.set("apps", names)
+            return nil
+        }, restarts: true))
         for key in HotKeys.Key.allCases {
-            all.append(Option(name: "shortcut_\(key.name)", about: "the keys for \(key.name)", values: "like \(key.usual), or off", now: { [weak self] in self?.keys.shortcuts[key] == nil ? "off" : settings.shortcuts[key.name].flatMap { Shortcut($0) == nil ? nil : $0 } ?? key.usual }, change: { [weak self] text in
+            all.append(Option(name: "shortcut_\(key.name)", about: "the keys for \(key.name)", values: "like \(key.usual), double command for two taps, or off", now: { [weak self] in self?.keys.shortcuts[key] == nil ? "off" : settings.shortcuts[key.name].flatMap { Shortcut($0) == nil ? nil : $0 } ?? key.usual }, change: { [weak self] text in
+                if text == "off", key == .talk, settings.isPushToTalk { return "a key, because push to talk needs one" }
                 if text != "off" {
                     guard let new = Shortcut(text) else { return "like control+option+c, or off" }
                     if let other = self?.keys.shortcuts.first(where: { $0.key != key && $0.value == new })?.key { return "another one: that is already the one for \(other.name)" }

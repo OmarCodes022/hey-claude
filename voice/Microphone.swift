@@ -93,7 +93,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
 
     func start() async -> Bool {
         guard await AVCaptureDevice.requestAccess(for: .audio) else { return false }
-        await MainActor.run { listen() }
+        await MainActor.run { mayListen = true; listen() }
         return true
     }
 
@@ -105,6 +105,14 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         }
     }
 
+    /// Push to talk does not need it all the time.
+    var isNeeded = true {
+        didSet { if isNeeded != oldValue, mayListen { listen() } }
+    }
+    private var mayListen = false
+    /// Whether its name counts.
+    var wakes = true
+
     /// Also after another microphone was chosen in the system settings.
     func check() { if session != nil, AVCaptureDevice.default(for: .audio)?.uniqueID != device { listen() } }
     private var device: String?
@@ -113,6 +121,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         session?.stopRunning()
         session = nil
         queue.async { [self] in forget() }
+        guard isNeeded else { return }
         guard !isPaused, let microphone = AVCaptureDevice.default(for: .audio), let input = try? AVCaptureDeviceInput(device: microphone)
         else { return }
         let new = AVCaptureSession(), output = AVCaptureAudioDataOutput()
@@ -172,6 +181,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         fresh = 0
         if let learns { return learns(new) }
         if isComparing { likeness = playback.likeness(of: recent) }
+        guard wakes else { return }
         if isTalkedOver, let voice, let net, let checker = ear.checker {
             ear.rest()
             let isName = over.isName([ear.sound] + (voice.echo.isReady ? [cleaned] : []), own: voice.latest(Ear.samples), net: net, checker: checker,

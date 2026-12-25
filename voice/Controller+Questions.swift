@@ -40,6 +40,7 @@ extension Controller {
         let was = isLocked
         isLocked = Lock.isOn
         permissions.lock()
+        if isLocked { dropHold() }
         guard was, !isLocked, let since = lockedOutAt else { return }
         lockedOutAt = nil
         guard now - since < 3_600 else { return }  // by then it is about something else
@@ -71,7 +72,16 @@ extension Controller {
         guard new != screenQuestion?.question else { return }
         if let old = screenQuestion { screenQuestion = nil; permissions.drop(old.id) }
         guard let new else { return }
-        let id = permissions.ask(Step(title: new.title, detail: new.detail), isOnScreen: true) { [weak self] yes in self?.screenQuestion?.answeredAt = self?.now; self?.session.answer(new, yes) }
+        if new.isWarning, settings.hasJustAgreed {
+            log("you have just said yes to that")
+            (screenQuestion, settings.agreedAt) = ((new, .min, now), .distantPast)
+            return session.answer(new, true)
+        }
+        let id = permissions.ask(Step(title: new.title, detail: new.detail), isOnScreen: true) { [weak self] yes in
+            self?.screenQuestion?.answeredAt = self?.now
+            self?.session.answer(new, yes)
+            if yes, !new.names.isEmpty { self?.settings.allowed(new.names) }
+        }
         screenQuestion = (new, id, nil)
     }
 
@@ -85,7 +95,7 @@ extension Controller {
         }
         clickGoneAt = nil
         clickSince = clickSince ?? .now
-        if state.talk == .speaking { clickTold = true }
+        if state.talk == .speaking || !settings.isSetUp { clickTold = true }  // in the setup you are looking at it
         if !clickTold, !canTell, !microphone.isPaused, state.talk == .off || -clickSince!.timeIntervalSinceNow > Self.patience {
             clickTold = true
             macSays("There is a question on the screen that only you can answer.")

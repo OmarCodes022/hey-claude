@@ -44,6 +44,8 @@ extension Model {
 
     /// Starts Claude in its folder. The window in which it asks opens by itself.
     func trustFolder() {
+        // Never asking is what is chosen at first, so here somebody has to say yes to it. That also answers the warning of Claude Code.
+        if settings.hasFullAccess, !app.hasBegun, !agreesFull(settings) { settings.set("permissions", "auto") }
         if settings.isWithoutFolder { settings.set("folder", NSHomeDirectory() + "/Claude Voice") }
         try? FileManager.default.createDirectory(atPath: settings.folder, withIntermediateDirectories: true)
         isStarting = true

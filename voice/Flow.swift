@@ -5,6 +5,7 @@ import Foundation
 /// There is one rule: it listens for a few seconds after its name, and after it talked. Any other time you say its name, also
 /// to interrupt it: a cough or a word to somebody else must not stop it, and on many speakers it would hear itself. It never guesses what was a question, or whether you are still there.
 /// Nobody has to hang up. After two quiet minutes the call ends, because an open one costs power.
+/// Push to talk is the other way: the ears are open for as long as you hold the key, and nothing else opens them.
 struct Flow {
     enum Talk { case off, connecting, listening, thinking, speaking }
     enum Action: Equatable { case startCall, hangUp, openEars, closeEars, chime, failed }
@@ -13,9 +14,13 @@ struct Flow {
     static let patience = 12.0  // seconds for a call to start
     static let idle = 120.0  // before the call ends by itself
     static let longest = 30.0  // of sound without a single pause. Nobody talks like that, so it is noise
+    static let tail = 0.4  // after you let go, so that the last word is not cut
+    static let longestHold = 300.0  // then the key must have got lost
 
     /// Seconds to start talking. With 0 it stops listening as soon as it stops talking, and you always say the name.
     var wait = usual
+    /// Push to talk: it does not listen by itself after an answer.
+    var isPush = false
 
     private(set) var isOpen = false  // the ears, as they should be
     /// How much is left of the time to start talking, from 1 to 0. While somebody talks it is all of it.
@@ -23,6 +28,11 @@ struct Flow {
         guard let closesAt else { return 1 }
         return min(1, max(0, (closesAt - now) / (wait > 0 ? wait : Self.usual)))
     }
+    private(set) var isHeld = false  // you hold the key
+    private var heldAt = 0.0
+    private var leavesAt: Double?  // you let go, and this is the end of the tail
+    /// Held, or let go just now. Then no pause and no silence closes the ears.
+    var isByHand: Bool { isHeld || leavesAt != nil }
     private var talk = Talk.off
     private var closesAt: Double?
     private var openedAt = 0.0
@@ -38,6 +48,7 @@ struct Flow {
 
     /// You said its name, or pressed the key.
     mutating func called(at now: Double) -> [Action] {
+        leavesAt = nil
         if isOpen, talk == .listening { return openAfterName(at: now) }  // it already listens, so no sound
         var actions: [Action] = []
         if talk == .off, !(isOpen && chimeDue) { actions.append(.startCall) }  // it was not asked to start already
@@ -46,6 +57,23 @@ struct Flow {
         if !chimeDue { actions.append(.chime) }
         (isDismissed, isCut) = (false, talk == .speaking)
         return actions + openAfterName(at: now)
+    }
+
+    /// The key is held. From now on only letting go of it closes the ears, or something that matters more.
+    mutating func hold(at now: Double) { if isOpen { (isHeld, heldAt, leavesAt, closesAt) = (true, now, nil, nil) } }
+
+    /// The call hears the silence after that, and answers. wasHeard: it could hear you at all. Else there is nothing to wait for.
+    mutating func letGo(at now: Double, wasHeard: Bool = true) -> [Action] {
+        guard isHeld else { return [] }
+        (isHeld, leavesAt) = (false, now + Self.tail)
+        return wasHeard ? [] : leave()
+    }
+
+    /// What you interrupted stays silent.
+    private mutating func leave() -> [Action] {
+        let wasCut = isCut && talk == .speaking, actions = close()
+        isCut = wasCut
+        return actions
     }
 
     /// Closes its ears, and keeps it silent for what it was about to say. seconds: at least that long, because an answer to
@@ -60,7 +88,7 @@ struct Flow {
 
     /// Also for a permission question, or another app that needs the microphone.
     mutating func close() -> [Action] {
-        (chimeDue, isCut, closesAt) = (false, false, nil)
+        (chimeDue, isCut, closesAt, isHeld, leavesAt) = (false, false, nil, false, nil)
         guard isOpen else { return [] }
         isOpen = false
         return [.closeEars]
@@ -74,6 +102,8 @@ struct Flow {
         talk = new
         if isOpen, new == .connecting || new == .off && old == .off, now - openedAt > Self.patience { return close() + [.failed] }
         var actions: [Action] = []
+        if isHeld, now - heldAt > Self.longestHold { actions += letGo(at: now) }
+        if let leavesAt, now >= leavesAt { actions += leave() }
         switch new {
         case .off:
             isDismissed = false
@@ -83,6 +113,7 @@ struct Flow {
             if isOpen { stayOpen(at: now) }
             isCut = false  // what you interrupted is over, and what comes now is a new answer. With open ears it would hear itself
         case .speaking:
+            if isHeld { isCut = true }  // you are not done yet
             if isCut { stayOpen(at: now) } else { actions += close() }
         case .listening:
             if chimeDue {
@@ -90,7 +121,8 @@ struct Flow {
                 actions = [.chime] + openAfterName(at: now)
             }
             if old == .speaking || old == .thinking {
-                if !isDismissed, isCut || !hasJob && !isPlaying || isOpen { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
+                if isCut, !isOpen {}  // you interrupted it, and let go of the key
+                else if !isDismissed, isCut || !hasJob && !isPlaying && !isPush || isOpen { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
                 isCut = false
             }
             if isDismissed, now >= quietUntil { isDismissed = false }
@@ -110,7 +142,7 @@ struct Flow {
     private mutating func openAfterName(at now: Double) -> [Action] { open(at: now, for: wait > 0 ? wait : Self.usual) }
 
     private mutating func open(at now: Double, for seconds: Double) -> [Action] {
-        (closesAt, openedAt) = (now + seconds, now)
+        (closesAt, openedAt) = (isByHand ? nil : now + seconds, now)
         guard !isOpen else { return [] }
         isOpen = true
         return [.openEars]
