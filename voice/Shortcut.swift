@@ -1,7 +1,7 @@
 import Carbon.HIToolbox
 import Foundation
 
-/// A key with its modifiers, written like "control+option+c", "escape" or "f5".
+/// A key with its modifiers, written like "control+option+c", "escape" or "f5". Or a modifier alone, tapped twice: "double command".
 struct Shortcut: Equatable {
     let code: Int
     let modifiers: Int
@@ -17,8 +17,19 @@ struct Shortcut: Equatable {
     private static let kinds = [("control", controlKey, "\u{2303}"), ("option", optionKey, "\u{2325}"), ("shift", shiftKey, "\u{21E7}"), ("command", cmdKey, "\u{2318}")]
     private static let short = ["ctrl": "control", "alt": "option", "cmd": "command"]
 
+    static let double = "double"
+    /// macOS knows no such shortcut, so DoubleTap looks for it.
+    var isDouble: Bool { key == Self.double }
+    static func text(double modifier: Int) -> String { "\(double) \(kinds.first { $0.1 == modifier }?.0 ?? "")" }
+
     /// nil if it is not a key, or one that you need for typing.
     init?(_ text: String) {
+        let words = text.lowercased().split { $0 == " " || $0 == "+" }.map(String.init)
+        if words.count == 2, words[0] == Self.double {
+            guard let kind = Self.kinds.first(where: { $0.0 == Self.short[words[1]] ?? words[1] }), DoubleTap.kinds.contains(kind.1) else { return nil }
+            (code, modifiers, key) = (-1, kind.1, Self.double)
+            return
+        }
         var parts = text.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
         guard let last = parts.popLast() else { return nil }
         var modifiers = 0
@@ -42,7 +53,8 @@ struct Shortcut: Equatable {
 
     /// As menus show it.
     var label: String {
-        Self.kinds.filter { modifiers & $0.1 != 0 }.map(\.2).joined() + (key == "escape" ? "esc" : key.count == 1 ? key.uppercased() : key.capitalized)
+        if isDouble { return String(repeating: Self.kinds.first { $0.1 == modifiers }?.2 ?? "", count: 2) }
+        return Self.kinds.filter { modifiers & $0.1 != 0 }.map(\.2).joined() + (key == "escape" ? "esc" : key.count == 1 ? key.uppercased() : key.capitalized)
     }
 
     /// In a terminal, Control with a letter already means something.
