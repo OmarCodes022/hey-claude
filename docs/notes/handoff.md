@@ -64,8 +64,16 @@ Built and tested on `feat/app-settings`:
   them, and teaches it as wrong. It also learns them with a short pause, as in "Hey, Claude". Measured with 36 computer voices, 25 of them with an
   accent, in `state/dev/review2/sound`: about as good as "Claude" for native voices, weaker for some strong accents, when said very fast, or
   over talk. No real person was measured with it yet.
-- **How much a yes covers** follows "Before changes": more of the same with "Claude decides", only that one with "Ask me" (`Step`).
+- **How much a yes covers** follows "Ask for my permission": more of the same with "If risky", only that one with "Always" (`Step`).
 - **While the Mac is locked**, a yes does not count, unless working while locked is on. Claude says so, and goes on after the unlocking.
+- **Speed:** after a break of some minutes, the first answer took 19 seconds with a conversation of 200,000 tokens, because the server reads all of it
+  again. A short one took 1.5. `Tidy` sums it up over 100,000 tokens, after a quiet minute; anything you want stops it.
+- **Other sound:** `quieter` silences music and videos while one of you talks. Before, it heard a song after each answer, and answered it.
+- **An open call makes the microphone 24 dB quieter for other apps**, even a muted one (`state/dev/duck.py`). So it hangs up for them, and calls
+  back at once if there is still work.
+- **While a question waits, the screen does not say that Claude works.** `isAtWork` remembers it, or the job would seem over.
+- **Defaults:** everything useful is on, and the setup only asks for the language and how much Claude asks, which
+  starts with never. Who used the app before keeps `auto`. Claude Code shows a warning once for never, and only the user may accept it.
 - macOS' own permission windows cannot be answered by the app, on purpose. Claude only tells you about them.
 - **A yes is only a yes** when every word of it is one ("okay, let me think" is not), and it only covers what was asked aloud. What comes
   later gets a question of its own.

@@ -35,14 +35,17 @@ How much it asks is up to you. Choose it in the settings, under Claude, or say i
 
 | | When it asks | What your yes covers |
 |---|---|---|
-| **Never ask** | Never | |
-| **Claude decides**, the usual | Only when Claude finds it necessary | More of the same, until that job is done: the same program, the same tool, or other files |
-| **Ask me** | Before every change | Only that. Not asked again: exactly the same, commands that only look, and files in the same folder |
+| **Never**, the usual | Never. Claude Code wants you to accept that once, on its own screen | |
+| **If risky** | Only when Claude finds it risky | More of the same, until that job is done: the same program, the same tool, or other files |
+| **Always** | Before every change | Only that. Not asked again: exactly the same, commands that only look, and files in the same folder |
 
 - With the last two, deleting, paying, pushing and publishing are asked every time, and so are files that decide what other programs do.
-- While the Mac is locked, a yes does not count, because anybody could say it. Claude tells you what it needs, and goes on once you unlock it.
-  With "Work while the Mac is locked" turned on, you can answer as always.
-- Controlling a new Mac app has to be allowed on the screen. The window opens by itself, and closes once nothing is left to answer.
+- While the Mac is locked, a yes may not count, because anybody could say it. Then Claude tells you what it needs, and goes on once you unlock it.
+  That is only so if you turned "Work while the Mac is locked" off. It is on from the beginning, and then you can answer as always.
+- Claude Code asks for each app it wants to control, also with "Never", as far as is known. You answer that with a yes or no too. It then
+  counts for up to 24 hours. The few other questions on its own screen need a click: the window opens and closes by itself.
+- Under **Settings, General, Mac permissions** you can allow the big ones once: all your files, clicking, and seeing the screen. Then macOS
+  asks much less.
 - macOS asks some things itself, for example whether an app may see your contacts. Claude tells you what it asks. No app may
   answer that for you.
 
@@ -50,7 +53,9 @@ How much it asks is up to you. Choose it in the settings, under Claude, or say i
 
 | Situation | What it does |
 |---|---|
-| A meeting, a recording or dictation starts | It lets go of the microphone, and comes back afterwards |
+| A meeting, a recording or dictation starts | It lets go of the microphone, and comes back afterwards. Work goes on, and you still hear the result |
+| Music or a video plays | It is silent while one of you talks, and goes on right after |
+| You talked a lot with Claude | After a quiet minute it sums up the conversation, because a long one makes the first answer after a break slow. Details can get lost |
 | Its name is said in a video | It ignores that |
 | You talk before the sound | The pop-up says "Wait for the sound" |
 | The microphone gives no sound, for example with the lid closed | It says so once |
@@ -58,20 +63,21 @@ How much it asks is up to you. Choose it in the settings, under Claude, or say i
 | Claude's voice says nothing for 30 seconds, or cannot | The Mac's own voice says it. That is only the backup |
 | Another tool pings when Claude Code is done | It stays quiet here, and goes on everywhere else. The app puts a condition in front of that hook in Claude Code's settings, only when the hook does nothing but ping. Removing the app in its settings or with `install.sh --remove` takes it out. Left behind, it changes nothing |
 | Sighs, snoring, coughs or doors | A second, better detector looks again before anything happens |
-| Your Mac is locked | It talks, but Claude Code does not start work by voice |
+| Your Mac is locked | It works as always, unless you turned that off. Then it talks, but starts no work by voice |
 
 ## The menu
 
 Click the burst in the menu bar to talk. Right-click it for the menu:
 
 - **Settings:** a window with all of them
-- **Pause for an hour**
+- **Pause for an hour:** it hears nothing, not even its name. In the settings, you can also choose 4 hours, a day, or a time like 8:00
 - **Show Claude's screen:** the hidden Claude Code window, to see what it does
 - **Start at login**
 - **Full access, never ask:** no more questions before it changes, deletes or sends something
 - **Work while the Mac is locked**
 
-The last two are off until you turn them on, and tell you first what that means.
+"Full access" is the same as "Never" for permissions. It is on unless you chose something else in the setup. The other two are on from the beginning. While the Mac is
+locked, anyone near it can then give Claude work, so turn that off if others are around.
 
 ## Settings
 
@@ -84,8 +90,8 @@ They are kept in `~/Library/Application Support/Claude Voice/settings.json`. The
 |---|---|---|
 | `folder` | Where Claude works. Claude Code has to trust it, and does not remember that for your home folder | your home folder. The installer sets `~/Claude Voice` |
 | `model`, `effort` | Which Claude, and how long it thinks | `sonnet`, `low` |
-| `permissions` | How much it asks: `auto`, `manual`, or `bypassPermissions` for never | `auto` |
-| `while_locked` | `true`: also works while the Mac is locked | `false` |
+| `permissions` | How much it asks: `auto`, `manual`, or `bypassPermissions` for never | `bypassPermissions` |
+| `while_locked` | `true`: also works while the Mac is locked | `true` |
 | `wake` | `claude` or `hey-claude`. The longer one is learned first: choose it in the settings, and say it ten times | `claude` |
 | `language` | The one language you and Claude speak: `en` or `fr` | `en` |
 | `quiet_others` | Hooks of other tools that ping when Claude Code is done stay quiet in this app | `true` |
