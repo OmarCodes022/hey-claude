@@ -22,9 +22,15 @@ enum Chime {
         return sound
     }()
 
+    /// At night, when nobody has used the Mac for a while, somebody may be asleep. A noise can be like its name, and must not wake them.
+    static func isNight(hour: Int, idle: Double) -> Bool { (hour >= 23 || hour < 7) && idle > 600 }
+    private static var isNight: Bool {
+        isNight(hour: Calendar.current.component(.hour, from: .now), idle: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!))
+    }
+
     static func play() {
         guard level > 0 else { return }
-        sound?.volume = Float(0.6 * level)
+        sound?.volume = Float((isNight ? 0.12 : 0.6) * level)
         sound?.stop()
         sound?.play()
     }

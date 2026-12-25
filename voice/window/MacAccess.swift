@@ -1,4 +1,7 @@
 import AppKit
+import Contacts
+import EventKit
+import Photos
 import SwiftUI
 
 /// What macOS wants allowed once, or it stops the work later with a question that only a click can answer.
@@ -33,6 +36,18 @@ enum MacAccess: CaseIterable {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(page)")!)
     }
 
+    /// Contacts, calendar, reminders and photos: macOS asks for each once, so let it do that now and not in the middle of the work.
+    @MainActor static func askTheRest() async {
+        _ = try? await CNContactStore().requestAccess(for: .contacts)
+        _ = try? await EKEventStore().requestFullAccessToEvents()
+        _ = try? await EKEventStore().requestFullAccessToReminders()
+        _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+    }
+    static var hasAskedTheRest: Bool {
+        CNContactStore.authorizationStatus(for: .contacts) != .notDetermined && EKEventStore.authorizationStatus(for: .event) != .notDetermined
+            && EKEventStore.authorizationStatus(for: .reminder) != .notDetermined && PHPhotoLibrary.authorizationStatus(for: .readWrite) != .notDetermined
+    }
+
     static var missing: Int { allCases.filter { !$0.isAllowed }.count }
 }
 
@@ -52,6 +67,11 @@ struct MacAccessView: View {
                             let isAllowed = one.isAllowed
                             if one != .files { Line() }
                             CheckRow(title: one.title, detail: one.detail, state: isAllowed ? .fine : .waiting, button: isAllowed ? "" : "Allow") { one.ask() }
+                        }
+                        Line()
+                        let isAsked = MacAccess.hasAskedTheRest
+                        CheckRow(title: "Contacts, calendar, reminders and photos", detail: isAsked ? "macOS has asked you for all of them" : "Four short questions now, instead of later", state: isAsked ? .fine : .waiting, button: isAsked ? "" : "Ask me") {
+                            Task { await MacAccess.askTheRest() }
                         }
                     }
                     Text(missing == 0 ? "All set." : "macOS may want to open Claude Voice again for it. That is fine.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5))
