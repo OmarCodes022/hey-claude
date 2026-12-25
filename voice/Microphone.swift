@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import os
 
@@ -42,6 +43,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     /// What other apps play. A name in a video is not a call.
     let playback = Playback()
     var onCall: () -> Void = {}
+    var onSure: (Float) -> Void = { _ in }  // how sure the checker was that it was the name
     var onRefused: (Float) -> Void = { _ in }  // it sounded like the name, but the checker was only this sure
     /// likeness: how much the last second is like something another app played. Only while comparing, because it costs power.
     var onSound: (_ sound: AVAudioPCMBuffer, _ likeness: Float?) -> Void = { _, _ in }
@@ -158,11 +160,14 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         let sound = UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))
         recent += sound
         ear.hear(sound)
-        if let voice { cleaned = (cleaned + voice.echo.hear(sound)).suffix(Ear.samples) }
+        if let voice {
+            cleaned += voice.echo.hear(sound)
+            cleaned.removeFirst(max(0, cleaned.count - Ear.samples))
+        }
         fresh += Int(buffer.frameLength)
         recent.removeFirst(max(0, recent.count - WakeNet.samples))
         guard fresh >= Self.step else { return }
-        measure(sqrt(recent.suffix(fresh).reduce(0) { $0 + $1 * $1 } / Float(fresh)))
+        measure(vDSP.rootMeanSquare(recent.suffix(fresh)))
         let new = Array(recent.suffix(fresh))
         fresh = 0
         if let learns { return learns(new) }
@@ -181,6 +186,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         if let refused = ear.refused { DispatchQueue.main.async { [onRefused] in onRefused(refused) } }
         // Every time and not only once: said over other sound, a name is like that sound at first, and then it is not.
         guard isName, -calledAt.timeIntervalSinceNow > 1.5, !playback.isSource(of: recent) else { return }
+        DispatchQueue.main.async { [onSure, opinion = ear.opinion] in onSure(opinion) }
         found()
     }
 
