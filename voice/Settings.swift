@@ -54,6 +54,10 @@ final class Settings {
         }
     }
     private static let never = "bypassPermissions"
+    /// You said yes to it, and were told what Claude Code warns of. So that yes is also the answer to its warning, once. The warning only
+    /// comes when Claude starts again, and that waits until your talk is over.
+    var agreedAt = Date.distantPast
+    var hasJustAgreed: Bool { -agreedAt.timeIntervalSinceNow < 3_600 }
     /// Claude also takes spoken requests while the Mac is locked.
     var whileLocked: Bool {
         get { values["while_locked"] as? Bool ?? true }
@@ -72,6 +76,9 @@ final class Settings {
     /// For yes, no, dismiss, stop and the live words. "en" or "fr".
     var language: String { text("language") ?? "en" }
     var hasLanguage: Bool { text("language") != nil }
+    /// Apps you have allowed before. The next time one of them is needed, it asks for all of them at once, so that one yes lasts for the day.
+    var apps: [String] { (values["apps"] as? [Any] ?? []).compactMap { $0 as? String } }
+    func allowed(_ names: [String]) { set("apps", Array((names + apps.filter { !names.contains($0) }).prefix(12))) }
     var isPopupAtTop: Bool { flag("popup_at_top") ?? false }
     /// The name of a screen. Without it, the one with the mouse.
     var popupScreen: String? { text("popup_screen").flatMap { $0 == "mouse" ? nil : $0 } }
@@ -89,6 +96,12 @@ final class Settings {
     var listenSeconds: Double { number("listen_seconds").map { min(60, max(0, $0)) } ?? Flow.usual }
     /// For "talk", "dismiss" and "stop", like "control+option+c", or "off".
     var shortcuts: [String: String] { (values["shortcuts"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String } }
+    /// It only listens while you hold the key for talking.
+    var isPushToTalk: Bool { talkMode == "push_to_talk" }
+    var talkMode: String { text("talk_mode") == "push_to_talk" ? "push_to_talk" : "hands_free" }
+    /// As it is shown. Without one that works, it is the usual one.
+    var talkKey: String { (Shortcut(shortcuts["talk"] ?? "") ?? Shortcut(HotKeys.Key.talk.usual))?.label ?? "" }
+    var howToCall: String { isPushToTalk ? "Hold \(talkKey)" : "Say \u{201C}\(call)\u{201D}" }
     /// What you say to call it.
     var call: String { isLongName ? "Hey Claude" : "Claude" }
     var isLongName: Bool { wake != "claude" }
