@@ -25,10 +25,9 @@ struct SettingsView: View {
             .padding(10).padding(.top, 34).frame(maxHeight: .infinity).background(.black.opacity(0.22))
             VStack(alignment: .leading, spacing: 13) {
                 Text(Self.pages[model.page].1).font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.95))
-                page
-                Spacer(minLength: 0)
+                ScrollView { VStack(alignment: .leading, spacing: 13) { page }.frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
             }
-            .padding(16)
+            .padding([.horizontal, .top], 16).padding(.bottom, 12)
         }
         .ignoresSafeArea()
     }
@@ -63,10 +62,10 @@ private struct GeneralPage: View {
             key(.stop, "Stop", "Only works while there is something to stop")
         }
         if !model.problem.isEmpty { Text(model.problem).font(.system(size: 12, weight: .medium)).foregroundStyle(orange) }
+        PauseCard(model: model)
         Card {
-            Row(title: "Pause for an hour", detail: model.app.pausedUntil.map { "Paused until \($0.formatted(date: .omitted, time: .shortened))" } ?? "It hears nothing, not even its name. Also in the menu") {
-                Push(title: model.app.pausedUntil == nil ? "Pause" : "Go on") { model.app.pause(model.app.pausedUntil == nil); model.objectWillChange.send() }
-            }
+            let missing = MacAccess.missing
+            Row(title: "Mac permissions", detail: missing == 0 ? "All allowed" : "\(missing) can still stop Claude with a question of macOS") { Push(title: "Show") { model.app.appWindow.showMacAccess() } }
         }
     }
 
@@ -175,11 +174,10 @@ private struct PopupPage: View {
 
 private struct ClaudePage: View {
     @ObservedObject var model: Model
-    private static let asks = ["manual": "Each yes covers only that", "auto": "Rarely asks. A yes covers more of the same, for that job", "bypassPermissions": "It does everything without a question"]
     var body: some View {
         Card {
-            Row(title: "Before changes", detail: Self.asks[model.settings.permissions] ?? "") {
-                Choice(options: [("manual", "Ask me"), ("auto", "Claude decides"), ("bypassPermissions", "Never ask")], value: model.settings.permissions) { model.ask($0) }
+            Row(title: "Ask for my permission", detail: Asking.all.first { $0.value == model.settings.permissions }?.detail ?? "") {
+                Choice(options: Asking.all.map { ($0.value, $0.title) }, value: model.settings.permissions) { model.ask($0) }
             }
             Line()
             Row(title: "Work while the Mac is locked", detail: "Anyone near your Mac could give it work") { Flip(isOn: model.settings.whileLocked) { model.work(whileLocked: !model.settings.whileLocked) } }
