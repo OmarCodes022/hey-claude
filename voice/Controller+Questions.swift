@@ -47,14 +47,38 @@ extension Controller {
         session.note("\(Relay.mark), which I did not type: my Mac is unlocked now. If it still makes sense, go on with what you needed a yes for. I am asked again.")
     }
 
+    /// While a question waits for you, Claude's screen does not say that it works. But its work is not over: it goes on right after.
+    func isAtWork(_ state: Session.State) -> Bool {
+        let waited = waitsForYou, isClaudes = !permissions.waiting.isEmpty && !permissions.isOwn
+        waitsForYou = isClaudes || wasBusy && (state.needsClick || !permissions.waiting.isEmpty)
+        if waitsForYou { waitedAt = now }
+        if waited, !waitsForYou, stoppingSince == nil, waitedAt > 0 {  // answered, so show again that it works
+            hidesWork = false
+            if !job.isOpen, !noteAtWork { job.start(at: now) }
+        }
+        if state.isWorking, !waitsForYou { waitedAt = -.infinity }
+        return state.isWorking || waitsForYou || now - waitedAt < 2
+    }
+
     func answered(_ yes: Bool) {
         log("answer: \(yes ? "yes" : "no")")
         permissions.answer(yes)
     }
 
+    /// Whether it may use an app only stands on Claude's screen. You are asked like for everything else, and your answer is typed there.
+    func checkScreenQuestion(_ state: Session.State) {
+        let new = state.needsClick ? ScreenQuestion(session.lines) : nil
+        guard new != screenQuestion?.question else { return }
+        if let old = screenQuestion { screenQuestion = nil; permissions.drop(old.id) }
+        guard let new else { return }
+        let id = permissions.ask(Step(title: new.title, detail: new.detail), isOnScreen: true) { [weak self] yes in self?.screenQuestion?.answeredAt = self?.now; self?.session.answer(new, yes) }
+        screenQuestion = (new, id, nil)
+    }
+
     /// Some questions of Claude only take a key on its own screen. Bring it to the front, and say so.
     func checkClick(_ state: Session.State) {
-        guard state.needsClick, permissions.waiting.isEmpty else {
+        let isAnswered = now - (screenQuestion?.answeredAt ?? -.infinity) < 5  // it takes a moment until it is gone
+        guard state.needsClick, permissions.waiting.isEmpty, !isAnswered else {
             if state.needsClick || !window.isForQuestion { clickGoneAt = nil } else { clickGoneAt = clickGoneAt ?? now }
             if let gone = clickGoneAt, now - gone > 1.2 { window.closeQuestion(); clickGoneAt = nil }  // the next question may come right behind it
             return (clickSince, clickShown, clickTold) = (nil, false, false)
