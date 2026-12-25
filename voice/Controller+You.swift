@@ -34,6 +34,7 @@ extension Controller {
 
     /// Its own voice can sound like the name for a moment, before the app knows what is being played.
     func nameHeard() {
+        if flow.isPush || flow.isByHand { return }
         log("name heard")
         if session.state.talk == .speaking, !flow.isSilent, -quietAt.timeIntervalSinceNow < 2 { return }
         if listener.isAsking { return }  // it waits for a yes or no now
@@ -59,14 +60,15 @@ extension Controller {
         let isTelling = listener.isSpeaking && !listener.isAsking || relayed != nil
         if isTelling { listener.stop(); dropRelay() }
         // It may still say something about what came before. But not to hear a result would be as if the work had stopped.
-        act(flow.dismiss(at: now, for: untold.isEmpty && (isTelling || spoken || flow.isOpen || session.state.isWorking) ? (isTelling ? 12 : 4) : 0))
-        dismissedAt = now
+        act(flow.dismiss(at: now, for: untold.isEmpty && (isTelling || spoken || isYourTurn || session.state.isWorking) ? (isTelling ? 12 : 4) : 0))
+        (dismissedAt, sent) = (now, nil)
         popup.dismiss()
     }
 
     /// Ends the work, the talking and the questions.
     func stopEverything() {
         listener.stop()
+        sent = nil
         (note, report, untold, finished, callsAgainUntil) = (nil, "", "", [], 0)
         if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
         dropRelay()
@@ -84,6 +86,7 @@ extension Controller {
         if flow.isOpen, session.state.talk == .off || session.state.talk == .connecting { callsAgainUntil = now + 20 }
         (report, finished, noteAtWork, stoppingSince, waitsForYou, waitedAt) = ("", [], false, nil, false, -.infinity)
         job.drop()
+        sent = nil
         act(flow.close())
         if hadJob { tell("Claude had to start again. What it was working on did not get done") }
     }
