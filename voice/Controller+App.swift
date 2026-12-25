@@ -72,12 +72,15 @@ extension Controller {
     // Pause
 
     var pauseSwitch: MenuBar.Switch {
-        .init(title: "Pause for an hour", isOn: { [weak self] in self?.pausedUntil != nil }, turn: { [weak self] in self?.pause(self?.pausedUntil == nil) })
+        .init(title: "Pause for an hour", isOn: { [weak self] in self?.pausedUntil != nil }, turn: { [weak self] in self?.pause(until: self?.pausedUntil == nil ? .now + Pause.hour : nil) },
+              onTitle: { [weak self] in self?.pausedUntil.map { "Paused until \(Pause.text($0))" } })
     }
 
-    func pause(_ isOn: Bool) {
-        pausedUntil = isOn ? .now + 3_600 : nil
-        if !isOn, note?.hasPrefix("Paused until") == true { note = nil }
+    /// It is saved, because it must not listen again only because the Mac or the app was restarted.
+    func pause(until end: Date?) {
+        pausedUntil = end
+        settings.pausedUntil = end
+        if end == nil, note?.hasPrefix("Paused until") == true { note = nil }
         checkOtherApps()
     }
 }
