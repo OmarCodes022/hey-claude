@@ -14,7 +14,7 @@ struct WakeNet {
         let certain: Float
         /// And while Claude talks.
         let certainOver: Float
-        static let small = Shape(channels: [1, 24, 32, 48], hidden: 48, sure: 0.75, certain: 0.7, certainOver: 0.85), big = Shape(channels: [1, 32, 64, 96], hidden: 96, sure: 0.9, certain: 0.95, certainOver: 0.97)
+        static let small = Shape(channels: [1, 24, 32, 48], hidden: 48, sure: 0.75, certain: 0.85, certainOver: 0.85), big = Shape(channels: [1, 32, 64, 96], hidden: 96, sure: 0.9, certain: 0.95, certainOver: 0.97)
         /// Sizes of the weights, in the order they are stored.
         var sizes: [Int] {
             var all: [Int] = []
