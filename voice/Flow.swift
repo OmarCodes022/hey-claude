@@ -68,7 +68,8 @@ struct Flow {
 
     /// Call this often. isVoice: somebody is talking right now, and it is not Claude.
     /// hasJob: it still owes you a result, so that its words until then do not open the ears.
-    mutating func update(_ new: Talk, isBusy: Bool, isVoice: Bool, hasJob: Bool = false, at now: Double) -> [Action] {
+    /// isPlaying: music or a video. It would take that for you, answer it, and listen again without end. So then only its name opens them.
+    mutating func update(_ new: Talk, isBusy: Bool, isVoice: Bool, hasJob: Bool = false, isPlaying: Bool = false, at now: Double) -> [Action] {
         let old = talk
         talk = new
         if isOpen, new == .connecting || new == .off && old == .off, now - openedAt > Self.patience { return close() + [.failed] }
@@ -89,12 +90,12 @@ struct Flow {
                 actions = [.chime] + openAfterName(at: now)
             }
             if old == .speaking || old == .thinking {
-                if !isDismissed, isCut || !hasJob || isOpen { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
+                if !isDismissed, isCut || !hasJob && !isPlaying || isOpen { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
                 isCut = false
             }
             if isDismissed, now >= quietUntil { isDismissed = false }
             if isOpen, let end = closesAt {
-                if !isVoice { pausedAt = now }
+                if !isVoice, !isPlaying { pausedAt = now }  // a song has pauses too
                 if isVoice, now - max(pausedAt, openedAt) < Self.longest { closesAt = max(end, now + (wait > 0 ? wait : Self.usual)) }  // a pause gets all of it
                 if now >= closesAt! { actions += close() }
             }
