@@ -10,7 +10,7 @@ extension Controller {
 
     /// Music and videos are silent while one of you talks. So the microphone hears you, and nothing the Mac plays.
     func keepQuiet() {
-        let areTalking = flow.isOpen || listener.isAsking || now - (askedAt ?? -.infinity) < 30 || talk == .speaking && !flow.isSilent  // on a late speaker, a moment longer
+        let areTalking = isYourTurn || listener.isAsking || now - (askedAt ?? -.infinity) < 30 || talk == .speaking && !flow.isSilent  // on a late speaker, a moment longer
         if areTalking { talkedTogetherAt = now }
         quieter.isOn = now - talkedTogetherAt < 0.5  // not on and off between two sentences
         quieter.follow()
