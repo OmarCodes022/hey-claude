@@ -4,6 +4,7 @@ import AppKit
 extension Controller {
     func useSettings() {
         flow.wait = settings.listenSeconds
+        useTalkMode()
         Chime.level = settings.sound
         microphone.easily = settings.easily
         (popup.isAtTop, popup.screen, popup.call) = (settings.isPopupAtTop, settings.popupScreen, settings.call)
@@ -19,8 +20,19 @@ extension Controller {
         useShortcuts()
     }
 
+    private func useTalkMode() {
+        guard flow.isPush != settings.isPushToTalk else { return }
+        act(flow.close())
+        flow.isPush = settings.isPushToTalk
+        microphone.wakes = !flow.isPush
+        log(flow.isPush ? "push to talk" : "hands free")
+    }
+
     func useShortcuts() {
-        let problems = keys.use(settings.shortcuts)
+        // In push to talk there would be no way to talk without it.
+        let problems = keys.use(settings.shortcuts.filter { !(settings.isPushToTalk && $0.key == "talk" && $0.value.lowercased() == "off") })
+        popup.hint = settings.howToCall + " to interrupt"
+        stayQuick(settings.isPushToTalk || keys.hasDouble)
         popup.keys = [.dismiss: keys.shortcuts[.dismiss]?.label, .stop: keys.shortcuts[.stop]?.label].compactMapValues { $0 }
         menuBar.shortcut = keys.shortcuts[.talk]?.label
         log("shortcuts: " + HotKeys.Key.allCases.map { "\($0.name) \(keys.shortcuts[$0]?.label ?? "off")" }.joined(separator: ", "))
