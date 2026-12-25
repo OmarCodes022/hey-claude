@@ -29,6 +29,15 @@ flowchart TD
   I -- "you say nothing" --> J["Only hears its name.<br>After two quiet minutes the call ends"]
 ```
 
+## Holding the key
+
+The other way to talk. The call stays open but muted, and only hears you while the key is down. After you let go, it hears 0.4 seconds more, so
+that the last word is not cut. Claude Code itself decides when a sentence is over, so a long pause can still make it answer while you hold. You do
+not hear that, and can go on.
+
+macOS does not offer two taps of Command as a shortcut. So the app looks 60 times a second at which modifiers are down, only while such a shortcut is
+set. It sees that another key was pressed, but never which one, and needs no permission for it.
+
 ## Hearing the name
 
 A very small neural network looks at the last second of sound, 12 times a second. It only knows this one word, and nothing it
