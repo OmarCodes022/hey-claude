@@ -144,7 +144,7 @@ final class Model: ObservableObject {
     func ask(_ permissions: String) {
         guard permissions != settings.permissions else { return }
         if permissions == "bypassPermissions" { guard Access.agreesFull() else { return } }
-        set("permissions", permissions == "auto" ? nil : permissions)
+        set("permissions", permissions)
         if app.hasBegun { app.accessChanged() }
     }
 
