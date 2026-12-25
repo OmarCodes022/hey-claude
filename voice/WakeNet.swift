@@ -60,40 +60,27 @@ struct WakeNet {
         }
     }
 
-    /// 3x3, every second position, then only what is positive. A frame of zeros around the input saves looking at its borders.
+    /// 3x3, every second position, then only what is positive. First the nine values around each position stand below each other, for
+    /// all channels, and then it is one multiplication, which the Mac does many times faster than one by one.
     private static func convolve(_ input: [Float], _ height: Int, _ width: Int, _ from: Int, _ to: Int,
                                  _ weights: [Float], _ bias: [Float]) -> [Float] {
-        let newHeight = height / 2, newWidth = width / 2, across = width + 2, size = (height + 2) * across
-        var framed = [Float](repeating: 0, count: from * size)
-        var output = [Float](repeating: 0, count: to * newHeight * newWidth)
-        framed.withUnsafeMutableBufferPointer { framed in
+        let newHeight = height / 2, newWidth = width / 2, size = newHeight * newWidth
+        var around = [Float](repeating: 0, count: from * 9 * size), output = [Float](repeating: 0, count: to * size)
+        around.withUnsafeMutableBufferPointer { around in
             input.withUnsafeBufferPointer { input in
                 for source in 0..<from {
-                    for row in 0..<height {
-                        (framed.baseAddress! + source * size + (row + 1) * across + 1).update(from: input.baseAddress! + (source * height + row) * width, count: width)
-                    }
-                }
-            }
-            weights.withUnsafeBufferPointer { weights in
-                output.withUnsafeMutableBufferPointer { output in
-                    for channel in 0..<to {
-                        let out = output.baseAddress! + channel * newHeight * newWidth
-                        for source in 0..<from {
-                            let w = weights.baseAddress! + (channel * from + source) * 9
-                            for y in 0..<newHeight {
-                                let a = framed.baseAddress! + source * size + y * 2 * across, b = a + across, c = b + across, line = out + y * newWidth
-                                for x in 0..<newWidth {
-                                    let i = x * 2
-                                    let top = a[i] * w[0] + a[i + 1] * w[1] + a[i + 2] * w[2], middle = b[i] * w[3] + b[i + 1] * w[4] + b[i + 2] * w[5]
-                                    line[x] += top + middle + c[i] * w[6] + c[i + 1] * w[7] + c[i + 2] * w[8]
-                                }
-                            }
+                    for place in 0..<9 {
+                        let down = place / 3 - 1, right = place % 3 - 1, line = around.baseAddress! + (source * 9 + place) * size
+                        for y in 0..<newHeight where 0..<height ~= y * 2 + down {
+                            let row = input.baseAddress! + (source * height + y * 2 + down) * width
+                            for x in (right < 0 ? 1 : 0)..<newWidth { line[y * newWidth + x] = row[x * 2 + right] }
                         }
-                        for index in 0..<newHeight * newWidth { out[index] = max(0, out[index] + bias[channel]) }
                     }
                 }
             }
         }
+        vDSP_mmul(weights, 1, around, 1, &output, 1, vDSP_Length(to), vDSP_Length(size), vDSP_Length(from * 9))
+        for channel in 0..<to { for index in channel * size..<(channel + 1) * size { output[index] = max(0, output[index] + bias[channel]) } }
         return output
     }
 
