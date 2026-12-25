@@ -40,6 +40,10 @@ the checker that learned the same voice. Without it, the one for everybody in `l
 | `Popup`, `Pill`, `Wave`, `Burst`, `Hover` | The pop-up |
 | `MenuBar`, `ClaudeWindow`, `HotKeys`, `Shortcut`, `Login`, `Settings` | The menu, Claude's screen, keys and settings |
 | `window/` | The setup, the settings, learning a voice, updates, and removing it all |
+| `Tidy` | When to sum up a long conversation, so that answers come sooner |
+| `ScreenQuestion` | Reads the questions that only stand on Claude's screen, so that a yes answers them |
+| `MacAccess` | What macOS wants allowed once, on one page |
+| `Pause` | How long it hears nothing, up to a day |
 | `Option` | The same settings for Claude: `ClaudeVoice --settings` |
 | `SystemQuestion` | Notices when macOS itself asks something |
 | `Report`, `Updates`, `Main` | What a report shows, a look for new versions, and where it starts |
