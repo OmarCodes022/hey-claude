@@ -4,7 +4,7 @@ import Foundation
 extension Controller {
     func called() {
         guard hasBegun else { return appWindow.showSetup(at: appWindow.model.step) }
-        if let pausedUntil { return tell("Paused until \(pausedUntil.formatted(date: .omitted, time: .shortened))", until: { [weak self] in self?.pausedUntil == nil }) }
+        if let pausedUntil { return tell("Paused until \(Pause.text(pausedUntil))", until: { [weak self] in self?.pausedUntil == nil }) }
         guard !microphone.isPaused else { return tell("Another app is using the microphone", until: { [weak self] in self?.microphone.isPaused != true }) }
         if let deafness { return tell(deafness) }
         note = nil
@@ -70,7 +70,7 @@ extension Controller {
         (note, report, untold, finished, callsAgainUntil) = (nil, "", "", [], 0)
         if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
         dropRelay()
-        (noteAtWork, laterRelays) = (false, [])
+        (noteAtWork, laterRelays, waitsForYou, waitedAt) = (false, [], false, -.infinity)
         job.drop()
         if !permissions.waiting.isEmpty { permissions.refuseAll() }
         if session.state.isWorking { stoppingSince = now }
@@ -82,7 +82,7 @@ extension Controller {
     func wasCut() {
         let hadJob = job.isOpen || session.state.isWorking && !noteAtWork
         if flow.isOpen, session.state.talk == .off || session.state.talk == .connecting { callsAgainUntil = now + 20 }
-        (report, finished, noteAtWork, stoppingSince) = ("", [], false, nil)
+        (report, finished, noteAtWork, stoppingSince, waitsForYou, waitedAt) = ("", [], false, nil, false, -.infinity)
         job.drop()
         act(flow.close())
         if hadJob { tell("Claude had to start again. What it was working on did not get done") }
