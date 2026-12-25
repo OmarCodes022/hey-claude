@@ -61,7 +61,8 @@ final class EchoRemover {
 
     private func clean(_ moment: Spectrum, with played: Spectrum?) -> [Float] {
         var moment = moment
-        loudHeard = loudHeard.suffix(Self.span - 1) + [moment.loudness]
+        loudHeard.append(moment.loudness)
+        if loudHeard.count >= 2 * Self.span { loudHeard.removeFirst(loudHeard.count - Self.span) }  // not each time, because that copies all of it
         number += 1
         if number % 125 == 0 { findDelay() }
         if delay != nil { filter.clean(&moment, played: played) }
@@ -73,8 +74,8 @@ final class EchoRemover {
 
     /// Where the loud and quiet moments of both fit best. Twice the same, or a single wrong guess would make it learn again.
     private func findDelay() {
-        guard loudHeard.count == Self.span else { return }
-        let mine = Self.shape(loudHeard[...]), end = number - first
+        guard loudHeard.count >= Self.span else { return }
+        let mine = Self.shape(loudHeard.suffix(Self.span)), end = number - first
         var best: (Float, Int) = (0.5, -1)
         for late in 0..<Self.late {
             let last = end - late
