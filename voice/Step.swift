@@ -5,7 +5,7 @@ struct Step {
     /// A yes to one covers others of its kind. Only what is known to be harmless has a wide one: all else is of its own kind, so that
     /// a yes covers exactly the same again.
     let kind: String
-    /// The same for "Claude decides", which should ask as little as it can: the same program, the same tool, or any other file.
+    /// The same for "If risky", which should ask as little as it can: the same program, the same tool, or any other file.
     let wide: String
     let title: String  // a few words, to say
     let detail: String  // everything, to read
