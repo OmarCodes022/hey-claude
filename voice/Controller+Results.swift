@@ -24,8 +24,9 @@ extension Controller {
             }
             return untold = ""
         }
-        let isQuiet = state.talk == .listening && !microphone.isTalking && now - reportedAt > (isLate ? 6 : 15) && -callSpokeAt.timeIntervalSinceNow > 6
+        let isQuiet = state.talk == .listening && !microphone.isTalking && (hasCalledBack || now - reportedAt > (isLate ? 6 : 15) && -callSpokeAt.timeIntervalSinceNow > 6)
         guard state.talk == .off || isQuiet else { return }
+        hasCalledBack = false
         (note, popup.hasMore) = (untold, true)
         Chime.play()
         if canTell { log("Claude did not tell it") } else { relay(untold, note: Relay.result(untold)) }
