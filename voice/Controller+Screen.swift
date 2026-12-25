@@ -20,7 +20,7 @@ extension Controller {
             if isVoice, microphone.isSaying { (popup.isFollowing, popup.hasSpoken) = (false, true) }  // now you do, so it is like after its name
             popup.show(popup.isFollowing ? .following : .listening, popup.isFollowing ? spoken : "")
         }
-        else if hasWork, !hidesWork { popup.show(.working) }
+        else if hasWork, !hidesWork, !state.needsClick { popup.show(.working) }
         else { popup.show(.hidden) }
         thinksSince = state.talk == .thinking ? thinksSince ?? now : nil
         keys.set(.dismiss, on: flow.isOpen || state.talk == .speaking && !flow.isSilent)
@@ -39,7 +39,7 @@ extension Controller {
         log("got a job")
         if hasTurned, !report.isEmpty, !noteAtWork, !session.state.hasAgents { finished.append(report); report = "" }  // that was the result of the one before
         hasTurned = false
-        (jobAt, hidesWork) = (now, false)
+        (jobAt, hidesWork, hasCalledBack) = (now, false, false)
         job.start(at: now)
     }
 

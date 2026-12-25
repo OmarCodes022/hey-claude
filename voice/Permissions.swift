@@ -6,11 +6,12 @@ final class Permissions {
     private(set) var waiting: [(id: Int, step: Step)] = []
     private var own: [Int: (Bool) -> Void] = [:]  // asked by this app
     /// Claude does not know of the question, so it cannot ask it.
-    var isOwn: Bool { !own.isEmpty }
+    var isOwn: Bool { own.keys.contains { !onScreen.contains($0) } }
+    private var onScreen: Set<Int> = []  // on the screen of Claude Code, so Claude does know
     var onOption: ([String], @escaping (String) -> Void) -> Void = { _, _ in }
     private var asking: Int?, askedBy: [Int: Int] = [:]  // the command that a question of this app belongs to
     private var allowed: Set<String> = []
-    /// A yes covers more of the same, and not only exactly the same. Not with "Ask me".
+    /// A yes covers more of the same, and not only exactly the same. Not with "Always".
     var isWide: () -> Bool = { true }
     /// The Mac is locked, and you do not want it to work then. Anybody could say yes.
     var isLocked: () -> Bool = { false }
@@ -71,13 +72,16 @@ final class Permissions {
 
     private var lastOwn = 0
     /// A question of this app itself. Its yes covers nothing else.
-    func ask(_ step: Step, then answer: @escaping (Bool) -> Void) {
+    @discardableResult
+    func ask(_ step: Step, isOnScreen: Bool = false, then answer: @escaping (Bool) -> Void) -> Int {
         lastOwn -= 1
         let id = lastOwn
         own[id] = answer
         askedBy[id] = asking
+        if isOnScreen { onScreen.insert(id) }
         waiting.append((id, step))
         onChange()
+        return id
     }
 
     /// The command that changes a setting, and nothing hidden behind it. The app itself asks where it has to.
@@ -107,7 +111,7 @@ final class Permissions {
     }
 
     /// The command is gone, or was answered elsewhere. A late yes must not count for it.
-    private func drop(_ line: Int) {
+    func drop(_ line: Int) {
         let id = askedBy.first { $0.value == line }?.key ?? line
         (askedBy[id], own[id]) = (nil, nil)
         guard waiting.contains(where: { $0.id == id }) else { return }

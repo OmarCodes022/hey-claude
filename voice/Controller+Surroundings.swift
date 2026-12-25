@@ -8,7 +8,16 @@ extension Controller {
         isSpeakerLate = Speaker.playsLate(speaker) || echoes.count > 1  // some others do too, and show it
     }
 
-    /// Step aside when a meeting or a recording starts: an open call would make it quiet there.
+    /// Music and videos are silent while one of you talks. So the microphone hears you, and nothing the Mac plays.
+    func keepQuiet() {
+        let areTalking = flow.isOpen || listener.isAsking || now - (askedAt ?? -.infinity) < 30 || talk == .speaking && !flow.isSilent  // on a late speaker, a moment longer
+        if areTalking { talkedTogetherAt = now }
+        quieter.isOn = now - talkedTogetherAt < 0.5  // not on and off between two sentences
+        quieter.follow()
+    }
+
+    /// Step aside when a meeting or a recording starts: measured, an open call makes the microphone 24 dB quieter there, even a muted one.
+    /// Afterwards the call comes back at once if there is still work, so that the result does not have to wait for it.
     func checkOtherApps() {
         let recording = OtherApps.recording()
         if !recording.isEmpty { recordedAt = .now }
@@ -20,6 +29,11 @@ extension Controller {
         microphone.isPaused = isPaused
         menuBar.isPaused = isPaused || deafness != nil
         if isPaused { act(flow.close()); session.hangUp() }
+        else if job.isOpen, untold.isEmpty, relayed == nil, session.state.talk == .off, session.state.isReady {
+            log("the call comes back for the result")
+            hasCalledBack = true
+            session.startCall()
+        }
     }
 
     /// For example with the lid closed, which turns off the Mac's own microphone.

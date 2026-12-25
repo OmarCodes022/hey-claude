@@ -22,6 +22,10 @@ final class Session {
     private var failures = 0
     private var isStopping = false, couldRun = true
     var onSaid: (_ byClaude: Bool, _ text: String) -> Void = { _, _ in }
+    private(set) var limit: String?  // of your plan, while it is reached
+    private var wasCutByLimit = false
+    var onLimit: () -> Bool = { false }  // whether you were waiting for something then
+    var onOwnTurn: () -> Void = {}  // it works, but not for you
     var onReport: (String) -> Void = { _ in }  // what the session wrote
     var onProblem: (String) -> Void = { _ in }
     var onJob: () -> Void = {}  // it got something to do
@@ -41,12 +45,20 @@ final class Session {
         transcript.onTalk = { [weak self] in self?.talks += 1; self?.onSaid($0, $1) }
         transcript.onJob = { [weak self] text in
             guard let self, told != .asked, !text.hasPrefix(Relay.mark) else { return }
-            hasJob = true
+            if text.hasPrefix("Your claude.ai usage"), !wasCutByLimit { return onOwnTurn() }  // it goes on by itself, but nobody waits for anything
+            (hasJob, wasCutByLimit) = (true, false)
             onJob()
         }
+        transcript.onLimit = { [weak self] in
+            guard let self else { return }
+            (limit, wasCutByLimit) = ($0, onLimit())
+            onProblem($0)
+        }
+        transcript.onSize = { [weak self] in self?.tidy.size = $0 }
         transcript.onTurn = { [weak self] in self?.onTurn() }
         transcript.onText = { [weak self] text in
             guard let self else { return }
+            limit = nil
             if Briefing.isReply(text), told == .asked || told == .yes && -toldAt.timeIntervalSinceNow < 180 { (told, toldAt) = (.yes, .now) } else { onReport(text) }  // its "Ready" is not for you
         }
     }
@@ -58,7 +70,7 @@ final class Session {
         settings.session = id
         Notifiers.set(quiet: settings.quietsOthers)  // each time, because a new one may be there
         startedAt = Date()
-        (state, told, typing) = (State(), .no, [])
+        (state, told, typing, tidy) = (State(), .no, [], Tidy())
         transcript.follow(id)
         let words = [settings.isShownByScript && !settings.showsSession ? "claude" : settings.claude, known == nil ? "--session-id" : "--resume", id, "--name", Briefing.name,
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
@@ -88,9 +100,18 @@ final class Session {
     private var toldAt = Date.distantPast
 
     private func brief() {
-        guard state.isReady, !state.isWorking, !state.needsClick, state.talk == .off, told == .no || talks > 20 else { return }
+        guard state.isReady, !state.isWorking, !state.needsClick, !tidy.isRunning, state.talk == .off, told == .no || talks > 20 else { return }
         (told, talks, toldAt, hasJob) = (.asked, 0, .now, false)
         type(Briefing.voice(Words.name(settings.language)))
+    }
+
+    /// Sums up a long conversation while nobody needs it, so that the next answer comes sooner. isQuiet: the app has nothing for it.
+    var tidy = Tidy()
+    func tidyUp(isQuiet: Bool) -> Bool {
+        guard tidy.isDue(isQuiet: isQuiet && state.isReady && !state.isWorking && state.talk == .off && typing.isEmpty, at: uptime) else { return false }
+        tidy.begin(at: uptime)
+        type(Tidy.command)
+        return true
     }
 
     // The call
@@ -132,6 +153,15 @@ final class Session {
     /// For the window that shows this terminal.
     func press(_ keys: String) { terminal.send(keys) }
 
+    /// Answers a question on its screen as you would with the keys, and only as long as it is the very same one.
+    func answer(_ question: ScreenQuestion, _ yes: Bool, tries: Int = 8) {
+        guard tries > 0, ScreenQuestion(lines) == question else { return }
+        guard yes else { return terminal.send("\u{1B}") }
+        if question.isOnYes(lines) { return terminal.send("\r") }
+        terminal.send("\u{1B}[B")
+        after(0.25, startedAt) { $0.answer(question, yes, tries: tries - 1) }
+    }
+
     /// One after the other, or two of them become one message. A list on the screen would take them for an answer, so they wait
     /// until it is gone. until: after that nobody wants it any more.
     private struct Line { let text: String, until: Date; var isTyped = false }
@@ -152,6 +182,11 @@ final class Session {
         while let line = typing.first, line.until < .now { typing.removeFirst() }
         guard let line = typing.first else { return }
         guard !state.needsClick else { return after(0.3, start) { $0.enter() } }
+        if tidy.isRunning, line.text != Tidy.command {
+            tidy.stop()
+            terminal.send("\u{1B}")
+            return after(0.5, start) { $0.enter() }
+        }
         typing[0].isTyped = true
         terminal.send(line.text)
         after(0.25, start) { session in
@@ -168,6 +203,10 @@ final class Session {
             if tries > 0, isUnsent || isStarting {
                 if isUnsent { session.terminal.send("\r") }
                 return session.confirm(text, tries: tries - 1, start)
+            }
+            if isUnsent, let line = session.typing.first, line.until > .now {  // a long conversation can take a while until it takes keys
+                session.terminal.send("\r")
+                return session.after(1.5, start) { $0.confirm(text, tries: 0, start) }
             }
             if !session.typing.isEmpty { session.typing.removeFirst() }
             session.enter()
@@ -198,6 +237,8 @@ final class Session {
         if state.talk == .listening { askedAt = 0 }
         if state.talk != .off, uptime < unwantedUntil, uptime - hungUpAt > 0.7 { hangUp() }
         if told == .asked, -toldAt.timeIntervalSinceNow > 30 { told = .yes }  // no answer came
+        if tidy.hasEnded(isBusy: state.isBusy, at: uptime) { told = .no }  // the voice only knows what stands in the chat
+        if tidy.isRunning { state.isBusy = false }
         if told == .asked || told == .yes && !hasJob && -toldAt.timeIntervalSinceNow < 5 { state.isBusy = false }  // that is not work of yours
         brief()
     }

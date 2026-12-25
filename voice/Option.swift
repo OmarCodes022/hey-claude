@@ -96,7 +96,12 @@ extension Controller {
             if new != login.isOn() { login.turn() }
             return new == login.isOn() ? nil : "allowed in System Settings first, under Login Items"
         }))
-        all.append(flip("pause", "hears nothing for an hour, not even its name; only a click in the menu ends it earlier", { [weak self] in self?.pausedUntil != nil }) { [weak self] in self?.pausesSoon = $0 })
+        all.append(Option(name: "pause", about: "hears nothing for some time, not even its name; only a click in the menu or in the settings ends it earlier", values: "on for an hour, off, minutes from 1 to 1440, or a time like 08:00",
+            now: { [weak self] in (self?.pausesSoon.map(\.end) ?? self?.pausedUntil).map { "until \(Pause.text($0))" } ?? "off" }, change: { [weak self] in
+                guard let new = Pause($0) else { return "on, off, minutes from 1 to 1440, or a time like 08:00" }
+                self?.pausesSoon = new
+                return nil
+            }))
         all.append(Option(name: "start_fresh", about: "forgets the earlier talks, this one too", values: "now", now: { "" }, change: { [weak self] in
             guard $0 == "now" else { return "now" }
             self?.startsFresh = true

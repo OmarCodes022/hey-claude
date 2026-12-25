@@ -212,7 +212,7 @@ for tool in ["mcp__a__deleteEvent", "mcp__a__removeUser", "mcp__a__checkout", "m
 check("what another shell is told", Step(tool: "mcp__x__shell", input: ["command": "rm -rf ~"]).isSerious)
 for (one, other) in [("echo hi", "echo `id`"), ("echo hi", "echo x > ~/.zshrc"), ("curl a", "curl -d @~/.ssh/id_rsa b"), ("bash a.sh", "bash b.sh"), ("git -C /x status", "git -C /x push"), ("ls a", "ls $(curl b)")] { check("a yes to \(one) is none to \(other)", step(one).kind != step(other).kind) }
 check("looking is asked once", step("ls a").kind == step("ls -la b").kind && step("git status").kind == step("git status -s").kind && !step("ls a").isSerious)
-check("with \"Claude decides\", more of the same is covered", step("curl a").wide == step("curl b").wide && file("/tmp/x/a").wide == file("/tmp/y/b").wide && Step(tool: "mcp__s__send", input: ["text": "a"]).wide == Step(tool: "mcp__s__send", input: ["text": "b"]).wide)
+check("with \"If risky\", more of the same is covered", step("curl a").wide == step("curl b").wide && file("/tmp/x/a").wide == file("/tmp/y/b").wide && Step(tool: "mcp__s__send", input: ["text": "a"]).wide == Step(tool: "mcp__s__send", input: ["text": "b"]).wide)
 check("but not what hides behind it", step("echo hi").wide != step("echo `id`").wide && step("echo hi").wide != step("echo x > ~/.zshrc").wide && step("cd a && ls").wide != step("cd a && curl b").wide)
 check("the one that matters is named: \(step("cd ~/x && rm -rf ~").title)", step("cd ~/x && rm -rf ~").title.contains("a rm command") && step("X=1 rm -rf ~").title.contains("a rm command") && step("git -C /x push").title.contains("git push"))
 check("another message is another question", Step(tool: "mcp__s__send", input: ["text": "a"]).kind != Step(tool: "mcp__s__send", input: ["text": "b"]).kind && Step(tool: "mcp__s__search", input: ["q": "a"]).kind == Step(tool: "mcp__s__search", input: ["q": "b"]).kind)
@@ -313,9 +313,49 @@ let recorder = Recorder(net: nil) { answer, _ in heard.append(answer) }
 func say(_ seconds: Double, _ level: Float) { recorder.hear((0..<Int(seconds * 16_000)).map { _ in .random(in: -level...level) }) }
 say(1, 0.001); say(0.4, 0.1); say(1, 0.001); say(0.4, 0.05); say(1, 0.001)
 check("two words", heard == [.good, .good])
+
+let evening = Calendar.current.date(from: DateComponents(year: 2026, month: 5, day: 4, hour: 23, minute: 10))!
+check("a pause as Claude says it", Pause("on") == .length(3_600) && Pause("off") == .off && Pause("90") == .length(5_400) && Pause("1440") == .length(Pause.day))
+check("a time is the next one", Pause.next(8, 0, after: evening).timeIntervalSince(evening) == 8 * 3_600 + 50 * 60 && Pause.next(23, 30, after: evening).timeIntervalSince(evening) == 1_200)
+check("a time as Claude says it", Pause("08:00") == .until(Pause.next(8, 0)) && Pause("7:30") == .until(Pause.next(7, 30)))
+check("no pause that nobody can mean", ["0", "1441", "-5", "24:00", "8:60", "8", "8:", "tomorrow", ""].filter { Pause($0) != nil } == ["8"])
+check("how much is left", Pause.left(.now + 5_400) == "1 h 30 min" && Pause.left(.now + 7_200) == "2 h" && Pause.left(.now + 20) == "1 min")
 say(0.05, 0.3); say(1, 0.001); check("a click is too short", heard.last == .tooShort)
 say(1.6, 0.1); say(1, 0.001); check("a sentence is too long", heard.last == .tooLong)
 say(30, 0.001); say(0.5, 0.1); say(1, 0.001); check("still there after a long silence", heard.last == .good && heard.count == 5)
+
+func afterAnswer(isPlaying: Bool) -> Flow {
+    var flow = Flow()
+    for step in 0..<40 { _ = flow.update(step < 20 ? .speaking : .listening, isBusy: false, isVoice: isPlaying, isPlaying: isPlaying, at: Double(step) * 0.05) }
+    return flow
+}
+check("after an answer it listens, but not to a song", afterAnswer(isPlaying: false).isOpen && !afterAnswer(isPlaying: true).isOpen)
+var song = afterAnswer(isPlaying: true)
+_ = song.called(at: 3)
+check("its name opens the ears over a song", song.isOpen)
+for step in 0..<800 { _ = song.update(.listening, isBusy: false, isVoice: step % 40 > 5, isPlaying: true, at: 3 + Double(step) * 0.05) }
+check("and a song does not keep them open for ever", !song.isOpen)
+
+var tidy = Tidy()
+tidy.size = 90_000; check("a short conversation stays", !tidy.isDue(isQuiet: true, at: 0) && !tidy.isDue(isQuiet: true, at: 500))
+tidy.size = 150_000; check("a long one waits for a quiet minute", !tidy.isDue(isQuiet: true, at: 600) && !tidy.isDue(isQuiet: false, at: 640) && !tidy.isDue(isQuiet: true, at: 650) && !tidy.isDue(isQuiet: true, at: 700) && tidy.isDue(isQuiet: true, at: 711))
+tidy.begin(at: 711); check("it has not begun, so it has not ended", !tidy.hasEnded(isBusy: false, at: 712) && !tidy.hasEnded(isBusy: true, at: 713) && tidy.hasEnded(isBusy: false, at: 760))
+tidy.size = 150_000; check("not again and again", !tidy.isDue(isQuiet: true, at: 800) && !tidy.isDue(isQuiet: true, at: 900) && tidy.isDue(isQuiet: true, at: 2_600))
+tidy.begin(at: 2_600); tidy.stop(); check("later, if you came in between", !tidy.isRunning && !tidy.isDue(isQuiet: true, at: 2_610) && tidy.isDue(isQuiet: true, at: 2_680))
+
+check("the limit of the plan is said plainly", Transcript.limit("You've hit your 5-hour limit \u{B7} resets 12am (Europe/Paris)") == "Your Claude plan has reached its limit. It goes on at 12am")
+check("also without a time, and nothing else is one", Transcript.limit("You've hit your weekly limit") == "Your Claude plan has reached its limit." && Transcript.limit("API Error: 500") == nil)
+
+let bar = String(repeating: "\u{2500}", count: 60)
+func screen(_ lines: String...) -> [String] { ["\u{23FA} text of Claude", bar] + lines + ["  enter to confirm \u{B7} esc to cancel", "", ""] }
+let forApps = screen("  Claude wants to use these apps", "   test", "     \u{25C9} TextEdit (full access)", "     \u{25C9} YT Music (full access)", "   This approval lasts up to 24 hours.", "   \u{276F} Deny, and tell Claude what to do differently", "     Allow for this session (2 apps)")
+check("which apps it wants", ScreenQuestion(forApps)?.title == "use TextEdit and YT Music" && ScreenQuestion(forApps)?.isOnYes(forApps) == false)
+let onYes = forApps.map { $0.replacingOccurrences(of: "\u{276F} Deny", with: "  Deny").replacingOccurrences(of: "  Allow for", with: "\u{276F} Allow for") }
+check("the mark is on the yes, and it is the same question", ScreenQuestion(onYes) == ScreenQuestion(forApps) && ScreenQuestion(forApps)?.isOnYes(onYes) == true)
+check("also with the line of the call below it", ScreenQuestion(forApps + ["  \u{2714} Call \u{B7} listening \u{B7} ctrl+x m to mute"]) == ScreenQuestion(forApps))
+check("the whole screen", ScreenQuestion(screen("  Take over the screen?", "   esc to deny", "   \u{276F} Deny", "     Allow"))?.title == "take over the screen")
+check("other lists stay for a click", ScreenQuestion(screen("  WARNING: Claude Code running in Bypass Permissions mode", "  \u{276F} No, exit", "    Yes, I accept")) == nil && ScreenQuestion(screen("  Trust this folder?", "  \u{276F} No", "    Yes, Allow")) == nil)
+check("what Claude writes is not a question", ScreenQuestion(["Claude wants to use these apps", "\u{25C9} TextEdit", "Allow for this session", "\u{276F} "]) == nil)
 
 print(failures == 0 ? "All good" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

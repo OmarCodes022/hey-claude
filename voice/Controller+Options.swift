@@ -13,10 +13,11 @@ extension Controller {
         if let step = option.warning?(value), old != value {
             if isLocked, !settings.whileLocked { return answer("Not changed: the Mac is locked, and this needs a spoken yes. Tell the user to unlock it first, and to ask again.") }
             log("may Claude set \(name) to \(value)?")
-            return permissions.ask(step) { [weak self] yes in
+            permissions.ask(step) { [weak self] yes in
                 guard yes else { return answer("The user said no. \(name) stays \(old).") }
                 self?.change(option, to: value, from: old, answer)
             }
+            return
         }
         change(option, to: value, from: old, answer)
     }
@@ -31,6 +32,11 @@ extension Controller {
         answer("Done." + (old.isEmpty ? "" : " \(option.name) was \(old), and is now \(option.now()).") + (option.restarts || option.name == "pause" ? " It counts once this talk is over." : ""))
     }
 
+    func checkTidy(_ state: Session.State) {
+        let isQuiet = !flow.isOpen && !job.isOpen && untold.isEmpty && relayed == nil && laterRelays.isEmpty && permissions.waiting.isEmpty && !restartsSoon && !noteAtWork
+        if session.tidyUp(isQuiet: isQuiet) { log("sums up the long conversation") }
+    }
+
     /// Claude itself asked for it, so not before it has told you.
     func checkSoon(_ state: Session.State) {
         guard restartsSoon || pausesSoon != nil, !state.isWorking, state.talk == .off, !flow.isOpen, untold.isEmpty, permissions.waiting.isEmpty else { return }
@@ -39,7 +45,7 @@ extension Controller {
             if startsFresh { session.startFresh() } else { accessChanged() }
             (restartsSoon, startsFresh) = (false, false)
         }
-        if let pausesSoon { pause(pausesSoon) }
+        if let pausesSoon { pause(until: pausesSoon.end) }
         pausesSoon = nil
     }
 }

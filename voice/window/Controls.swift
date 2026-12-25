@@ -41,15 +41,15 @@ struct Row<Control: View>: View {
 struct Push: View {
     let title: String
     var kind = Kind.plain
-    var isOn = true
+    var isOn = true, isSmall = false
     let action: () -> Void
     enum Kind { case plain, main, danger }
     @State private var isHovered = false
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .semibold)).fixedSize()
+            Text(title).font(.system(size: isSmall ? 12 : 13, weight: .semibold)).fixedSize()
                 .foregroundStyle(kind == .danger ? Color(red: 1, green: 0.5, blue: 0.46) : .white.opacity(0.95))
-                .padding(.horizontal, 14).padding(.vertical, 7)
+                .padding(.horizontal, isSmall ? 11 : 14).padding(.vertical, isSmall ? 6 : 7)
                 .background(Capsule().fill(kind == .main ? orange.opacity(isHovered ? 1 : 0.92) : .white.opacity(isHovered ? 0.2 : 0.12))).contentShape(Capsule())
         }
         .buttonStyle(.plain).disabled(!isOn).opacity(isOn ? 1 : 0.4).onHover { isHovered = $0 }
