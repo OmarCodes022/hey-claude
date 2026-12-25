@@ -13,6 +13,10 @@
     <string>Claude Voice listens for "Claude" and starts a call with Claude when you say it.</string>
     <key>NSAudioCaptureUsageDescription</key>
     <string>Claude Voice ignores its own name in music and videos.</string>
+    <key>NSContactsUsageDescription</key><string>So that Claude can find people when you ask for them.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>So that Claude can read and change your calendar when you ask for it.</string>
+    <key>NSRemindersFullAccessUsageDescription</key><string>So that Claude can read and change your reminders when you ask for it.</string>
+    <key>NSPhotoLibraryUsageDescription</key><string>So that Claude can find and add photos when you ask for it.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Claude Voice starts a call with Claude when you say it.</string>
 </dict>
