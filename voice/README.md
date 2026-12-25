@@ -20,6 +20,7 @@ the checker that learned the same voice. Without it, the one for everybody in `l
 | **Deciding** | |
 | `Controller` and its extensions | Joins the parts |
 | `Flow` | When the ears are open. Every situation is tested |
+| `TalkKey`, `Controller+Hold` | A short press or a held key, and what can go wrong with it |
 | `Job` | What you still wait for, from asking to its answer |
 | `Command`, `Words`, `Sounds`, `Listener` | What counts as dismiss or stop, and as yes or no, in one language and in other letters |
 | `Relay` | What the app has to say, in Claude's own voice |
@@ -38,6 +39,7 @@ the checker that learned the same voice. Without it, the one for everybody in `l
 | `Dictation`, `Captions`, `Overheard` | Write down speech: your yes or no, its words while it talks, and short commands the call got wrong |
 | **What you see** | |
 | `Popup`, `Pill`, `Wave`, `Burst`, `Hover` | The pop-up |
+| `DoubleTap` | Two taps of Command, Option or Control as a shortcut |
 | `MenuBar`, `ClaudeWindow`, `HotKeys`, `Shortcut`, `Login`, `Settings` | The menu, Claude's screen, keys and settings |
 | `window/` | The setup, the settings, learning a voice, updates, and removing it all |
 | `Tidy` | When to sum up a long conversation, so that answers come sooner |

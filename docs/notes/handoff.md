@@ -79,6 +79,9 @@ Built and tested on `feat/app-settings`:
   later gets a question of its own.
 - **Claude's window for a question** has the look of the app, comes by itself, and closes 1.2 seconds after the last question.
 - Three reviews of flow, sound and settings are in `state/dev/review`, with the tests that proved about 40 bugs. All of those are fixed.
+- **Push to talk** (`talk_mode`), and holding the key in hands free. `Flow` keeps the ears open while it is held, and `TalkKey` knows a short press from
+  a held one, a key that repeats, and an end that got lost. In push to talk the app lets go of the microphone while nothing needs it.
+- **Double Command** as a shortcut (`DoubleTap`): it polls, and takes about 0.3 percent of a core, only while it is set.
 
 ## Working on it
 
@@ -97,6 +100,8 @@ Built and tested on `feat/app-settings`:
 
 ## Not proven yet
 
+- **Push to talk with a real call:** whether Claude answers when it is muted 0.4 seconds after the last word (`Flow.tail`). It may wait for a silence
+  that it cannot hear any more. `state/dev/ptt/test_let_go.py --loud` measures it, by day. Holding real keys was not tried either.
 - The last fixes, live: Dismiss closes at once under the mouse and silences a late reply, and the full 4 seconds after a pause
   (the pause was measured once in a test: exactly 4.0).
 - Clicks, hovering, the ripple, and pressing the shortcuts. No tool here can do that.
