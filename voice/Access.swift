@@ -5,7 +5,7 @@ import AppKit
 enum Access {
     static func switches(_ settings: Settings, changed: @escaping () -> Void) -> [MenuBar.Switch] {
         [.init(title: "Full access, never ask", isOn: { settings.hasFullAccess }, turn: {
-            guard settings.hasFullAccess || agreesFull() else { return }
+            guard settings.hasFullAccess || agreesFull(settings) else { return }
             settings.hasFullAccess.toggle()
             changed()
         }), .init(title: "Work while the Mac is locked", isOn: { settings.whileLocked }, turn: {
@@ -15,11 +15,14 @@ enum Access {
         })]
     }
 
-    static func agreesFull() -> Bool {
-        agrees("Give Claude full access?", """
+    static func agreesFull(_ settings: Settings) -> Bool {
+        let yes = agrees("Give Claude full access?", """
             It will never ask before it changes or deletes files, runs commands, or sends something in your name. Whoever this \
-            Mac hears can tell it to. Claude Code asks you to accept this once, on its own screen.
+            Mac hears can tell it to. Claude Code warns that this can be dangerous, that it is meant for a Mac that can easily be \
+            restored, and that you take all responsibility. Your yes here is also the answer to that warning.
             """)
+        if yes { settings.agreedAt = .now }
+        return yes
     }
 
     static func agreesLocked() -> Bool {
