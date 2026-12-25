@@ -50,6 +50,14 @@ final class Playback {
         return Array(played.suffix(count))
     }
 
+    /// Something goes on playing, and it was not only a short sound.
+    var isPlaying: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let second = Int(WakeNet.rate)
+        return played.count >= 3 * second && (0..<3).allSatisfy { vDSP.maximumMagnitude(played[$0 * second..<($0 + 1) * second]) > 0.001 }
+    }
+
     /// How much this second of the microphone is like something that was just played, up to 1.
     func likeness(of heard: [Float]) -> Float {
         lock.lock()
