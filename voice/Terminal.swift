@@ -94,13 +94,27 @@ final class Terminal {
         if pid > 0 {
             kill(pid, SIGHUP)
             kill(pid, SIGTERM)
-            let end = { [pid] in
-                for _ in 0..<60 where waitpid(pid, nil, WNOHANG) == 0 { usleep(50_000) }  // three seconds
-                if kill(pid, 0) == 0 { kill(pid, SIGKILL); waitpid(pid, nil, 0) }  // it did not listen
+            let end = { [pid, last = fcntl(main, F_DUPFD_CLOEXEC, 0)] in
+                if !Self.isGone(pid, reading: last, for: 3) {  // it did not listen
+                    kill(pid, SIGKILL)
+                    _ = Self.isGone(pid, reading: last, for: 2)
+                }
+                close(last)
             }
             if waits { end() } else { DispatchQueue.global().async(execute: end) }
         }
         (pid, main) = (0, -1)
+    }
+
+    /// macOS only lets a program end once somebody has read the last it wrote, so without reading, both would wait forever.
+    private static func isGone(_ pid: pid_t, reading file: Int32, for seconds: Double) -> Bool {
+        var buffer = [UInt8](repeating: 0, count: 65_536)
+        for _ in 0..<Int(seconds * 50) {
+            for _ in 0..<64 where read(file, &buffer, buffer.count) <= 0 { break }
+            if waitpid(pid, nil, WNOHANG) != 0 { return true }
+            usleep(20_000)
+        }
+        return false
     }
 
     private func listen() {
