@@ -38,9 +38,10 @@ final class Settings {
     var model: String { text("model") ?? "sonnet" }
     /// How long it thinks. Quick answers matter most here, and background agents do the hard work.
     var effort: String { text("effort").flatMap { ["low", "medium", "high"].contains($0) ? $0 : nil } ?? "low" }
-    /// How much Claude asks: "auto" lets it judge by itself, "manual" asks for every change.
+    /// How much Claude asks: nothing for somebody new, "auto" lets it judge by itself, "manual" asks for every change.
+    /// Who used the app before that was so keeps "auto": an update must not give Claude more access.
     var permissions: String {
-        let text = text("permissions") ?? "auto"
+        let text = text("permissions") ?? (isSetUp ? "auto" : "never")
         return text == "never" ? Self.never : ["auto", "manual", Self.never].contains(text) ? text : "auto"  // Claude Code would not start with another word
     }
     /// Claude never asks. Claude Code wants you to accept that once on its screen.
@@ -49,14 +50,18 @@ final class Settings {
         set {
             guard newValue != hasFullAccess else { return }
             if newValue { save("permissions_before", permissions) }
-            save("permissions", newValue ? Self.never : text("permissions_before"))  // back to what it was, and not to less
+            save("permissions", newValue ? Self.never : text("permissions_before") ?? "auto")  // back to what it was, and not to less
         }
     }
     private static let never = "bypassPermissions"
     /// Claude also takes spoken requests while the Mac is locked.
     var whileLocked: Bool {
-        get { values["while_locked"] as? Bool ?? false }
+        get { values["while_locked"] as? Bool ?? true }
         set { save("while_locked", newValue) }
+    }
+    var pausedUntil: Date? {
+        get { (values["paused_until"] as? Double).map(Date.init(timeIntervalSince1970:)).flatMap { $0 > .now && $0 < .now + 2 * Pause.day ? $0 : nil } }
+        set { save("paused_until", newValue?.timeIntervalSince1970) }
     }
     /// "claude" or "hey-claude"
     var wake: String { text("wake") == "hey-claude" && knowsLongName ? "hey-claude" : "claude" }
@@ -66,13 +71,14 @@ final class Settings {
     var sound: Double { part("sound") ?? 1 }
     /// For yes, no, dismiss, stop and the live words. "en" or "fr".
     var language: String { text("language") ?? "en" }
+    var hasLanguage: Bool { text("language") != nil }
     var isPopupAtTop: Bool { flag("popup_at_top") ?? false }
     /// The name of a screen. Without it, the one with the mouse.
     var popupScreen: String? { text("popup_screen").flatMap { $0 == "mouse" ? nil : $0 } }
     var hasLiveWords: Bool { flag("live_words") ?? true }
     /// Hooks of others that ping when Claude Code is done stay quiet in this app.
     var quietsOthers: Bool { flag("quiet_others") ?? true }
-    var tellsUpdates: Bool { flag("tells_updates") ?? false }
+    var tellsUpdates: Bool { flag("tells_updates") ?? true }
     /// Whether the hidden session also shows in the Claude app.
     var showsSession: Bool { flag("show_in_app") ?? isShownByScript }
     /// Before there was a switch for it, a small script did that. It goes on until the switch is used.
