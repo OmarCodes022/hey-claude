@@ -36,6 +36,8 @@ struct Ear {
         return isName
     }
 
+    /// How sure the checker was lately.
+    var opinion: Float { opinions.isEmpty ? 0 : opinions.reduce(0, +) / Float(opinions.count) }
     /// How sure both are, to show it.
     func shown(_ score: Float) -> Float { min(score, opinions.last ?? score) }
 
