@@ -21,7 +21,7 @@ final class MenuBar: NSObject {
     }
 
     /// What you can turn on and off, in the order of the menu.
-    struct Switch { let title: String, isOn: () -> Bool, turn: () -> Void }
+    struct Switch { let title: String, isOn: () -> Bool, turn: () -> Void; var onTitle: () -> String? = { nil } }
     var switches: [Switch] = []
 
     /// For talking, to show it.
@@ -46,7 +46,7 @@ final class MenuBar: NSObject {
         menu.addItem(settings)
         menu.addItem(.separator())
         for (index, option) in switches.enumerated() {
-            let entry = NSMenuItem(title: option.title, action: #selector(turn), keyEquivalent: "")
+            let entry = NSMenuItem(title: option.isOn() ? option.onTitle() ?? option.title : option.title, action: #selector(turn), keyEquivalent: "")
             (entry.target, entry.tag, entry.state) = (self, index, option.isOn() ? .on : .off)
             menu.addItem(entry)
         }
