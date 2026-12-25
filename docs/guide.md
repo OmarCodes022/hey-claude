@@ -17,6 +17,26 @@ interrupt it.** Once you talk, take the time you need. It goes on listening as l
 The edge of the pop-up is orange exactly while it hears you, and drains while you say nothing. The wave is your voice, as loud
 as the microphone hears it. A click on the pop-up is the same as saying its name. Hovering shows the whole text.
 
+## Push to talk
+
+For loud places. Choose it in the settings under Listening, "How you talk", or say "use push to talk".
+
+| | Hands free, the usual | Push to talk |
+|---|---|---|
+| Start talking | Say its name, or press the key | Hold the key |
+| Send | It notices when you stop | Let go of the key |
+| Interrupt it | Say its name, or press the key | Hold the key |
+| After its answer | Listens 4 more seconds | Does not listen. Hold the key again |
+| "Claude" said in the room | Wakes it | Nothing |
+
+- It is the key for talking, `Control-Option-C` unless you changed it. **Holding it also works in hands free**, for that one time. Less than 0.7
+  seconds is a short press, and works as always.
+- The first time, keep holding until the pop-up says "Listening". That takes about 3 seconds, and with a call open there is no wait. If you let go
+  before, it closes and says so.
+- A permission is still answered with a plain yes or no, without the key.
+- A click on the pop-up or on the burst in the menu bar still opens its ears for 4 seconds.
+- The microphone of the app is off while no call is open, except for your yes or no.
+
 ## Dismiss and Stop
 
 | | Say, and nothing else | Key | Click |
@@ -35,7 +55,7 @@ How much it asks is up to you. Choose it in the settings, under Claude, or say i
 
 | | When it asks | What your yes covers |
 |---|---|---|
-| **Never**, the usual | Never. Claude Code wants you to accept that once, on its own screen | |
+| **Never**, the usual | Never. You say yes to that once, and it also answers the warning of Claude Code | |
 | **If risky** | Only when Claude finds it risky | More of the same, until that job is done: the same program, the same tool, or other files |
 | **Always** | Before every change | Only that. Not asked again: exactly the same, commands that only look, and files in the same folder |
 
@@ -43,7 +63,7 @@ How much it asks is up to you. Choose it in the settings, under Claude, or say i
 - While the Mac is locked, a yes may not count, because anybody could say it. Then Claude tells you what it needs, and goes on once you unlock it.
   That is only so if you turned "Work while the Mac is locked" off. It is on from the beginning, and then you can answer as always.
 - Claude Code asks for each app it wants to control, also with "Never", as far as is known. You answer that with a yes or no too. It then
-  counts for up to 24 hours. The few other questions on its own screen need a click: the window opens and closes by itself.
+  counts for up to 24 hours. It remembers which apps you allowed, and asks for all of them together the next time, so one yes a day is enough. The few other questions on its own screen need a click: the window opens and closes by itself.
 - Under **Settings, General, Mac permissions** you can allow the big ones once: all your files, clicking, and seeing the screen. Then macOS
   asks much less.
 - macOS asks some things itself, for example whether an app may see your contacts. Claude tells you what it asks. No app may
@@ -54,6 +74,7 @@ How much it asks is up to you. Choose it in the settings, under Claude, or say i
 | Situation | What it does |
 |---|---|
 | A meeting, a recording or dictation starts | It lets go of the microphone, and comes back afterwards. Work goes on, and you still hear the result |
+| It is night, and nobody used the Mac for ten minutes | The sound is much softer |
 | Music or a video plays | It is silent while one of you talks, and goes on right after |
 | You talked a lot with Claude | After a quiet minute it sums up the conversation, because a long one makes the first answer after a break slow. Details can get lost |
 | Its name is said in a video | It ignores that |
@@ -95,10 +116,12 @@ They are kept in `~/Library/Application Support/Claude Voice/settings.json`. The
 | `wake` | `claude` or `hey-claude`. The longer one is learned first: choose it in the settings, and say it ten times | `claude` |
 | `language` | The one language you and Claude speak: `en` or `fr` | `en` |
 | `quiet_others` | Hooks of other tools that ping when Claude Code is done stay quiet in this app | `true` |
+| `talk_mode` | `hands_free` or `push_to_talk` | `hands_free` |
 | `wakes_easily` | How easily its name wakes it, from `0` to `1` | `0.5` |
 | `listen_seconds` | Seconds it listens after its name and its answer. `0`: always say the name | `4` |
 | `shortcuts` | `talk`, `dismiss` and `stop`, such as `{"talk": "f6", "stop": "off"}` | `control+option+c`, `escape`, `control+c` |
 
-What Claude itself needs to know (`folder`, `model`, `effort`, `permissions`, `while_locked`, `language`, `wake`, `quiet_others`) counts after a restart, the
+What Claude itself needs to know (`folder`, `model`, `effort`, `permissions`, `while_locked`, `language`, `wake`, `talk_mode`, `quiet_others`) counts after a restart, the
 rest right away. In the window and by voice, the app does that restart for you. A shortcut needs control, option or
-command, except escape and the F keys.
+command, except escape and the F keys. Or tap Command, Option or Control twice: `double command`. The second tap can be held to talk.
+macOS can use the same for itself: Command twice for Siri, Control twice for dictation. Turn that off in System Settings first, or both come.
