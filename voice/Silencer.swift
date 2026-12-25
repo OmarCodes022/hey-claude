@@ -1,11 +1,18 @@
 import AVFoundation
 import CoreAudio
 
-/// Makes the voice of the call silent at once, while the call stays open. Claude itself has no key for that.
+/// Makes sound of other programs silent at once, while they go on: the voice of the call, because Claude itself has no key for
+/// that, and music or a video, so that you can talk over it.
 final class Silencer {
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var callback: AudioDeviceIOProcID?
+    private var silenced: [AudioObjectID] = []
+    private let sources: () -> [AudioObjectID], speaker: () -> String?
+    /// Something is silent right now.
+    var isWorking: Bool { callback != nil }
+
+    init(of sources: @escaping () -> [AudioObjectID], on speaker: @escaping () -> String?) { (self.sources, self.speaker) = (sources, speaker) }
 
     var isOn = false {
         didSet {
@@ -15,14 +22,20 @@ final class Silencer {
     }
 
     private var triedAt = Date.distantPast
-    /// When it was switched on before the call made a sound, there was nothing to silence yet.
-    func follow() { if isOn, callback == nil, -triedAt.timeIntervalSinceNow > 0.3 { start() } }
+    /// When it was switched on before there was a sound, there was nothing to silence yet. And another one can start later.
+    func follow() {
+        guard isOn, -triedAt.timeIntervalSinceNow > 0.3 else { return }
+        if callback == nil { return start() }
+        triedAt = .now
+        let new = sources()
+        if !Set(new).isSubset(of: silenced) { stop(); start() }
+    }
 
     private func start() {
         triedAt = .now
-        OtherApps.look()
-        let voices = OtherApps.voices()
-        guard !voices.isEmpty, let speaker = Speaker.id(Speaker.ofCall) else { return }
+        let voices = sources()
+        guard !voices.isEmpty, let speaker = speaker() else { return }
+        silenced = voices
         let description = CATapDescription(stereoMixdownOfProcesses: voices)
         description.uuid = UUID()
         description.muteBehavior = .mutedWhenTapped  // so somebody has to listen to it, and we throw that away
