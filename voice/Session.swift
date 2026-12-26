@@ -18,14 +18,20 @@ final class Session {
     private let transcript = Transcript()
     private let settings: Settings
     private(set) var state = State()
-    private var startedAt = Date()
+    private(set) var startedAt = Date()
     private var failures = 0
-    private var isStopping = false, couldRun = true
+    private var isStopping = false, couldRun = true, knowsSnapshot = true
     var onSaid: (_ byClaude: Bool, _ text: String) -> Void = { _, _ in }
     private(set) var limit: String?  // of your plan, while it is reached
     private var wasCutByLimit = false
-    var onLimit: () -> Bool = { false }  // whether you were waiting for something then
+    private var answersNote = false
+    private var limitAt = Date.distantPast, planListAt = 0.0
+    /// Then a call would only be cut off in the middle of a sentence. After ten minutes it is worth a try: you may have got more.
+    var limitNow: String? { -limitAt.timeIntervalSinceNow < 600 ? limit : nil }
+    var onLimit: (String) -> Bool = { _ in false }  // whether you were waiting for something then
+    var onLater: () -> Void = {}
     var onOwnTurn: () -> Void = {}  // it works, but not for you
+    var onEcho: () -> Void = {}  // it got something that was meant for the app
     var onReport: (String) -> Void = { _ in }  // what the session wrote
     var onProblem: (String) -> Void = { _ in }
     var onJob: () -> Void = {}  // it got something to do
@@ -44,25 +50,33 @@ final class Session {
         terminal.onEnd = { [weak self] in self?.ended() }
         transcript.onTalk = { [weak self] in self?.talks += 1; self?.onSaid($0, $1) }
         transcript.onJob = { [weak self] text in
-            guard let self, told != .asked, !text.hasPrefix(Relay.mark) else { return }
+            guard let self else { return }
+            if text.contains(Relay.mark) { return answersNote = Relay.isToSay(text) }
+            answersNote = false
+            guard told != .asked else { return }
+            if Command(text) != nil { return onEcho() }  // the call hands it on as well, but the app has already done it
             if text.hasPrefix("Your claude.ai usage"), !wasCutByLimit { return onOwnTurn() }  // it goes on by itself, but nobody waits for anything
             (hasJob, wasCutByLimit) = (true, false)
             onJob()
         }
+        transcript.onLater = { [weak self] in self?.onLater() }
         transcript.onLimit = { [weak self] in
             guard let self else { return }
-            (limit, wasCutByLimit) = ($0, onLimit())
-            onProblem($0)
+            (limit, limitAt, wasCutByLimit) = ($0, .now, onLimit($0))
         }
         transcript.onSize = { [weak self] in self?.tidy.size = $0 }
         transcript.onTurn = { [weak self] in self?.onTurn() }
         transcript.onText = { [weak self] text in
             guard let self else { return }
             limit = nil
+            if answersNote { return answersNote = false }  // only said again for the voice, so it is no result. What comes after it can be one
             if Briefing.isReply(text), told == .asked || told == .yes && -toldAt.timeIntervalSinceNow < 180 { (told, toldAt) = (.yes, .now) } else { onReport(text) }  // its "Ready" is not for you
         }
     }
 
+    private(set) var problem: String?
+    /// It usually takes a second or two. A new version may look different, so that the app cannot read it.
+    var isSlow: Bool { !state.isReady && startedAt != .distantPast && -startedAt.timeIntervalSinceNow > 25 }
     func start() {
         terminal.stop()  // never two in the same conversation
         let known = settings.session
@@ -75,12 +89,16 @@ final class Session {
         let words = [settings.isShownByScript && !settings.showsSession ? "claude" : settings.claude, known == nil ? "--session-id" : "--resume", id, "--name", Briefing.name,
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
                      "--disallowedTools", "AskUserQuestion,EnterPlanMode",
-                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language), "--append-system-prompt", Briefing.session(settings.call, key: settings.isPushToTalk ? settings.talkKey : nil, apps: settings.apps)]
+                     ] + (knowsSnapshot ? ["--system-prompt-snapshot", "off"] : []) + [  // or an old conversation keeps its old instructions
+                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language), "--append-system-prompt", Briefing.session(settings.call, key: settings.isPushToTalk ? settings.talkKey : nil, apps: settings.apps, ways: Ways.all, asksNever: settings.hasFullAccess, hasHands: Hands.isThere)]
+            + Hands.arguments(asksNever: settings.hasFullAccess)
+            + [settings.usesBrowser && Reach.hasExtension == true ? "--chrome" : "--no-chrome"]  // without the extension it would only ask about it
             + (settings.showsSession && !settings.isShownByScript ? ["--remote-control", "Voice (hidden session)"] : [])
         let command = words.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
         try? FileManager.default.createDirectory(atPath: settings.folder, withIntermediateDirectories: true)  // it may have been moved or deleted
         let runs = terminal.run(command, in: settings.folder)
         OtherApps.terminal = terminal.pid
+        problem = runs ? nil : "Claude cannot work in \(settings.folder). Is it on a drive that is not there?"
         if runs { couldRun = true; return }
         if couldRun { onProblem("Claude cannot work in \(settings.folder). Is it on a drive that is not there?") }  // once
         couldRun = false
@@ -99,6 +117,11 @@ final class Session {
     private var talks = 0, hasJob = false
     private var toldAt = Date.distantPast
 
+    /// The call is ready to be opened: Claude waits, and its voice has been told how to talk.
+    var canCall: Bool { state.isReady && !state.isWorking && !state.needsClick && !tidy.isRunning && state.talk == .off && told == .yes && typing.isEmpty }
+    /// Both only work without a call.
+    var needsBreak: Bool { talks > 20 || tidy.isLong && tidy.mayBegin(at: uptime) }
+
     private func brief() {
         guard state.isReady, !state.isWorking, !state.needsClick, !tidy.isRunning, state.talk == .off, told == .no || talks > 20 else { return }
         (told, talks, toldAt, hasJob) = (.asked, 0, .now, false)
@@ -116,7 +139,7 @@ final class Session {
 
     // The call
 
-    private var hasHungUp = false
+    private(set) var hasHungUp = false
     private var askedAt = 0.0, unwantedUntil = 0.0, hungUpAt = 0.0
     private var uptime: Double { ProcessInfo.processInfo.systemUptime }
     func startCall() {
@@ -130,7 +153,7 @@ final class Session {
             forget("/voice call")
             unwantedUntil = uptime + Flow.patience
         }
-        guard state.talk != .off else { return }
+        guard state.talk != .off || OtherApps.isCalling else { return }  // also when its line cannot be read
         (hasHungUp, hungUpAt) = (true, uptime)
         terminal.send("\u{18}h")
     }
@@ -156,11 +179,17 @@ final class Session {
     /// Answers a question on its screen as you would with the keys, and only as long as it is the very same one.
     func answer(_ question: ScreenQuestion, _ yes: Bool, tries: Int = 8) {
         guard tries > 0, ScreenQuestion(lines) == question else { return }
-        guard yes else { return terminal.send("\u{1B}") }
+        guard yes else {
+            terminal.send("\u{1B}")
+            return after(0.5, startedAt) { $0.answer(question, false, tries: tries - 1) }  // it does not always take the first one
+        }
         if question.isOnYes(lines) { return terminal.send("\r") }
         terminal.send("\u{1B}[B")
         after(0.25, startedAt) { $0.answer(question, yes, tries: tries - 1) }
     }
+
+    /// Your own words, as if you had typed them.
+    func say(_ text: String) { type(text) }
 
     /// One after the other, or two of them become one message. A list on the screen would take them for an answer, so they wait
     /// until it is gone. until: after that nobody wants it any more.
@@ -189,9 +218,15 @@ final class Session {
         }
         typing[0].isTyped = true
         terminal.send(line.text)
-        after(0.25, start) { session in
+        finish(line.text, looks: 12, start)
+    }
+
+    /// Return comes as soon as the text stands there, and after a quarter of a second in any case.
+    private func finish(_ text: String, looks: Int, _ start: Date) {
+        after(0.02, start) { session in
+            guard looks == 0 || Self.isUnsent(text, session.lines) else { return session.finish(text, looks: looks - 1, start) }
             if !Self.read(session.lines).needsClick { session.terminal.send("\r") }  // as it is right now
-            session.confirm(line.text, tries: 12, start)
+            session.confirm(text, tries: 12, start)
         }
     }
 
@@ -215,7 +250,7 @@ final class Session {
     }
 
     /// Only for as long as it is the same Claude.
-    private func after(_ seconds: Double, _ start: Date, _ action: @escaping (Session) -> Void) {
+    func after(_ seconds: Double, _ start: Date, _ action: @escaping (Session) -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in if let self, startedAt == start { action(self) } }
     }
 
@@ -227,7 +262,7 @@ final class Session {
 
     // What is on its screen
 
-    private var steady = Steady(), looksAgain = false
+    private var steady = Steady(), looksAgain = false, warned = false  // the last question was whether it may never ask
     private func look() {
         state = steady.settle(Self.read(terminal.grid.lines), after: state, at: ProcessInfo.processInfo.systemUptime,
                               isCalling: !hasHungUp && OtherApps.isCalling)
@@ -235,19 +270,33 @@ final class Session {
             looksAgain = true  // one at a time, however often the screen is drawn
             DispatchQueue.main.asyncAfter(deadline: .now() + Steady.moment / 2) { [weak self] in self?.looksAgain = false; self?.look() }
         }
+        if state.needsClick, limit != nil, Self.isAboutPlan(lines) { closePlanList() }
         if state.talk == .listening { askedAt = 0 }
         if state.talk != .off, uptime < unwantedUntil, uptime - hungUpAt > 0.7 { hangUp() }
         if told == .asked, -toldAt.timeIntervalSinceNow > 30 { told = .yes }  // no answer came
+        if state.needsClick { warned = ScreenQuestion(lines)?.isWarning ?? warned } else if state.isReady { warned = false }
         if tidy.hasEnded(isBusy: state.isBusy, at: uptime) { told = .no }  // the voice only knows what stands in the chat
         if tidy.isRunning { state.isBusy = false }
         if told == .asked || told == .yes && !hasJob && -toldAt.timeIntervalSinceNow < 5 { state.isBusy = false }  // that is not work of yours
         brief()
     }
 
+    /// With an empty plan, Claude Code shows a list of what you can do, like buying more. Nobody asked for it, and it blocks the
+    /// session. So it is closed, as with Escape on the keyboard: nothing is chosen.
+    static func isAboutPlan(_ all: [String]) -> Bool {
+        ScreenQuestion(all) == nil && all.filter { $0.contains { $0 != " " } }.suffix(bottom).contains { $0.range(of: #"\b(usage|plan|limit)\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
+    }
+    private func closePlanList() {
+        state.needsClick = false
+        guard uptime - planListAt > 1 else { return }
+        planListAt = uptime
+        terminal.send("\u{1B}")
+    }
+
     private static let agent = #"^ +[^ ] .+ \d+s · ↓ .+ tokens"#, ended = #" (stopped|done|failed|completed|killed) · "#
 
     /// What Claude writes can have the same words. So only the end of the screen counts, and only in the form that Claude Code has.
-    private static let list = #"(^|· |\()(esc to cancel|enter to (confirm|select))($|[ ,)])"#, busy = #"(· |\()esc to interrupt"#, bottom = 24
+    private static let list = #"(^|· |\()(esc to cancel|enter to (confirm|select|continue))($|[ ,)])"#, busy = #"(· |\()esc to interrupt"#, bottom = 24
 
     static func read(_ all: [String]) -> State {
         var state = State()
@@ -293,6 +342,10 @@ final class Session {
     }
     private var starts = 0
 
+    /// In the setup: you said no to its question about the folder. Asking again and again would be no choice.
+    private(set) var wasRefused = false
+    func askAgain() { if wasRefused { wasRefused = false; start() } }
+
     /// It failed too often. Nothing but you starts it again.
     private(set) var hasGivenUp = false
     func retry() {
@@ -301,14 +354,28 @@ final class Session {
         start()
     }
 
+    /// It failed three times. If Claude Code itself works, the old conversation is damaged, and a new one begins. If not, it is kept.
+    private func checkConversation() {
+        Task { @MainActor [weak self] in
+            let works = await Checks.shell("claude --version", seconds: 10).contains("Claude Code")
+            guard let self, failures == 3 else { return }
+            if works { settings.session = nil }
+            start(in: 1)
+        }
+    }
+
     private func ended() {
         guard !isStopping else { return }
-        if state.needsClick, settings.hasFullAccess { (settings.hasFullAccess, startedAt) = (false, .distantPast) }  // you said no to it
+        if warned, settings.hasFullAccess { (settings.hasFullAccess, startedAt) = (false, .distantPast) }  // you said no to it
+        let isNo = !settings.isSetUp && lines.contains { $0.lowercased().contains("trust") } && Self.read(lines).needsClick
         onCut()
         state = State()
+        if isNo { return wasRefused = true }
         failures = -startedAt.timeIntervalSinceNow < 20 ? failures + 1 : 0
+        if knowsSnapshot, lines.contains(where: { $0.contains("unknown option") }) { knowsSnapshot = false; failures = 0; return start(in: 0.1) }  // an older Claude Code
         let isGone = lines.contains { $0.contains("No conversation found") }  // it is only kept once something was said in it
-        if failures == 3 || isGone { settings.session = nil }  // the old conversation is gone or damaged, so begin a new one
+        if isGone { settings.session = nil }  // it is only kept once something was said in it
+        if failures == 3 { return checkConversation() }
         if isGone { failures = 0 }
         if failures > 3 {
             hasGivenUp = true
