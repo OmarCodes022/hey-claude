@@ -7,7 +7,7 @@ extension Model {
 
     func beginLearning() {
         guard learning != .listening, learning != .working else { return }
-        (learning, words, learnHint, heardWordAt) = (.listening, [], "Say it now", app.now)
+        (learning, words, learnHint, heardWordAt, refusals) = (.listening, [], "Say it now", app.now, 0)
         if !app.hasBegun { Task { await app.microphone.start() } }  // before the setup is done, nothing else did
         let recorder = Recorder(net: Learner.everybody, isLong: learnsLong) { [weak self] answer, word in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.said(answer, word) } }
@@ -35,8 +35,9 @@ extension Model {
         if answer != .tooShort { heardWordAt = app.now }
         switch answer {
         case .tooShort: return  // a click, or a key
-        case .tooLong: learnHint = "That was too long. Only \u{201C}\(learnsName)\u{201D}, then a short pause"
-        case .other: learnHint = learnsLong ? "Both words, please: \u{201C}Hey Claude\u{201D}. Once more" : "That did not sound like \u{201C}Claude\u{201D}. Once more"
+        case .tooLong: learnHint = "I heard more than \u{201C}\(learnsName)\u{201D}. Say only that, then wait a moment"
+        case .other where refusals >= 4: learnHint = "Hard to hear today? You can skip this and press \(settings.talkKey) to talk"
+        case .other: refusals += 1; learnHint = learnsLong ? "Both words, please: \u{201C}Hey Claude\u{201D}. Once more" : "That did not sound like \u{201C}Claude\u{201D}. Once more"
         case .good:
             words.append(word)
             let left = Self.names - words.count
