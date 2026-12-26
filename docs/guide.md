@@ -218,13 +218,19 @@ What it heard and did is in `~/Library/Application Support/Claude Voice/log.txt`
 
 ## Updating
 
-**With the DMG:** quit Hey Claude, open the new DMG, and drag the armchair onto Applications again. macOS may want "Open Anyway" once more.
+Paste the same line as for installing. The version before goes to the Trash, and your settings and your voice stay:
 
-**With the script:** open the folder of the project in Terminal, and run:
+```bash
+curl -fsSL https://omarcodes022.github.io/hey-claude/install.sh | bash
+```
+
+**If you built it yourself:** open the folder of the project in Terminal, and run:
 
 ```bash
 git pull && ./install.sh
 ```
+
+**If you use the DMG:** quit Hey Claude, open the new DMG, and drag the armchair onto Applications again. macOS may want "Open Anyway" once more.
 
 The app can tell you about a new version, but it never installs one. The old address of the project leads to the new one.
 
