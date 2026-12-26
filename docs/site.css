@@ -44,30 +44,20 @@ section { max-width: 1088px; margin-inline: auto; padding-block: clamp(36px, 4.5
 
 #install { max-width: none; width: 100%; padding-block: clamp(48px, 7vw, 88px); background: var(--orange); color: #2a120a; padding-inline: max(5vw, 16px, (100% - 1088px) / 2) }
 #install p, #install small { color: #40190c }
-#install ol { list-style: none; margin-block: 32px 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px }
-#install h3 { margin-block: 18px 6px }
-.shot { height: 210px; border-radius: 16px; background: #f7f6f4; color: #2b2624; box-shadow: 0 14px 34px #7a2c1a66; font-size: 14px; line-height: 1.35; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px; position: relative }
-.shot svg { width: 72px; height: 72px }
-.shot s { text-decoration: none; background: #e6e3df; border-radius: 8px; padding: 7px 16px; font-weight: 600 }
-.disk { padding-top: 46px }
-.disk b { position: absolute; top: 0; left: 0; right: 0; text-align: center; padding: 9px; border-bottom: 1px solid #0000001a; font-size: 13px }
-.disk i { font-style: normal; display: grid; justify-items: center; gap: 6px; font-size: 13px }
-.disk u { width: 72px; height: 58px; margin-top: 14px; border-radius: 5px 10px 10px 10px; background: linear-gradient(#7cc4f0, #4a9fd8); position: relative }
-.disk u::before { content: ""; position: absolute; left: 0; top: -8px; width: 30px; height: 12px; border-radius: 6px 6px 0 0; background: #7cc4f0 }
-.disk em { flex: 0 1 44px; height: 4px; border-radius: 2px; background: #c8432f; position: relative }
-.disk em::after { content: ""; position: absolute; right: 0; top: -5px; width: 10px; height: 10px; border: solid #c8432f; border-width: 4px 4px 0 0; transform: rotate(45deg) }
-.stop, .allow { flex-direction: column; text-align: center }
-.stop svg { width: 56px; height: 56px }
-.stop s, .allow s { background: #c8432f; color: #fff }
-.allow { align-items: flex-start; text-align: left }
-.allow b { font-size: 17px }
-#install .allow p { color: #57504c }
-.build { margin-top: clamp(32px, 5vw, 56px); padding-top: 28px; border-top: 1px solid #2a120a40; display: grid; grid-template-columns: 5fr 7fr; gap: 28px }
-.build h3 { margin-top: 0 !important }
-.build > div { position: relative }
-pre { margin: 0; background: var(--night); color: var(--ink); border-radius: 16px; padding: 20px 20px 64px; overflow-x: auto; font: 15px/1.7 ui-monospace, "SF Mono", Menlo, monospace }
-button { position: absolute; right: 12px; bottom: 12px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: #ffffff1f; color: var(--ink); font: 600 16px/1 inherit; font-family: inherit; cursor: pointer }
-button:hover { background: #ffffff38 }
+.line { display: flex; align-items: center; gap: 12px; max-width: 100%; background: #14122a; color: var(--ink); border-radius: 18px; padding: 10px 10px 10px 22px; box-shadow: 0 12px 34px #14112a66 }
+.line code { font: 16px/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-x: auto; white-space: nowrap; padding-block: 8px }
+.line button { flex: none; min-width: 92px; min-height: 46px; border: 0; border-radius: 12px; background: var(--orange); color: #2a120a; font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer }
+.line button:hover { background: #ffa877 }
+#install .line { margin-top: 28px; width: fit-content }
+#install a { color: inherit }
+.after { list-style: none; margin-block: 36px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px }
+#install h3 { margin-bottom: 6px }
+details { border-top: 1px solid #2a120a40; padding-top: 14px }
+summary { cursor: pointer; font-weight: 700; padding-block: 12px; width: fit-content }
+.ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; padding-top: 14px }
+.ways ol { margin-top: 12px; padding-left: 22px; color: #40190c }
+.ways li + li { margin-top: 6px }
+pre { margin: 14px 0 0; background: var(--night); color: var(--ink); border-radius: 14px; padding: 18px; overflow-x: auto; font: 14px/1.7 ui-monospace, "SF Mono", Menlo, monospace }
 
 .facts { padding-block: clamp(48px, 7vw, 80px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px }
 .facts h3 { margin-bottom: 8px }
@@ -76,9 +66,11 @@ footer svg { width: 104px; height: 104px }
 footer p a { display: inline-block; padding: 10px 12px; text-decoration: none }
 
 @media (max-width: 760px) {
-  .two, .voice, .build, .facts, #install ol { grid-template-columns: minmax(0, 1fr) }
+  .two, .voice, .facts, .after, .ways { grid-template-columns: minmax(0, 1fr) }
   .voice img { max-width: 340px; margin-inline: auto }
   img { border-radius: 14px }
   nav { gap: 8px 18px }
+  .line { padding-left: 16px; width: 100% }
+  .line code { font-size: 14px }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } * { transition: none !important } }

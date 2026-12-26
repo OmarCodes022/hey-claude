@@ -33,8 +33,8 @@
   <div class="hero" id="top">
     <h1>Just talk.</h1>
     <p>Say “Claude” from wherever you are, and ask. Your own Claude Code does it on your Mac, and tells you when it is done.</p>
-    <a class="get" href="https://github.com/OmarCodes022/hey-claude/releases/latest/download/Hey-Claude.dmg">Download for Mac</a>
-    <small>Apple chip, macOS 26 or newer, and <a href="https://code.claude.com">Claude Code</a> with a Claude plan</small>
+    <div class="line"><code id="line">curl -fsSL https://omarcodes022.github.io/hey-claude/install.sh | bash</code><button type="button" data-copy="line">Copy</button></div>
+    <small>Paste it into Terminal. It needs an Apple chip, macOS 26 or newer, and <a href="https://code.claude.com">Claude Code</a> with a Claude plan.</small>
   </div>
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="images/film-still.webp">
@@ -80,35 +80,35 @@
   </section>
 
   <section id="install">
-    <h2>Install it in a few minutes</h2>
-    <ol>
-      <li>
-        <div class="shot disk" aria-hidden="true"><b>Hey Claude</b><i><svg><use href="#chair"/></svg>Hey Claude</i><em></em><i><u></u>Applications</i></div>
-        <h3>Drag the armchair</h3>
-        <p>Open the file you downloaded, and drag the armchair onto Applications.</p>
-      <li>
-        <div class="shot stop" aria-hidden="true"><svg><use href="#chair"/></svg><b>“Hey Claude” Not Opened</b><s>Done</s></div>
-        <h3>Open it, then press Done</h3>
-        <p>macOS stops it the first time, because the app was not checked by Apple.</p>
-      <li>
-        <div class="shot allow" aria-hidden="true"><b>Privacy &amp; Security</b><p>“Hey Claude” was blocked to protect your Mac.</p><s>Open Anyway</s></div>
-        <h3>Press Open Anyway</h3>
-        <p>It is in System Settings, under Privacy &amp; Security, far down. After that, the setup of the app begins.</p>
+    <h2>One line, and the app shows you the rest</h2>
+    <div class="line"><code id="line2">curl -fsSL https://omarcodes022.github.io/hey-claude/install.sh | bash</code><button type="button" data-copy="line2">Copy</button></div>
+    <ol class="after">
+      <li><h3>It installs</h3><p>The line downloads the finished app, checks its signature, and puts it into Applications. <a href="install.sh">Read the script</a></p>
+      <li><h3>It asks</h3><p>The app opens and checks what is missing. You say what Claude may do on your Mac.</p>
+      <li><h3>It listens</h3><p>Say “Claude” ten times, so that it knows your voice. Then ask for something.</p>
     </ol>
-    <small>Drawn. On your Mac it can look a little different.</small>
 
-    <div class="build">
-      <div>
-        <h3>Or build it yourself</h3>
-        <p>Read the code first, then let your own Mac build it. macOS does not stop it then. You need Apple’s command line tools.</p>
-      </div>
-      <div>
-        <pre id="code">git clone https://github.com/OmarCodes022/hey-claude.git
+    <details>
+      <summary>Other ways to install</summary>
+      <div class="ways">
+        <div>
+          <h3>Build it yourself</h3>
+          <p>Read the code first, then let your own Mac build it. You need Apple’s command line tools.</p>
+          <pre>git clone https://github.com/OmarCodes022/hey-claude.git
 cd hey-claude
 ./install.sh</pre>
-        <button id="copy" type="button">Copy</button>
+        </div>
+        <div>
+          <h3>With a DMG</h3>
+          <p>It is in the <a href="https://github.com/OmarCodes022/hey-claude/releases/latest">releases</a>. macOS stops an app from a browser that Apple has not checked, so it takes a few steps more:</p>
+          <ol>
+            <li>Drag the armchair onto Applications.
+            <li>Open Hey Claude there. macOS says “Not Opened”. Press Done.
+            <li>Go to System Settings, Privacy &amp; Security, scroll down, and press Open Anyway.
+          </ol>
+        </div>
       </div>
-    </div>
+    </details>
   </section>
 
   <section class="facts">
@@ -120,15 +120,15 @@ cd hey-claude
 
 <footer>
   <svg><use href="#chair"/></svg>
-  <a class="get" href="https://github.com/OmarCodes022/hey-claude/releases/latest/download/Hey-Claude.dmg">Download for Mac</a>
+  <a class="get" href="#install">Install Hey Claude</a>
   <p><a href="https://github.com/OmarCodes022/hey-claude/blob/main/docs/guide.md">Guide</a> <a href="https://github.com/OmarCodes022/hey-claude/blob/main/docs/how-it-works.md">How it works</a> <a href="https://github.com/OmarCodes022/hey-claude">GitHub</a></p>
   <small>Hey Claude is an independent project. It is not made or endorsed by Anthropic.</small>
 </footer>
 
 <script>
 {
-  const button = document.getElementById('copy'), code = document.getElementById('code')
-  button.onclick = async () => {
+  for (const button of document.querySelectorAll('[data-copy]')) button.onclick = async () => {
+    const code = document.getElementById(button.dataset.copy)
     try { await navigator.clipboard.writeText(code.textContent); button.textContent = 'Copied' }
     catch { getSelection().selectAllChildren(code); button.textContent = 'Selected' }
     setTimeout(() => button.textContent = 'Copy', 2000)

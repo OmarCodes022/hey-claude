@@ -3,7 +3,8 @@
   <h1>Hey Claude</h1>
   <p><strong>Just talk.</strong><br>Your Mac, hands-free. Ask out loud, and Claude does it.</p>
   <p>
-    <a href="https://github.com/OmarCodes022/hey-claude/releases/latest"><strong>Download for Mac</strong></a> ·
+    <a href="#install"><strong>Install</strong></a> ·
+    <a href="https://omarcodes022.github.io/hey-claude/">Website</a> ·
     <a href="docs/guide.md">Guide</a> ·
     <a href="docs/how-it-works.md">How it works</a>
   </p>
@@ -64,17 +65,22 @@ It is your own Claude Code, now with ears and a voice.
 
 ## Install
 
+Paste this into Terminal:
+
+```bash
+curl -fsSL https://omarcodes022.github.io/hey-claude/install.sh | bash
+```
+
+It downloads the finished app, checks its signature, puts it into Applications and opens it. Then the setup shows you the rest. The same line updates it later.
+You can [read the script](docs/install.sh) first: it is short.
+
 You need a Mac with an Apple chip, macOS 26 or newer, and [Claude Code](https://code.claude.com) with its voice call, signed in with a Claude plan.
 An API key is not enough. The setup checks all of it, and says what is missing.
 
-**The quick way**
+<details>
+<summary>Other ways to install</summary>
 
-1. [Download Hey-Claude.dmg](https://github.com/OmarCodes022/hey-claude/releases/latest/download/Hey-Claude.dmg) and open it.
-2. Drag the armchair onto **Applications**.
-3. Open **Hey Claude** there. macOS stops it, because the app was not checked by Apple.
-4. Go to **System Settings, Privacy & Security**, scroll down, and press **Open Anyway**. Only this once.
-
-**Or build it yourself**, if you want to see the code first. Then macOS does not stop it. You need Apple's command line tools (`xcode-select --install`).
+**Build it yourself.** You need Apple's command line tools (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/OmarCodes022/hey-claude.git
@@ -82,7 +88,15 @@ cd hey-claude
 ./install.sh
 ```
 
-Both end in the same setup. [Updating and removing](docs/guide.md#updating) are in the guide.
+**With a DMG.** It is in the [releases](https://github.com/OmarCodes022/hey-claude/releases/latest). macOS stops an app from a browser that Apple has not checked, so this way takes a few steps more:
+
+1. Open the DMG, and drag the armchair onto **Applications**.
+2. Open **Hey Claude** there. macOS says "Not Opened": press **Done**.
+3. Go to **System Settings, Privacy & Security**, scroll down, and press **Open Anyway**. Only this once.
+
+</details>
+
+[Updating and removing](docs/guide.md#updating) are in the guide.
 
 ## You decide
 
