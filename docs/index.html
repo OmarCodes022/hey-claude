@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hey Claude for Mac</title>
+<meta name="claude:search" content="Download page of Hey Claude, a hands-free voice app for the Mac that works through Claude Code. Shows a film of the app, what you can ask, and drawn steps for installing it. An evening sky with an orange armchair. Also: landing page, product website, voice assistant.">
+<meta name="description" content="Just talk. Say &quot;Claude&quot;, ask, and your own Claude Code does it on your Mac.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="images/icon.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f58a5b"/><stop offset="1" stop-color="#c8432f"/></linearGradient>
+  <symbol id="chair" viewBox="0 0 100 100">
+    <path d="M27 86v8M73 86v8" stroke="#8d3a29" stroke-width="7" stroke-linecap="round"/>
+    <rect x="21" y="8" width="58" height="66" rx="21" fill="url(#back)"/>
+    <path d="M36 31.2v7.6M43 26.2v17.6M50 22.2v25.6M57 28.2v13.6M64 31.7v6.6" stroke="#fff3ea" stroke-width="4.4" stroke-linecap="round"/>
+    <rect x="24" y="58" width="52" height="22" rx="9" fill="#ffa877"/>
+    <rect x="7" y="46" width="21" height="43" rx="10.5" fill="#e2603d"/>
+    <rect x="72" y="46" width="21" height="43" rx="10.5" fill="#e2603d"/>
+    <rect x="18" y="76" width="64" height="13" rx="6" fill="#c8432f"/>
+  </symbol>
+</svg>
+
+<header>
+  <nav>
+    <a class="home" href="#top"><svg><use href="#chair"/></svg>Hey Claude</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/OmarCodes022/hey-claude">GitHub</a>
+  </nav>
+  <div class="hero" id="top">
+    <h1>Just talk.</h1>
+    <p>Say “Claude” from wherever you are, and ask. Your own Claude Code does it on your Mac, and tells you when it is done.</p>
+    <a class="get" href="https://github.com/OmarCodes022/hey-claude/releases/latest/download/Hey-Claude.dmg">Download for Mac</a>
+    <small>Apple chip, macOS 26 or newer, and <a href="https://code.claude.com">Claude Code</a> with a Claude plan</small>
+  </div>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="images/film-still.webp">
+    <img src="images/film.webp" width="1088" height="564" alt="Somebody asks from an armchair, and the computer across the room does it: photos, the calendar, a message, the downloads">
+  </picture>
+</header>
+
+<main>
+  <section class="ask">
+    <h2>Ask it like you would ask a person</h2>
+    <ul>
+      <li>“What’s on my calendar today?”<span>Your connected accounts</span>
+      <li>“Play some jazz, and turn it down a bit.”<span>Your music app</span>
+      <li>“Tell Sam I’m ten minutes late.”<span>Your messages</span>
+      <li>“Put today’s photos in a folder called Beach.”<span>Your files</span>
+      <li>“Will it rain this weekend?”<span>The web</span>
+      <li>“Fix the failing test in my website.”<span>Your code</span>
+    </ul>
+  </section>
+
+  <section class="two">
+    <div>
+      <h2>You always see if it hears you</h2>
+      <p>While the edge glows orange, it is listening. After an answer it listens for 4 more seconds, so you can just go on.</p>
+      <p>While it talks, only its name interrupts it. Not a cough, and not a friend.</p>
+    </div>
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="images/request-still.webp">
+      <img src="images/request.webp" width="1088" height="352" loading="lazy" alt="The pop-up, from the name to the answer">
+    </picture>
+  </section>
+
+  <section class="two voice">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="images/learning-still.webp">
+      <img src="images/learning.webp" width="528" height="480" loading="lazy" alt="The burst that listens while you say the name">
+    </picture>
+    <div>
+      <h2>Say “Claude” ten times, and it knows your voice</h2>
+      <p>The setup does that with you, on your Mac. The recordings are not kept.</p>
+      <p>Do you talk about Claude a lot? Then let it answer only to “Hey Claude”. In a loud place, hold a key and talk.</p>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Install it in a few minutes</h2>
+    <ol>
+      <li>
+        <div class="shot disk" aria-hidden="true"><b>Hey Claude</b><i><svg><use href="#chair"/></svg>Hey Claude</i><em></em><i><u></u>Applications</i></div>
+        <h3>Drag the armchair</h3>
+        <p>Open the file you downloaded, and drag the armchair onto Applications.</p>
+      <li>
+        <div class="shot stop" aria-hidden="true"><svg><use href="#chair"/></svg><b>“Hey Claude” Not Opened</b><s>Done</s></div>
+        <h3>Open it, then press Done</h3>
+        <p>macOS stops it the first time, because the app was not checked by Apple.</p>
+      <li>
+        <div class="shot allow" aria-hidden="true"><b>Privacy &amp; Security</b><p>“Hey Claude” was blocked to protect your Mac.</p><s>Open Anyway</s></div>
+        <h3>Press Open Anyway</h3>
+        <p>It is in System Settings, under Privacy &amp; Security, far down. After that, the setup of the app begins.</p>
+    </ol>
+    <small>Drawn. On your Mac it can look a little different.</small>
+
+    <div class="build">
+      <div>
+        <h3>Or build it yourself</h3>
+        <p>Read the code first, then let your own Mac build it. macOS does not stop it then. You need Apple’s command line tools.</p>
+      </div>
+      <div>
+        <pre id="code">git clone https://github.com/OmarCodes022/hey-claude.git
+cd hey-claude
+./install.sh</pre>
+        <button id="copy" type="button">Copy</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="facts">
+    <div><h3>You choose how much it asks</h3><p>Let it just work, or let it ask before risky things. You choose in the setup, and can change it at any time.</p></div>
+    <div><h3>No server of ours</h3><p>Listening for its name stays on your Mac. What you say after it goes to Anthropic, through your own Claude Code.</p></div>
+    <div><h3>English and French</h3><p>One at a time, for you and for Claude.</p></div>
+  </section>
+</main>
+
+<footer>
+  <svg><use href="#chair"/></svg>
+  <a class="get" href="https://github.com/OmarCodes022/hey-claude/releases/latest/download/Hey-Claude.dmg">Download for Mac</a>
+  <p><a href="https://github.com/OmarCodes022/hey-claude/blob/main/docs/guide.md">Guide</a> <a href="https://github.com/OmarCodes022/hey-claude/blob/main/docs/how-it-works.md">How it works</a> <a href="https://github.com/OmarCodes022/hey-claude">GitHub</a></p>
+  <small>Hey Claude is an independent project. It is not made or endorsed by Anthropic.</small>
+</footer>
+
+<script>
+{
+  const button = document.getElementById('copy'), code = document.getElementById('code')
+  button.onclick = async () => {
+    try { await navigator.clipboard.writeText(code.textContent); button.textContent = 'Copied' }
+    catch { getSelection().selectAllChildren(code); button.textContent = 'Selected' }
+    setTimeout(() => button.textContent = 'Copy', 2000)
+  }
+}
+</script>
+</body>
+</html>
