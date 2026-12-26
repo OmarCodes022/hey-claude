@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 bundle="${1:-../build/new}/Hey Claude.app"
 mkdir -p "$bundle/Contents/MacOS"
-swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos26.0 ./*.swift window/*.swift -o "$bundle/Contents/MacOS/ClaudeVoice"
+swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos26.0 app/*/*.swift -o "$bundle/Contents/MacOS/ClaudeVoice"
 swiftc -O -wmo -swift-version 5 -target arm64-apple-macos26.0 hands/core/*.swift hands/mac/*.swift -o "$bundle/Contents/MacOS/hands"  # the tool for apps
 cp Info.plist "$bundle/Contents/Info.plist"
 mkdir -p "$bundle/Contents/Resources"
