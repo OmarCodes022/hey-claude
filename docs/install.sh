@@ -13,20 +13,61 @@ app="$apps/Hey Claude.app"
 # Only an app with this signature is installed. It is the one that all versions of Hey Claude have.
 signed='identifier "local.claude-voice" and certificate leaf = H"7399637680ed496209a6444b666c14b824d62273"'
 
-say() { printf '  %s\n' "$1"; }
-die() { printf '\n  %s\n' "$1" >&2; [ -z "${2:-}" ] || printf '  %s\n' "$2" >&2; exit 1; }
+# Colors, a spinner and a bar only where somebody looks. Everywhere else plain lines.
+orange="" green="" dim="" off="" line="" moves=""
+if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then
+    moves=yes orange=$'\e[38;5;209m' green=$'\e[38;5;114m' dim=$'\e[2m' off=$'\e[0m' line=$'\r\e[K'
+fi
+done_with() { printf '%s  %s✓%s %s\n' "$line" "$green" "$off" "$1"; }
+die() { printf '%s\n  %s\n' "$line" "$1" >&2; [ -z "${2:-}" ] || printf '  %s\n' "$2" >&2; exit 1; }
+
+# during "Text" <size> command...: runs it, and shows meanwhile that something happens. With a size in bytes it shows how much of the file is there.
+during() {
+    local text="$1" size="$2" turn=0 have part bar; shift 2
+    [ -n "$moves" ] || { printf '  %s\n' "$text"; "$@"; return; }
+    "$@" </dev/null & job=$!
+    printf '\e[?25l'
+    while kill -0 "$job" 2>/dev/null; do
+        bar=""
+        if [ "$size" -gt 0 ]; then
+            have="$(stat -f %z "$work/$file" 2>/dev/null || echo 0)" part=0
+            while [ "$part" -lt 28 ]; do
+                [ $((part * size)) -lt $((have * 28)) ] && bar="$bar${orange}━" || bar="$bar$off${dim}━"
+                part=$((part + 1))
+            done
+            bar="  $bar$off  $((have * 100 / size))%  $dim$((have / 1000000)) of $((size / 1000000)) MB$off"
+        fi
+        printf '%s  %s%s%s %s%s' "$line" "$orange" "$(spin "$turn")" "$off" "$text" "$bar"
+        turn=$((turn + 1)); sleep 0.1
+    done
+    printf '%s\e[?25h' "$line"
+    wait "$job"
+}
+spin() { case $(($1 % 8)) in 0) echo ⣾;; 1) echo ⣽;; 2) echo ⣻;; 3) echo ⢿;; 4) echo ⡿;; 5) echo ⣟;; 6) echo ⣯;; 7) echo ⣷;; esac; }
 
 tidy() {
+    [ -z "${job:-}" ] || kill "$job" 2>/dev/null || true
+    [ -z "$moves" ] || printf '\e[?25h'
     hdiutil detach -quiet "$work/disk" 2>/dev/null || true
     rm -rf "$work" "$apps/.Hey Claude new.app"
 }
 
 download() {
-    [ -z "${HEY_CLAUDE_DMG:-}" ] || { cp "$HEY_CLAUDE_DMG" "$work/$file"; return; }
-    local from="https://github.com/$repository/releases/latest/download/$file"
-    if curl -fsIL -o /dev/null "$from"; then curl -fL --progress-bar -o "$work/$file" "$from"; return; fi
+    local from="https://github.com/$repository/releases/latest/download/$file" size
+    if [ -n "${HEY_CLAUDE_DMG:-}" ]; then cp "$HEY_CLAUDE_DMG" "$work/$file"; return; fi
+    size="$(curl -fsIL "$from" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "content-length:" { size = $2 } END { print size + 0 }')" || size=0
+    if [ "$size" -gt 0 ]; then during "Downloading" "$size" curl -fsL -o "$work/$file" "$from"; return; fi
     # As long as the repository is private, only its members get the file, through GitHub's own program.
-    command -v gh >/dev/null && gh release download -R "$repository" -p "$file" -D "$work" 2>/dev/null
+    command -v gh >/dev/null || return 1
+    size="$(gh release view -R "$repository" --json assets --jq ".assets[] | select(.name == \"$file\") | .size" 2>/dev/null)" || return 1
+    during "Downloading" "${size:-0}" member_download
+}
+member_download() { gh release download -R "$repository" -p "$file" -D "$work" >/dev/null 2>&1 </dev/null; }  # it asks the terminal for its colors otherwise
+
+# Copies the app out of the download, and looks at its signature.
+take() {
+    cp -R "$work/disk/Hey Claude.app" "$1"
+    codesign --verify --deep --strict -R="$signed" "$1" 2>/dev/null
 }
 
 quit_old() {
@@ -36,7 +77,7 @@ quit_old() {
 }
 
 main() {
-    printf '\nHey Claude\n\n'
+    printf '\n  %sHey Claude%s\n\n' "$orange" "$off"
     [ "$(uname)" = Darwin ] || die "It only works on a Mac."
     [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || die "It needs a Mac with an Apple chip, M1 or newer."
     local version; version="$(sw_vers -productVersion)"
@@ -45,22 +86,22 @@ main() {
 
     work="$(mktemp -d)"
     trap tidy EXIT
-    say "Downloading, about 20 MB"
     download || die "The download did not work." "Check the internet, and try again."
     mkdir "$work/disk"
     hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/disk" "$work/$file" || die "The download is damaged." "Try again."
+    done_with "Downloaded"
 
-    say "Checking the signature"
     local new="$apps/.Hey Claude new.app"
     rm -rf "$new"
-    cp -R "$work/disk/Hey Claude.app" "$new"
-    codesign --verify --deep --strict -R="$signed" "$new" 2>/dev/null || die "This is not the real Hey Claude, or it is damaged. Nothing was installed."
+    during "Checking the signature" 0 take "$new" || die "This is not the real Hey Claude, or it is damaged. Nothing was installed."
+
+    done_with "It is the real one"
 
     quit_old
     # The version before goes to the Trash. Settings and voice are kept elsewhere, and stay.
     [ ! -e "$app" ] || /usr/bin/trash "$app" || die "The old version could not go to the Trash." "Move $app there yourself, and try again."
     mv "$new" "$app"
-    say "Installed: version $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+    done_with "Installed, version $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
     [ -n "${HEY_CLAUDE_APPS:-}" ] || open "$app"
     printf '\n  It opens now, and shows you the rest.\n\n'
 }
