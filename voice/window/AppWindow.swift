@@ -12,7 +12,7 @@ final class AppWindow: NSObject, NSWindowDelegate {
     func showSettings() { show(SettingsView(model: model), "Settings") }
     func showSetup(at step: Int = 0) {
         (model.step, model.learnsLong) = (step, false)
-        show(SetupView(model: model), "Set up Claude Voice")
+        show(SetupView(model: model), "Set up Hey Claude")
     }
 
     func showMacAccess() { show(MacAccessView(model: model) { [weak self] in self?.showSettings() }.padding(.top, 40).ignoresSafeArea(), "Mac permissions") }

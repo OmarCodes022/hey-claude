@@ -14,7 +14,7 @@ struct PauseCard: View {
                         Push(title: "Go on", kind: .main) { pause(until: nil) }
                     }
                 } else {
-                    Row(title: "Pause", detail: "It hears nothing, not even its name") {
+                    Row(title: "Pause", detail: "It hears nothing at all") {
                         HStack(spacing: 6) {
                             Push(title: "1 hour", isSmall: true) { pause(until: .now + Pause.hour) }
                             Push(title: "4 hours", isSmall: true) { pause(until: .now + 4 * Pause.hour) }
