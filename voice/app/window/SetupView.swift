@@ -121,7 +121,7 @@ private struct Allow: View {
                     CheckRow(title: "A folder for Claude", detail: model.isTrusted ? "Claude works in \(model.settings.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~"))" : model.isStarting ? (model.saidNo ? "You chose no. Press Trust to be asked again" : "In Claude\u{2019}s window, press the down arrow and then Return for yes") : "\((Model.newFolder as NSString).lastPathComponent), in your home folder. Claude works there",
                              state: model.isTrusted ? .fine : .waiting, button: model.isTrusted ? "" : "Trust") { model.trustFolder() }
                     Line()
-                    CheckRow(title: "Contacts, calendar, photos and more", detail: isAsked ? "macOS has asked you for all of them" : "Seven short questions of macOS. Now, instead of in the middle of the work", state: isAsked ? .fine : .waiting, button: isAsked ? "" : "Ask me") {
+                    CheckRow(title: "Contacts, calendar, photos and more", detail: isAsked ? "macOS has asked you for all of them" : "Eight short questions of macOS. Now, instead of in the middle of the work", state: isAsked ? .fine : .waiting, button: isAsked ? "" : "Ask me") {
                         Task { await MacAccess.askTheRest() }
                     }
                 }
