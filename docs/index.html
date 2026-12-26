@@ -22,6 +22,8 @@
     <rect x="72" y="46" width="21" height="43" rx="10.5" fill="#e2603d"/>
     <rect x="18" y="76" width="64" height="13" rx="6" fill="#c8432f"/>
   </symbol>
+  <symbol id="copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/></symbol>
+  <symbol id="done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.6 4.6L19 7.5"/></symbol>
 </svg>
 
 <header>
@@ -33,8 +35,12 @@
   <div class="hero" id="top">
     <h1>Just talk.</h1>
     <p>Say “Claude” from wherever you are, and ask. Your own Claude Code does it on your Mac, and tells you when it is done.</p>
-    <div class="line"><code id="line">curl -fsSL https://omarcodes022.github.io/hey-claude/install.sh | bash</code><button type="button" data-copy="line">Copy</button></div>
-    <small>Paste it into Terminal. It needs an Apple chip, macOS 26 or newer, and <a href="https://code.claude.com">Claude Code</a> with a Claude plan.</small>
+    <div class="line">
+      <svg class="mark" aria-hidden="true"><use href="#chair"/></svg>
+      <div><span>Paste this into Terminal</span><code id="line">curl -fsSL <b>https://omarcodes022.github.io/hey-claude/install.sh</b> | bash</code></div>
+      <button type="button" data-copy="line" aria-live="polite"><svg aria-hidden="true"><use href="#copy"/></svg><i>Copy</i></button>
+    </div>
+    <small>It needs an Apple chip, macOS 26 or newer, and <a href="https://code.claude.com">Claude Code</a> with a Claude plan.</small>
   </div>
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="images/film-still.webp">
@@ -81,7 +87,11 @@
 
   <section id="install">
     <h2>One line, and the app shows you the rest</h2>
-    <div class="line"><code id="line2">curl -fsSL https://omarcodes022.github.io/hey-claude/install.sh | bash</code><button type="button" data-copy="line2">Copy</button></div>
+    <div class="line">
+      <svg class="mark" aria-hidden="true"><use href="#chair"/></svg>
+      <div><span>Paste this into Terminal</span><code id="line2">curl -fsSL <b>https://omarcodes022.github.io/hey-claude/install.sh</b> | bash</code></div>
+      <button type="button" data-copy="line2" aria-live="polite"><svg aria-hidden="true"><use href="#copy"/></svg><i>Copy</i></button>
+    </div>
     <ol class="after">
       <li><h3>It installs</h3><p>The line downloads the finished app, checks its signature, and puts it into Applications. <a href="install.sh">Read the script</a></p>
       <li><h3>It asks</h3><p>The app opens and checks what is missing. You say what Claude may do on your Mac.</p>
@@ -127,11 +137,13 @@ cd hey-claude
 
 <script>
 {
+  const show = (button, icon, word) => { button.querySelector('use').setAttribute('href', icon); button.querySelector('i').textContent = word }
   for (const button of document.querySelectorAll('[data-copy]')) button.onclick = async () => {
     const code = document.getElementById(button.dataset.copy)
-    try { await navigator.clipboard.writeText(code.textContent); button.textContent = 'Copied' }
-    catch { getSelection().selectAllChildren(code); button.textContent = 'Selected' }
-    setTimeout(() => button.textContent = 'Copy', 2000)
+    try { await navigator.clipboard.writeText(code.textContent); show(button, '#done', 'Copied') }
+    catch { getSelection().selectAllChildren(code); show(button, '#copy', 'Selected') }
+    button.classList.add('did')
+    clearTimeout(button.wait); button.wait = setTimeout(() => { show(button, '#copy', 'Copy'); button.classList.remove('did') }, 2200)
   }
 }
 </script>
