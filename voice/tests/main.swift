@@ -101,6 +101,13 @@ for command in [tool + " sound 1; rm -rf ~", tool + " x $(id)", tool + " a && b"
 check("text that was not sent", Session.isUnsent("/voice call", ["\u{276F}\u{A0}/voice call   "]) && Session.isUnsent(Briefing.voice("English"), ["\u{276F}\u{A0}[Pasted text #1]"]))
 check("text that was sent", !Session.isUnsent("/voice call", ["\u{276F} /voice call", " Started", "\u{276F}\u{A0}Try \"fix it\""]) && !Session.isUnsent("/voice call", []))
 let control = SystemQuestion.read("2026-12-26 18:25:20.032 Df tccd[1001:d1a4ea] [com.apple.TCC:access] Prompting for access to indirect object System Events by Hey Claude")
+let screen = SystemQuestion.read("""
+    21:08:30.169 Df tccd[623:d944ea] [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=4150.16, subject=local.claude-voice,
+    21:08:30.200 Df tccd[623:d944ea] [com.apple.TCC:access] AUTHREQ_SUBJECT: msgID=621.27, subject=com.other.app,
+    21:08:30.241 Df replayd[4150:d93bc3]  [INFO] +[SCAlert userAcknowledgementAlertWithBundleID:]:35
+    """)
+check("the question about the screen", screen.what == "record the screen" && screen.app == "Hey Claude")
+check("no way with a picture of the screen", Ways.needsPicture("menu Edit > Paste; check with a screenshot") && !Ways.needsPicture("press Shuffle") && Ways.learn("Chat: paste, then screencapture -x") != nil)
 check("one app that wants to control another", control.what == "control System Events" && control.app == "Hey Claude")
 check("no way around our own tool", Permissions.hook(whileLocked: false, barred: Hands.noDetour).contains("System Events") && !Permissions.hook(whileLocked: false).contains("PreToolUse"))
 let asked = SystemQuestion.read("12:00 tccd[1:2] AUTHREQ_PROMPTING: msgID=4.6, service=kTCCServiceAddressBook, subject=Sub:{com.anthropic.claude-code}Resp:{x}")
