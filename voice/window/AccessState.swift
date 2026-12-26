@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What macOS allows right now, as values that a page is drawn from. A page that only asks macOS while it is drawn can stay grey: SwiftUI
-/// skips what looks the same to it, and it does not know that macOS answers differently now. (Seen 26 December, `state/dev/az/green.swift`.)
+/// skips what looks the same to it, and it does not know that macOS answers differently now.
 @MainActor
 final class AccessState: ObservableObject {
     static let shared = AccessState()
