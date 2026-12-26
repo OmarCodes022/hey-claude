@@ -15,6 +15,8 @@ final class MenuBar: NSObject {
             .frame(width: 20, height: 20))
         renderer.scale = 2
         item.button?.image = renderer.nsImage
+        item.button?.setAccessibilityLabel("Hey Claude")
+        item.button?.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: "Open the menu") { [weak self] in self?.showMenu(); return true }])
         item.button?.target = self
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -34,6 +36,10 @@ final class MenuBar: NSObject {
 
     @objc private func clicked() {
         guard NSApp.currentEvent?.type == .rightMouseUp else { return listen() }
+        showMenu()
+    }
+
+    private func showMenu() {
         let menu = NSMenu()
         let talk = NSMenuItem(title: "Talk to Claude" + (shortcut.map { "  \($0)" } ?? ""), action: #selector(talk), keyEquivalent: "")
         talk.target = self
@@ -51,7 +57,7 @@ final class MenuBar: NSObject {
             menu.addItem(entry)
         }
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Claude Voice", action: #selector(NSApplication.terminate), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Quit Hey Claude", action: #selector(NSApplication.terminate), keyEquivalent: ""))
         item.menu = menu
         item.button?.performClick(nil)
         item.menu = nil

@@ -3,11 +3,12 @@ import Carbon.HIToolbox
 /// Keys that work in any app, only while they are switched on. Needs no keyboard permission.
 final class HotKeys {
     enum Key: UInt32, CaseIterable {
-        case talk = 1, dismiss, stop
+        case talk = 1, dismiss, stop, yes, no
+        static let allCases = [talk, dismiss, stop]  // those one can choose. Yes and no only work while a question waits
 
         /// As it is called in the settings, and what it is without them.
-        var name: String { ["talk", "dismiss", "stop"][Int(rawValue) - 1] }
-        var usual: String { ["control+option+c", "escape", "control+c"][Int(rawValue) - 1] }
+        var name: String { ["talk", "dismiss", "stop", "yes", "no"][Int(rawValue) - 1] }
+        var usual: String { ["control+option+c", "escape", "control+c", "control+option+y", "control+option+n"][Int(rawValue) - 1] }
     }
 
     private static var changed: (Key, _ isDown: Bool) -> Void = { _, _ in }
@@ -82,7 +83,7 @@ final class HotKeys {
         if isTalkDown, chosen == shortcuts { return problems }  // you hold it, and nothing changed
         loseTalk()
         isTaking = true  // so that two taps which have just begun still count
-        Key.allCases.forEach { set($0, on: false) }
+        (Key.allCases + [.yes, .no]).forEach { set($0, on: false) }
         shortcuts = chosen
         on.forEach { set($0, on: true) }
         isTaking = false
@@ -104,6 +105,7 @@ final class HotKeys {
                 problems.append("The shortcut \u{201C}\(text)\u{201D} for \(key.name) can\u{2019}t be used" + (usual.map { ", so it is \($0.label)" } ?? ""))
             }
         }
+        for key in [Key.yes, .no] { chosen[key] = Shortcut(key.usual).flatMap { chosen.values.contains($0) ? nil : $0 } }
         return (chosen, problems)
     }
 
