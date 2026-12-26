@@ -1,9 +1,10 @@
+import CoreGraphics
 import Foundation
 
 /// Claude changes the settings itself when you ask for it, with this app run as "--settings". It asks here, and only here is it done.
 extension Controller {
     func option(_ words: [String], answer: @escaping (String) -> Void) {
-        let options = options
+        let options = options, words = words.first == "offer" ? Array(words.dropFirst()) : words  // only you decide about the risky ones, so for them it is an offer
         guard let name = words.first else {
             return answer(options.map { "\($0.name) = \($0.now())   (\($0.values)): \($0.about)" }.joined(separator: "\n"))
         }
@@ -11,12 +12,20 @@ extension Controller {
         let value = words.dropFirst().joined(separator: " "), old = option.now()
         guard !value.isEmpty else { return answer("\(name) = \(old)") }
         if let step = option.warning?(value), old != value {
-            if isLocked, !settings.whileLocked { return answer("Not changed: the Mac is locked, and this needs a spoken yes. Tell the user to unlock it first, and to ask again.") }
+            if isShutOut { return answer("Not changed: the Mac is locked, and this needs a spoken yes. Tell the user to unlock it first, and to ask again.") }
             log("may Claude set \(name) to \(value)?")
+            let isTold = canTell && session.state.isWorking  // Claude asks you in his own voice, so he must not wait here for your answer
             permissions.ask(step) { [weak self] yes in
-                guard yes else { return answer("The user said no. \(name) stays \(old).") }
-                if name == "permissions", value == "never" { self?.settings.agreedAt = .now }
-                self?.change(option, to: value, from: old, answer)
+                guard let self else { return }
+                let tellsYou = { (words: String) in self.relay(words, note: Relay.say(words)) }
+                guard yes else { return isTold ? tellsYou("You said no, so nothing changed.") : answer("The user said no. \(name) stays \(old).") }
+                if name == "permissions", value == "never" { settings.agreedAt = .now }
+                change(option, to: value, from: old) { isTold ? tellsYou($0.hasPrefix("Done") ? value == "never" ? "Done. I will not ask you for permission any more." : "Done, that is changed." : $0) : answer($0) }
+            }
+            if isTold {
+                offeredAt = now
+                answer("Nothing has changed yet. The app waits for their yes or no, but it does not ask out loud: you do. End your turn now, and write exactly this and nothing else: "
+                    + Step.question(for: [step]) + " Their answer goes to the app, and a note tells you what came of it.")
             }
             return
         }
@@ -33,20 +42,44 @@ extension Controller {
         answer("Done." + (old.isEmpty ? "" : " \(option.name) was \(old), and is now \(option.now()).") + (option.restarts || option.name == "pause" ? " It counts once this talk is over." : ""))
     }
 
+    /// Nobody wants anything, and nothing has to be told.
+    private var isIdle: Bool {
+        !flow.isOpen && !job.isOpen && untold.isEmpty && relayed == nil && laterRelays.isEmpty && permissions.waiting.isEmpty && !restartsSoon && !noteAtWork && pausesSoon == nil && sent == nil
+    }
+
     func checkTidy(_ state: Session.State) {
-        let isQuiet = !flow.isOpen && !job.isOpen && untold.isEmpty && relayed == nil && laterRelays.isEmpty && permissions.waiting.isEmpty && !restartsSoon && !noteAtWork
-        if session.tidyUp(isQuiet: isQuiet) { log("sums up the long conversation") }
+        if session.tidyUp(isQuiet: isIdle) { log("sums up the long conversation") }
+    }
+
+    /// Seconds since somebody touched the Mac. Another one in tests.
+    static var unused = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) }
+
+    /// Starting a call is the longest wait of all. So in push to talk it is there before you press the key, for as long as you use the
+    /// Mac. And in both ways it takes a short break now and then, to sum up and to be told again how to talk.
+    func checkCall(_ state: Session.State) {
+        guard isIdle, !microphone.isPaused, !isShutOut else { return idleSince = nil }
+        let isThere = Self.unused() < 600 && flow.idle == Flow.idle  // not on battery
+        idleSince = idleSince ?? now
+        if state.talk == .listening, now - idleSince! > 120 {
+            if session.needsBreak { log("a short break of the call"); (reopens, idleSince) = (true, nil); session.hangUp() }
+            else if flow.isPush, !isThere { log("nobody is there"); idleSince = nil; session.hangUp() }
+        } else if session.canCall, !session.needsBreak, reopens || flow.isPush && isThere, now - openedAt > 60 {
+            (openedAt, reopens) = (now, false)
+            log("opens the call in advance")
+            session.startCall()
+        }
     }
 
     /// Claude itself asked for it, so not before it has told you.
     func checkSoon(_ state: Session.State) {
-        guard restartsSoon || pausesSoon != nil, !state.isWorking, state.talk == .off, !flow.isOpen, untold.isEmpty, permissions.waiting.isEmpty else { return }
+        guard restartsSoon || pausesSoon != nil, !state.isWorking, state.talk == .off || state.talk == .listening && -callSpokeAt.timeIntervalSinceNow > 3 && -saidAt.timeIntervalSinceNow > 3, !flow.isOpen, untold.isEmpty, relayed == nil, permissions.waiting.isEmpty else { return }
         if restartsSoon {
             log("starts Claude again with the new settings")
+            restartsForYou = true
             if startsFresh { session.startFresh() } else { accessChanged() }
             (restartsSoon, startsFresh) = (false, false)
         }
-        if let pausesSoon { pause(until: pausesSoon.end) }
+        if let pausesSoon { log("pauses"); pause(until: pausesSoon.end) }
         pausesSoon = nil
     }
 }
