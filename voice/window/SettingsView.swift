@@ -61,7 +61,6 @@ private struct GeneralPage: View {
             Line()
             key(.stop, "Stop", "Only works while there is something to stop")
         }
-        if !model.problem.isEmpty { Text(model.problem).font(.system(size: 12, weight: .medium)).foregroundStyle(orange) }
         PauseCard(model: model)
         Card {
             let missing = MacAccess.missing
@@ -70,7 +69,7 @@ private struct GeneralPage: View {
     }
 
     private func key(_ key: HotKeys.Key, _ title: String, _ detail: String) -> some View {
-        Row(title: title, detail: model.waitsFor == key ? "Press it now, or tap Command twice" + (key == .talk && model.settings.isPushToTalk ? "" : ". Delete turns it off") : detail) {
+        Row(title: title, detail: model.waitsFor == key ? !model.problem.isEmpty ? model.problem : "Press it now, or tap Command twice" + (key == .talk && model.settings.isPushToTalk ? "" : ". Delete turns it off") : detail) {
             KeyField(label: model.label(key), isWaiting: model.waitsFor == key) { model.wait(for: key) }
         }
     }
@@ -84,24 +83,25 @@ struct LoginFlip: View {
             Login.toggle { model.app.tell($0) }.turn()
             isOn = SMAppService.mainApp.status == .enabled
         }
+        .task { try? await Task.sleep(for: .seconds(0.3)); isOn = SMAppService.mainApp.status == .enabled }  // the setup may have just turned it on
     }
 }
 
 private struct ListeningPage: View {
     @ObservedObject var model: Model
     /// The usual ones, and the one somebody asked for by voice.
-    private var seconds: [Double] { Set([0, 2, 3, 4, 6, 8, 10, model.settings.listenSeconds]).sorted() }
+    private var seconds: [Double] { Set([0, 2, 3, 4, 6, 8, 10, 15, 20, model.settings.listenSeconds]).sorted() }
     var body: some View {
         let isPush = model.settings.isPushToTalk
         Card {
             Row(title: "How you talk") { EmptyView() }
             Line()
-            Mark(title: "Hands free", detail: "Say \u{201C}\(model.settings.call)\u{201D}, then talk. Best in quiet places", isOn: !isPush) { model.talk("hands_free") }
+            Mark(title: "Hands-free", detail: "Say \u{201C}\(model.settings.call)\u{201D}, then talk. Best in quiet places", isOn: !isPush) { model.talk("hands_free") }
             Line()
-            Mark(title: "Push to talk", detail: "Hold the key while you talk, let go to send. Best in loud places", isOn: isPush) { model.talk("push_to_talk") }
+            Mark(title: "Push to talk", detail: "Hold \(model.settings.talkKey) while you talk, let go to send. Best in loud places", isOn: isPush) { model.talk("push_to_talk") }
         }
         Card {
-            Row(title: "Microphone", detail: "For the whole Mac, because Claude uses that one") {
+            Row(title: "Microphone", detail: "Changes it for the whole Mac") {
                 HStack(spacing: 11) {
                     Meter(level: model.level)
                     Picker(options: model.microphones, value: model.microphone) { model.use(microphone: $0) }
@@ -131,7 +131,7 @@ private struct ListeningPage: View {
             Row(title: "Your voice", detail: model.learnedOn) { Push(title: model.app.microphone.hasNet ? "Learn again" : "Learn it") { model.app.appWindow.showLearning(long: model.settings.isLongName) } }
         }
         Card {
-            Row(title: "Listens for", detail: "After its name, and after its answer") {
+            Row(title: "Listens for", detail: "How long you can wait before you talk, or stop to think") {
                 Picker(options: seconds.map { ($0.formatted(), $0 == 0 ? "Only after its name" : "\($0.formatted()) seconds") }, value: model.settings.listenSeconds.formatted()) { model.set("listen_seconds", Double($0)) }
             }
         }
@@ -204,6 +204,7 @@ private struct ClaudePage: View {
                 Line()
             }
             Row(title: "Work while the Mac is locked", detail: "Anyone near your Mac could give it work") { Flip(isOn: model.settings.whileLocked) { model.work(whileLocked: !model.settings.whileLocked) } }
+            if model.settings.whileLocked { Line(); LockedRow(model: model, title: "The same switch in Claude Code") }
         }
         Card {
             Row(title: "Which Claude") { Picker(options: Model.models, value: model.model) { if $0 != model.model { model.set("model", $0, restart: true) } } }
@@ -216,10 +217,10 @@ private struct ClaudePage: View {
             Line()
             Row(title: "Keep other pings quiet", detail: Notifiers.note) { Flip(isOn: model.settings.quietsOthers) { model.set("quiet_others", !model.settings.quietsOthers, restart: true) } }
             Line()
-            Row(title: "Show in the Claude app") { Flip(isOn: model.settings.showsSession) { model.set("show_in_app", !model.settings.showsSession, restart: true) } }
+            Row(title: "Show in the Claude app", detail: "Whoever is signed in there with your account can follow and steer it") { Flip(isOn: model.settings.showsSession) { model.set("show_in_app", !model.settings.showsSession, restart: true) } }
         }
-        Card { Row(title: "Start fresh", detail: "Claude forgets your earlier talks") { Push(title: "Start fresh") { model.startFresh() } } }
-        Text("A change here starts Claude again. Work that is running then ends.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5))
+        Card { Row(title: "Start fresh", detail: "Begins a new talk. Claude forgets the earlier ones") { Push(title: "Start fresh") { model.startFresh() } } }
+        Text("A change here starts Claude again, once the work that is running is done.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5))
     }
 }
 
