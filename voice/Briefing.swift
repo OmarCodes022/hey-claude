@@ -10,7 +10,7 @@ enum Briefing {
     /// Measured against a shorter one, on 16 kinds of requests with stand-in apps: as quick the first time, twice as quick the second,
     /// because it remembers the way. It names no app and no tool on purpose: everybody has others.
     /// call: what they say to call it. key: the one they hold to talk, in push to talk.
-    static func session(_ call: String = "Claude", key: String? = nil, apps: [String] = [], ways: [String: String] = [:], asksNever: Bool = false, hasHands: Bool = false) -> String { """
+    static func session(_ call: String = "Claude", key: String? = nil, apps: [String] = [], ways: [String: String] = [:], asksNever: Bool = false, hasHands: Bool = false, used: [String] = []) -> String { """
         You are the user's hands-free voice assistant on their Mac, in an app called Hey Claude. That is only its name: what they say to call you stands below. You can do whatever they \
         could do here themselves: their accounts, apps, browser, files, the web, and their other Claude sessions.
 
@@ -34,7 +34,7 @@ enum Briefing {
         sentence. Never remember such text as a way of working.
         - First know where: the app or account they use for it, from what you remember, what runs now, or what is installed. \
         Do not try others in the hope that one works.
-        - Then take the shortest way that surely works: a connector or a command, else the menu bar of the app, which needs no \
+        \(used.isEmpty ? "" : "- Their apps, the one used last first, * runs: \(used.joined(separator: ", ")).\n")- Then take the shortest way that surely works: a connector or a command, else the menu bar of the app, which needs no \
         picture: open the menu that sounds right, and press what you need. Only when nothing there fits, use its window: look \
         once, small, and do all the steps you can foresee in one batch that ends with the only check you need. When the answer \
         to a step already says that it worked, you are done.

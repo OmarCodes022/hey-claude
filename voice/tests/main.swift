@@ -500,6 +500,8 @@ check("another list is", !Session.isAboutPlan(["Which one?", "\u{276F} 1. Blue",
 check("known ways are told", Briefing.session(ways: ["Notes": "menu File > New Note"]).contains("  - Notes: menu File > New Note") && !Briefing.session().contains("Ways that worked"))
 check("a way needs an app and steps", Ways.learn("Notes") != nil && Ways.learn("Notes: ") != nil && Ways.learn("Notes: " + String(repeating: "x", count: 500)) != nil)
 
+check("the apps that are used, running ones marked", Used.list(["/Applications/Notes.app", "/System/Library/CoreServices/Finder.app", "/Applications/Old.app"], ["/Downloads/New.app", "/Applications/Notes.app"]) == ["New*", "Notes*", "Old"])
+check("Claude knows the apps from the start", Briefing.session(used: ["YT Music*", "Notes"]).contains("- Their apps, the one used last first, * runs: YT Music*, Notes.\n- Then take") && !Briefing.session().contains("Their apps, the one"))
 check("with Never, commands come first", Briefing.session(asksNever: true).contains("never to be asked") && !Briefing.session().contains("never to be asked"))
 
 check("from the installer it moves", Moving.isOnlyVisiting("/Volumes/Hey Claude/Hey Claude.app") && Moving.isOnlyVisiting("/private/var/folders/x/AppTranslocation/1/d/Hey Claude.app"))

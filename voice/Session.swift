@@ -90,7 +90,7 @@ final class Session {
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
                      "--disallowedTools", "AskUserQuestion,EnterPlanMode",
                      ] + (knowsSnapshot ? ["--system-prompt-snapshot", "off"] : []) + [  // or an old conversation keeps its old instructions
-                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language, barred: Hands.barred(asksNever: settings.hasFullAccess)), "--append-system-prompt", Briefing.session(settings.call, key: settings.isPushToTalk ? settings.talkKey : nil, apps: settings.apps, ways: Ways.all, asksNever: settings.hasFullAccess, hasHands: Hands.isThere)]
+                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language, barred: Hands.barred(asksNever: settings.hasFullAccess)), "--append-system-prompt", Briefing.session(settings.call, key: settings.isPushToTalk ? settings.talkKey : nil, apps: settings.apps, ways: Ways.all, asksNever: settings.hasFullAccess, hasHands: Hands.isThere, used: Used.apps())]
             + Hands.arguments(asksNever: settings.hasFullAccess)
             + [settings.usesBrowser && Reach.hasExtension == true ? "--chrome" : "--no-chrome"]  // without the extension it would only ask about it
             + (settings.showsSession && !settings.isShownByScript ? ["--remote-control", "Voice (hidden session)"] : [])
