@@ -48,7 +48,7 @@ struct Push: View {
     var body: some View {
         Button(action: action) {
             Text(title).font(.system(size: isSmall ? 12 : 13, weight: .semibold)).fixedSize()
-                .foregroundStyle(kind == .danger ? Color(red: 1, green: 0.5, blue: 0.46) : .white.opacity(0.95))
+                .foregroundStyle(kind == .danger ? Color(red: 1, green: 0.58, blue: 0.54) : .white.opacity(0.95))
                 .padding(.horizontal, isSmall ? 11 : 14).padding(.vertical, isSmall ? 6 : 7)
                 .background(Capsule().fill(kind == .main ? orange.opacity(isHovered ? 1 : 0.92) : .white.opacity(isHovered ? 0.2 : 0.12))).contentShape(Capsule())
         }
@@ -62,7 +62,7 @@ struct Flip: View {
     let turn: () -> Void
     var body: some View {
         Button(action: turn) {
-            Capsule().fill(isOn ? orange : .white.opacity(0.17)).frame(width: 38, height: 22)
+            Capsule().fill(isOn ? orange : .white.opacity(0.28)).frame(width: 38, height: 22)
                 .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2) }
                 .animation(.spring(duration: 0.2), value: isOn)
         }
@@ -110,6 +110,7 @@ struct Mark: View {
 }
 
 struct Picker: View {
+    @Environment(\.rowTitle) private var row
     let options: [(value: String, title: String)]
     let value: String
     let choose: (String) -> Void
@@ -120,13 +121,14 @@ struct Picker: View {
             }
         } label: {
             HStack(spacing: 7) {
-                Text(options.first { $0.value == value }?.title ?? value).lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.55))
+                Text(options.first { $0.value == value }?.title ?? value).lineLimit(1).truncationMode(.middle).frame(maxWidth: 170).fixedSize(horizontal: true, vertical: false)
+                Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true).font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.55))
             }
             .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.92))
             .padding(.horizontal, 11).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 7).fill(.white.opacity(0.1)))
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel(row).accessibilityValue(options.first { $0.value == value }?.title ?? value)
     }
 }
 
@@ -145,6 +147,7 @@ struct Slide: View {
         }
         .frame(width: width, height: 24).contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { move(min(1, max(0, ($0.location.x - 8.5) / (width - 17)))) })
+        .focusable().onMoveCommand { if $0 == .left || $0 == .right { move(min(1, max(0, value + ($0 == .right ? 0.05 : -0.05)))) } }
         .accessibilityElement().accessibilityLabel(title).accessibilityValue("\(Int(value * 100)) percent")
         .accessibilityAdjustableAction { move(min(1, max(0, value + ($0 == .increment ? 0.1 : -0.1)))) }
     }
@@ -162,6 +165,7 @@ struct Meter: View {
 
 /// Click it, and press the new shortcut. Delete turns it off, a click somewhere else changes nothing.
 struct KeyField: View {
+    @Environment(\.rowTitle) private var row
     let label: String?
     let isWaiting: Bool
     let click: () -> Void
@@ -172,6 +176,6 @@ struct KeyField: View {
                 .background(RoundedRectangle(cornerRadius: 7).fill(.white.opacity(isWaiting ? 0.001 : 0.1)))
                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(isWaiting ? orange : .white.opacity(0.18), lineWidth: isWaiting ? 1.5 : 1)).fixedSize()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).accessibilityLabel(row).accessibilityValue(isWaiting ? "Press a key" : label ?? "Off")
     }
 }
