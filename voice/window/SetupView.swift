@@ -5,22 +5,21 @@ import SwiftUI
 /// The first minutes: what it is, what it needs, what to allow, and one real request.
 struct SetupView: View {
     @ObservedObject var model: Model
-    static let steps = 8
+    static let steps = 7
 
     var body: some View {
         VStack(spacing: 0) {
             switch model.step {
             case 0: Welcome(model: model)
             case 1: Needs(model: model)
-            case 2: ChoicesView(model: model)
+            case 2: AccessView(model: model)
             case 3: Allow(model: model)
-            case 4: MacAccessView(model: model)
-            case 5: LearnView(model: model)
-            case 6: Try(model: model)
+            case 4: LearnView(model: model)
+            case 5: Try(model: model)
             default: Done(model: model)
             }
         }
-        .padding(.top, 40).ignoresSafeArea()
+        .padding(.top, model.step == 0 ? 0 : 40).ignoresSafeArea()  // the first page has a picture up to the edge
     }
 }
 
@@ -32,6 +31,7 @@ struct SetupStep<Middle: View>: View {
     var isReady = true
     var go: (() -> Void)?
     var isAlone = false  // not one of many
+    var isQuiet = false  // the way on is not what is recommended here
     @ViewBuilder let middle: Middle
 
     var body: some View {
@@ -41,12 +41,13 @@ struct SetupStep<Middle: View>: View {
             Spacer(minLength: 8)
             middle
             Spacer(minLength: 8)
-            HStack {
-                Push(title: "Back") { model.step -= 1 }.opacity(model.step == 0 || isAlone ? 0 : 1).disabled(model.step == 0 || isAlone)
-                Spacer()
+            ZStack {  // the dots stay in the middle, whatever the button says
+                HStack {
+                    Push(title: "Back") { model.step -= 1 }.opacity(model.step == 0 || isAlone ? 0 : 1).disabled(model.step == 0 || isAlone)
+                    Spacer()
+                    Push(title: next, kind: isQuiet ? .plain : .main, isOn: isReady) { if let go { go() } else { model.step += 1 } }
+                }
                 HStack(spacing: 6) { ForEach(0..<SetupView.steps, id: \.self) { Circle().fill($0 == model.step ? orange : .white.opacity(0.18)).frame(width: 7, height: 7) } }.opacity(isAlone ? 0 : 1).accessibilityHidden(true)
-                Spacer()
-                Push(title: next, kind: .main, isOn: isReady) { if let go { go() } else { model.step += 1 } }
             }
             .padding(18)
         }
@@ -61,6 +62,7 @@ struct CheckRow: View {
         HStack(spacing: 12) {
             Image(systemName: state == .fine ? "checkmark.circle.fill" : state == .missing ? "exclamationmark.circle.fill" : "circle.dashed").font(.system(size: 19))
                 .foregroundStyle(state == .fine ? Look.good : state == .missing ? orange : .white.opacity(0.35))
+                .accessibilityLabel(state == .fine ? "Ready" : state == .missing ? "Missing" : "Not done yet")
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.95))
                 if !detail.isEmpty { Text(detail).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.52)).fixedSize(horizontal: false, vertical: true) }
@@ -89,34 +91,46 @@ private struct Needs: View {
                     CheckRow(title: "Voice call", detail: checks.call.detail, state: checks.call.state)
                 }
                 .frame(width: 510)
+                Card {
+                    Row(title: "Language", detail: model.app.languageNote ?? "The one you and Claude speak") {
+                        Picker(options: Words.all.map { ($0.code, $0.name) }, value: model.settings.language) { model.set("language", $0, restart: true) }
+                    }
+                }
+                .frame(width: 510)
                 Push(title: model.isChecking ? "Checking" : "Check again", isOn: !model.isChecking) { model.check() }
             }
         }
-        .task { model.check() }
+        .task { model.guessLanguage(); model.check() }
     }
 }
 
 private struct Allow: View {
     @ObservedObject var model: Model
+    @ObservedObject private var state = AccessState.shared
     var body: some View {
-        let microphone = AVCaptureDevice.authorizationStatus(for: .audio)
-        SetupStep(model: model, title: "Three things to allow", text: "You are asked for each one. You can change them later in System Settings.", isReady: microphone == .authorized && model.isTrusted) {
-            Card {
-                CheckRow(title: "Microphone", detail: microphone == .denied ? "It was refused. Turn it on in System Settings" : "To hear its name, and you", state: microphone == .authorized ? .fine : microphone == .denied ? .missing : .waiting,
-                         button: microphone == .authorized ? "" : microphone == .denied ? "Open" : "Allow") { model.allowMicrophone() }
-                Line()
-                CheckRow(title: "Sound of other apps", detail: model.hasAskedForSound ? "macOS asked you. It does not tell the app what you chose" : "So that a video cannot call it, and to show what Claude says",
-                         state: model.hasAskedForSound ? .fine : .waiting, button: model.hasAskedForSound ? "" : "Allow") { model.allowSound() }
-                Line()
-                CheckRow(title: "A folder for Claude", detail: model.isTrusted ? "Claude works in \(model.settings.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~"))" : model.isStarting ? "Claude\u{2019}s window asks if you trust the folder. Choose yes there" : "Claude Voice, in your home folder. Claude works there",
-                         state: model.isTrusted ? .fine : .waiting, button: model.isTrusted ? "" : "Trust") { model.trustFolder() }
-                if model.others > 0 {
+        let isAsked = state.now.hasAskedTheRest, microphone = AVCaptureDevice.authorizationStatus(for: .audio)
+        SetupStep(model: model, title: "A few things to allow", text: "You are asked for each one. You can change them later in System Settings.", isReady: microphone == .authorized && model.isTrusted, go: { model.applyReach(); model.step += 1 }) {
+            VStack(spacing: 16) {
+                Card {
+                    CheckRow(title: "Microphone", detail: microphone == .denied ? "It was refused. Turn it on in System Settings" : "To hear its name, and you", state: microphone == .authorized ? .fine : microphone == .denied ? .missing : .waiting,
+                             button: microphone == .authorized ? "" : microphone == .denied ? "Open" : "Allow") { model.allowMicrophone() }
                     Line()
-                    CheckRow(title: "Pings of other tools", detail: Notifiers.note + ". You can change that in the settings", state: .fine)
+                    CheckRow(title: "Sound of other apps", detail: model.hasAskedForSound ? "macOS asked you. It does not tell the app what you chose" : "So that a video cannot call it, and to show what Claude says",
+                             state: model.hasAskedForSound ? .fine : .waiting, button: model.hasAskedForSound ? "" : "Allow") { model.allowSound() }
+                    Line()
+                    CheckRow(title: "A folder for Claude", detail: model.isTrusted ? "Claude works in \(model.settings.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~"))" : model.isStarting ? (model.saidNo ? "You chose no. Press Trust to be asked again" : "In Claude\u{2019}s window, press the down arrow and then Return for yes") : "\((Model.newFolder as NSString).lastPathComponent), in your home folder. Claude works there",
+                             state: model.isTrusted ? .fine : .waiting, button: model.isTrusted ? "" : "Trust") { model.trustFolder() }
+                    Line()
+                    CheckRow(title: "Contacts, calendar, photos and more", detail: isAsked ? "macOS has asked you for all of them" : "Seven short questions of macOS. Now, instead of in the middle of the work", state: isAsked ? .fine : .waiting, button: isAsked ? "" : "Ask me") {
+                        Task { await MacAccess.askTheRest() }
+                    }
                 }
+                Text("Claude can also use your browser and apps on other desktops. You can change that in the settings.")
+                    .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
             }
             .frame(width: 510)
         }
+        .task { await state.watch() }
     }
 }
 
@@ -135,10 +149,22 @@ private struct Try: View {
                     CheckRow(title: "It answered", detail: "", state: model.tried > 2 ? .fine : .waiting)
                 }
                 .frame(width: 360)
-                Text(model.app.note ?? "Watch the pop-up on your screen").font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center).frame(width: 460)
+                Text(model.app.note ?? model.tryHint).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center).frame(width: 460)
             }
         }
         .task { model.beginTrying() }
+    }
+}
+
+/// The app may work while the Mac is locked, but Claude Code wants to hear that from you as well.
+struct LockedRow: View {
+    @ObservedObject var model: Model
+    var title = "Work while the Mac is locked"
+    var body: some View {
+        Row(title: title, detail: model.settings.isLockedAllowed ? "It is on" : "Claude Code wants you to turn that on yourself. One switch, only once") {
+            if model.settings.isLockedAllowed { Image(systemName: "checkmark.circle.fill").font(.system(size: 19)).foregroundStyle(Look.good).accessibilityLabel("On") }
+            else { Push(title: "Open the switch") { model.openLockedSwitch() } }
+        }
     }
 }
 
@@ -149,6 +175,7 @@ private struct Done: View {
             Card {
                 Row(title: "Start at login", detail: "So that it is always there") { LoginFlip(model: model) }
                 Line()
+                if model.settings.whileLocked { LockedRow(model: model); Line() }
                 Row(title: "To interrupt it", detail: "A cough or a friend does not stop it") { Text(model.settings.howToCall).modifier(Hint()) }
                 Line()
                 Row(title: "Quiet, but keep working") { Text("Dismiss").modifier(Hint()) }
