@@ -16,7 +16,7 @@ final class Permissions {
     /// The Mac is locked, and you do not want it to work then. Anybody could say yes.
     var isLocked: () -> Bool = { false }
     var onLocked: () -> Void = {}
-    private var timer: Timer?
+    private var timer: Timer?, firstAt = Date.distantPast
     private let server = HookServer()
     /// There is something to ask, or nothing anymore.
     var onChange: () -> Void = {}
@@ -27,6 +27,7 @@ final class Permissions {
         var settings: [String: Any] = ["hooks": ["PermissionRequest": [["matcher": "*", "hooks": [command]] as [String: Any]]],
                                        "remoteControlAtStartup": false]  // or it shows up as one more session in the Claude app
         settings["language"] = Words.name(language).lowercased()
+        settings["promptSuggestionEnabled"] = false  // a request after each answer, for a suggestion that nobody sees here
         settings["voiceRequestsWhileLocked"] = whileLocked  // said both ways, so that the switch here is what counts
         return String(decoding: try! JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
     }
@@ -46,6 +47,13 @@ final class Permissions {
 
     /// Your answer counts for all of them. A yes also covers more of the same until this work is done.
     func answer(_ yes: Bool) { finish(shown, yes) }
+    /// Neither yes nor no, but words for Claude. Only for his own questions: a setting of this app needs a plain yes.
+    func answer(inWords text: String) {
+        let all = shown.filter { own[$0.id] == nil }, done = Set(all.map(\.id))
+        waiting.removeAll { done.contains($0.id) }
+        all.forEach { server.answer($0.id, HookServer.words + text) }
+        if !all.isEmpty { onChange() }
+    }
     /// When everything has to end.
     func refuseAll() { finish(waiting, false) }
 
@@ -87,7 +95,7 @@ final class Permissions {
     /// The command that changes a setting, and nothing hidden behind it. The app itself asks where it has to.
     nonisolated static func isOption(_ command: String) -> Bool {
         let start = "'\(Bundle.main.executablePath!)' --settings"
-        return command.hasPrefix(start) && command.dropFirst(start.count).range(of: #"^( [\w.+~/'" -]*)?( 2>&1)?$"#, options: .regularExpression) != nil
+        return command.hasPrefix(start) && command.dropFirst(start.count).range(of: #"^( +([\w.+~/-]+|'[^'\n]*'|"[\w.+~/ -]*"))*( 2>&1)?$"#, options: .regularExpression) != nil
     }
     /// The same command, but with something more to it.
     nonisolated static func isAboutOptions(_ command: String) -> Bool { command.contains("\(Bundle.main.executablePath!)") && command.contains("--settings") }
@@ -104,8 +112,9 @@ final class Permissions {
         if !step.isSerious, allowed.contains(isWide() ? step.wide : step.kind) { return server.answer(id, true) }
         if isLocked() { onLocked(); return server.answer(id, HookServer.locked) }
         waiting.append((id, step))
-        timer?.invalidate()  // they often come in a row
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
+        if waiting.count == 1 || timer?.isValid != true { firstAt = .now }
+        timer?.invalidate()  // they often come in a row, but nobody waits for long
+        timer = Timer.scheduledTimer(withTimeInterval: min(0.4, max(0, 1 + firstAt.timeIntervalSinceNow)), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.onChange() }
         }
     }
