@@ -23,6 +23,8 @@ struct Checker {
     static let ends = (flat: 960, hidden: 64)
     /// How sure it has to be of the longer name. Measured with 36 voices, most of them with an accent.
     static let certainLong: Float = 0.8
+    /// Two words are harder to hear under music, and while Claude talks. There it may be a bit less sure, measured with eight voices.
+    static let certainLongUnder: Float = 0.7, certainLongOver: Float = 0.65
     static let sizes = layers.flatMap { [$0.to * $0.from * $0.high * $0.wide, $0.to] } + [ends.flat, ends.flat, ends.flat * ends.hidden, ends.hidden, ends.hidden, 1]
 
     /// Two for each layer, a scale and a shift that make its findings even, and then the end, which decides.
