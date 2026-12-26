@@ -22,6 +22,7 @@ enum OtherApps {
     static func look() {
         let objects: [AudioObjectID] = list(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList)
         apps = objects.compactMap { object in
+            guard (value(object, kAudioProcessPropertyIsRunning) ?? UInt32(1)) != 0 else { return nil }  // most do nothing, and each question takes time
             let records = (value(object, kAudioProcessPropertyIsRunningInput) ?? UInt32(0)) != 0
             let plays = (value(object, kAudioProcessPropertyIsRunningOutput) ?? UInt32(0)) != 0
             guard records || plays, let pid: pid_t = value(object, kAudioProcessPropertyPID), pid != getpid() else { return nil }
@@ -35,6 +36,9 @@ enum OtherApps {
 
     /// Apps playing music or video. Leaves out alerts, and programs without an app.
     static func playing() -> [AudioObjectID] { apps.filter { $0.plays && counts($0, players) && !$0.name.hasPrefix("process ") }.map(\.id) }
+
+    /// The same without the call itself: Claude must never be made quieter by his own app.
+    static func media() -> [AudioObjectID] { let own = Set(call()); return playing().filter { !own.contains($0) } }
 
     /// The voice call itself, while it plays.
     static func voices() -> [AudioObjectID] { apps.filter { $0.plays && $0.name == ownCall }.map(\.id) }
