@@ -33,7 +33,7 @@ struct Step {
         if tool == "Bash" {
             let command = input["command"] as? String ?? ""
             detail = command
-            if Permissions.isAboutOptions(command) { (kind, wide, title, isSerious) = ("own", "own", "change a setting of Claude Voice", true); return }
+            if Permissions.isAboutOptions(command) { (kind, wide, title, isSerious) = ("own", "own", "change a setting of Hey Claude", true); return }
             let programs = Self.programs(in: command), isPlain = !command.contains { "&|;<>()$`\\\n".contains($0) }
             isSerious = Self.isSerious(command)
             kind = isPlain && programs.count == 1 && Self.looking.contains(programs[0]) ? "run \(programs[0])" : "run exactly \(command)"
@@ -46,7 +46,7 @@ struct Step {
             let folder = (path as NSString).deletingLastPathComponent, isOwn = path.hasPrefix(Settings.folder.path)
             // Files that begin with a dot, or are in such a folder, decide what other programs do.
             isSerious = isOwn || (path as NSString).standardizingPath.contains("/.") || path.contains("/../") || path.contains("/Library/")
-            (kind, wide, title, detail) = ("files in \(folder)", "files", isOwn ? "change the files of Claude Voice itself" : "change \((path as NSString).lastPathComponent)", path)
+            (kind, wide, title, detail) = ("files in \(folder)", "files", isOwn ? "change the files of Hey Claude itself" : "change \((path as NSString).lastPathComponent)", path)
         } else {
             let name = Self.words(parts.last!), place = parts.count == 3 ? parts[1].replacingOccurrences(of: "claude_ai_", with: "").replacingOccurrences(of: "_", with: " ") : ""
             let short = name.lowercased().hasPrefix(place.lowercased() + " ") ? String(name.dropFirst(place.count + 1)) : name
