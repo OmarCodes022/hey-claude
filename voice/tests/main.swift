@@ -100,6 +100,9 @@ for command in [tool, tool + " sound 0.4", tool + " shortcut_talk control+option
 for command in [tool + " sound 1; rm -rf ~", tool + " x $(id)", tool + " a && b", tool + " a | b", tool + " a > b", tool + " a\nrm b", tool + "x", tool + " way 'a' ; rm b", tool + " way 'a'$(rm b)", tool + " way \"$(rm b)\"", "rm " + tool, tool + " `id`"] { check("not allowed by itself: \(command.suffix(12))", !Permissions.isOption(command)) }
 check("text that was not sent", Session.isUnsent("/voice call", ["\u{276F}\u{A0}/voice call   "]) && Session.isUnsent(Briefing.voice("English"), ["\u{276F}\u{A0}[Pasted text #1]"]))
 check("text that was sent", !Session.isUnsent("/voice call", ["\u{276F} /voice call", " Started", "\u{276F}\u{A0}Try \"fix it\""]) && !Session.isUnsent("/voice call", []))
+let control = SystemQuestion.read("2026-12-26 18:25:20.032 Df tccd[1001:d1a4ea] [com.apple.TCC:access] Prompting for access to indirect object System Events by Hey Claude")
+check("one app that wants to control another", control.what == "control System Events" && control.app == "Hey Claude")
+check("no way around our own tool", Permissions.hook(whileLocked: false, barred: Hands.noDetour).contains("System Events") && !Permissions.hook(whileLocked: false).contains("PreToolUse"))
 let asked = SystemQuestion.read("12:00 tccd[1:2] AUTHREQ_PROMPTING: msgID=4.6, service=kTCCServiceAddressBook, subject=Sub:{com.anthropic.claude-code}Resp:{x}")
 check("what macOS asks", asked.what == "see your contacts" && asked.app == "Claude Code" && SystemQuestion.read("nothing").what == nil)
 for said in ["اتصل", "شكرا", "نعم", "لا", "افتح الباب", "كنسل الموعد بكرة", "Привет", "はい", "你好"] { check("no command: \(said)", Command(said) == nil) }
