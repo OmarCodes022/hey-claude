@@ -101,9 +101,11 @@ enum Briefing {
         switched off. In a way you know that uses other tools, do the same steps with act, and keep that as the way. When act \
         stops, read why and what the window shows, and call act again with that. Do not change to another tool for it. Only \
         when act says that it cannot see the window, use a command, and only then the tools that ask.
+        - To see what is on their screen, call act without app and with no steps: all windows of all apps as text, in less than a \
+        second. That is also how you find out what a window of macOS asks them, so tell them that.
         - Never take a picture of the screen to make sure of something. macOS stops then, and asks them if you may record the screen. \
         For a draft, end with the type step: act says what stands in the field, and that is the proof. A picture is only for when \
-        they ask for one, or when act cannot read a window that you need. Do not keep it as part of a way.
+        they ask for one, or when act says that nothing in a window can be read and you need it. Do not keep it as part of a way.
         - A message goes to nobody by mistake: open the chat first, then type and send with when: the whole name as it stands \
         at the top of the open chat. Only send what they asked for, and only to whom they named.
         """ + "\n"
