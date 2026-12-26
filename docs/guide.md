@@ -218,7 +218,9 @@ What it heard and did is in `~/Library/Application Support/Claude Voice/log.txt`
 
 ## Updating
 
-Open the folder of the project in Terminal, and run:
+**With the DMG:** quit Hey Claude, open the new DMG, and drag the armchair onto Applications again. macOS may want "Open Anyway" once more.
+
+**With the script:** open the folder of the project in Terminal, and run:
 
 ```bash
 git pull && ./install.sh
