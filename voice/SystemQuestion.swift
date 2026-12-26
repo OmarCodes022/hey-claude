@@ -6,7 +6,9 @@ enum SystemQuestion {
     private static let askers: Set = ["com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.accessibility.universalAccessAuthWarn",
                                       "com.apple.coreservices.uiagent"]
 
+    nonisolated(unsafe) static var pretended: Bool?  // in tests
     static func isOpen() -> Bool {
+        if let pretended { return pretended }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.contains { window in
             guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, let bounds = window[kCGWindowBounds as String] as? [String: Any],
@@ -16,9 +18,11 @@ enum SystemQuestion {
     }
 
     /// In words to say. macOS writes down what it asks, but only an administrator may read that.
-    static func words() async -> String {
+    /// Nothing for a question about another app: whoever uses that sits in front of it.
+    static func words() async -> String? {
         let written = await Checks.shell(#"/usr/bin/log show --last 15s --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"'"#, seconds: 5)
         let (what, app) = read(written)
+        if what != nil, app != "Hey Claude" { return nil }
         let question = what.map { "macOS asks if \(app ?? "an app") may \($0)." } ?? "macOS asks something."
         return question + (hasVoiceControl ? " Say: click Allow, or: click Don\u{2019}t Allow." : " Only you can answer it, on the screen.")
     }
@@ -31,7 +35,7 @@ enum SystemQuestion {
         }
         let service = after("service=kTCCService", until: ",") ?? "", id = after("Sub:{", until: "}") ?? ""
         let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { $0.deletingPathExtension().lastPathComponent }
-        return (known[service] ?? "do something new", id == Bundle.main.bundleIdentifier ? "Claude Voice" : id.contains("claude-code") ? "Claude Code" : app)
+        return (known[service] ?? "do something new", id == Bundle.main.bundleIdentifier ? "Hey Claude" : id.contains("claude-code") ? "Claude Code" : app)
     }
 
     private static let known = [
