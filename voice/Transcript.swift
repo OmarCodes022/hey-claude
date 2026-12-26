@@ -11,6 +11,7 @@ final class Transcript {
     var onTalk: (_ byClaude: Bool, _ text: String) -> Void = { _, _ in }
     var onText: (String) -> Void = { _ in }
     var onTurn: () -> Void = {}
+    var onLater: () -> Void = {}  // something that ran in the background has ended, and it goes on by itself
     var onLimit: (String) -> Void = { _ in }  // your plan has nothing left for now, in the words of Claude Code
     var onSize: (Int) -> Void = { _ in }  // of the whole conversation, in tokens
     var onJob: (String) -> Void = { _ in }  // the voice handed something over to the session
@@ -48,9 +49,10 @@ final class Transcript {
 
     /// "You've hit your 5-hour limit · resets 12am (Europe/Paris)", as one would say it.
     static func limit(_ text: String) -> String? {
-        guard text.hasPrefix("You\u{2019}ve hit your") || text.hasPrefix("You've hit your"), text.contains("limit") else { return nil }
-        let parts = text.components(separatedBy: " \u{B7} "), reset = parts.dropFirst().first { $0.hasPrefix("resets ") }
-        return "Your Claude plan has reached its limit." + (reset.map { " It goes on at \($0.dropFirst(7).split(separator: "(")[0].trimmingCharacters(in: .whitespaces))" } ?? "")
+        guard text.range(of: #"^You['\x{2019}]ve hit your .*limit|^(Call ended\. )?Usage limit reached"#, options: .regularExpression) != nil else { return nil }
+        guard let at = text.range(of: #"[Rr]esets [^(\u{B7}]+"#, options: .regularExpression) else { return "Your Claude plan is used up for now." }
+        let time = text[at].dropFirst(7).trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        return "Your Claude plan is used up. It works again \(time.contains(" at ") ? "on" : "at") \(time)."
     }
 
     private func read(_ line: Data) {
@@ -64,10 +66,13 @@ final class Transcript {
                 else if !said.isEmpty { said[said.count - 1].text += " " + part }
             }
             said.forEach { onTalk($0.byClaude, $0.text) }
+        } else if entry["subtype"] as? String == "informational", let limit = Self.limit(entry["content"] as? String ?? "") {
+            onLimit(limit)  // a call was ended because of it
         } else if entry["subtype"] as? String == "turn_duration" {
             onTurn()
         } else if entry["type"] as? String == "user", entry["isCompactSummary"] as? Bool != true, let text = (entry["message"] as? [String: Any])?["content"] as? String {
-            if !text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") { onJob(text) }  // the rest are notes of Claude Code
+            let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.hasPrefix("<task-notification") { onLater() } else if !text.hasPrefix("<") { onJob(text) }  // the rest are notes of Claude Code
         } else if entry["type"] as? String == "assistant",
                   let message = entry["message"] as? [String: Any], let blocks = message["content"] as? [[String: Any]] {
             let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: " ")
