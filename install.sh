@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs Claude Voice, updates it, or removes it again.
+# Installs Hey Claude, updates it, or removes it again.
 #
 #   ./install.sh            check this Mac, build, install, and open the app
 #   ./install.sh --check    only check, and change nothing
@@ -9,10 +9,15 @@ cd "$(dirname "$0")"
 
 apps="${CLAUDE_VOICE_APPS:-/Applications}"
 data="${CLAUDE_VOICE_DATA:-$HOME/Library/Application Support/Claude Voice}"
-work="${CLAUDE_VOICE_FOLDER:-$HOME/Claude Voice}"
+work="$HOME/Hey Claude"; [ -d "$HOME/Claude Voice" ] && work="$HOME/Claude Voice"
+work="${CLAUDE_VOICE_FOLDER:-$work}"
 keychain="${CLAUDE_VOICE_KEYCHAIN:-}"
-app="$apps/Claude Voice.app"
+app="$apps/Hey Claude.app"
 certificate="Claude Voice Local Signing"
+# The app was called Claude Voice until 26 December 2026. Its settings, its certificate, its id and its program keep that name, or macOS
+# would ask for everything again, and your voice and settings would be gone.
+old="$apps/Claude Voice.app"
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 bold=$'\e[1m' dim=$'\e[2m' green=$'\e[32m' red=$'\e[31m' off=$'\e[0m'
 [ -t 1 ] || bold="" dim="" green="" red="" off=""
@@ -31,17 +36,17 @@ ask() {
     case "${answer:-${2:-n}}" in [yY]*) return 0 ;; *) return 1 ;; esac
 }
 
-is_running() { pgrep -qf "$app/Contents/MacOS/ClaudeVoice"; }
+is_running() { pgrep -qf "$1/Contents/MacOS/ClaudeVoice"; }
 quit_app() {
-    is_running || return 0
-    pkill -f "$app/Contents/MacOS/ClaudeVoice"
-    for _ in 1 2 3 4 5 6 7 8 9 10; do is_running || return 0; sleep 0.5; done
-    die "Claude Voice does not close. Quit it from its menu, and try again."
+    is_running "$1" || return 0
+    pkill -f "$1/Contents/MacOS/ClaudeVoice"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do is_running "$1" || return 0; sleep 0.5; done
+    die "$(basename "$1" .app) does not close. Quit it from its menu, and try again."
 }
 # One that was started from somewhere else, such as a folder with the code. Only one can run.
 quit_others() {
-    pgrep -qf "Claude Voice.app/Contents/MacOS/ClaudeVoice" || return 0
-    ask "Another copy of Claude Voice is running. Close it?" y && pkill -f "Claude Voice.app/Contents/MacOS/ClaudeVoice" && sleep 2
+    pgrep -qf "(Hey Claude|Claude Voice).app/Contents/MacOS/ClaudeVoice" || return 0
+    ask "Another copy of the app is running. Close it?" y && pkill -f "(Hey Claude|Claude Voice).app/Contents/MacOS/ClaudeVoice" && sleep 2
 }
 
 # What this Mac needs
@@ -93,7 +98,7 @@ has_certificate() { security find-identity -p codesigning ${keychain:+"$keychain
 # macOS remembers what you allowed an app by its certificate. Without one it asks again after every update.
 make_certificate() {
     has_certificate && { ok "Certificate for this app"; return; }
-    info "macOS remembers permissions by the certificate of an app. One is made now, only for this Mac."
+    info "macOS remembers permissions by the certificate of an app. One is made now, only for this Mac."; info "Your Mac may ask for your password in the name of codesign. That is this step. Choose Always Allow."
     local folder secret
     folder="$(mktemp -d)" secret="$(uuidgen)"
     cat > "$folder/request" <<END
@@ -122,9 +127,19 @@ install_app() {
     local built
     built="$(mktemp -d)"
     CLAUDE_VOICE_KEYCHAIN="$keychain" voice/build.sh "$built" >"$built/log" 2>&1 || { tail -20 "$built/log" >&2; die "It could not be built. The reason is above."; }
-    quit_app
-    mkdir -p "$apps" && rm -rf "$app" && ditto "$built/Claude Voice.app" "$app" || die "It could not be copied to $apps."
+    # The one with the old name knows whether it starts at login. It is asked while it runs.
+    local login=""
+    [ -e "$old" ] && is_running "$old" && login="$("$old/Contents/MacOS/ClaudeVoice" --settings start_at_login 2>/dev/null)"
+    quit_app "$old"
+    quit_app "$app"
+    mkdir -p "$apps" && rm -rf "$app" && ditto "$built/Hey Claude.app" "$app" || die "It could not be copied to $apps."
     rm -rf "$built"
+    if [ -e "$old" ]; then
+        info "The app is called Hey Claude now. Your settings, your voice and its permissions stay."
+        "$lsregister" -u "$old" 2>/dev/null
+        to_trash "$old"
+        case "$login" in *"= on"*) "$app/Contents/MacOS/ClaudeVoice" --start-at-login ;; esac
+    fi
     ok "Installed in $apps"
     mkdir -p "$data" "$work"
     # Its own folder, because Claude Code does not remember that you trust your home folder.
@@ -142,7 +157,7 @@ first_start() {
         "3. Claude Code asks if you trust the folder it works in. Its window opens by itself."
     info "Only you can answer them. The second one can come later, when something plays."
     if [ "${CLAUDE_VOICE_OPEN:-yes}" = yes ]; then
-        [ -t 0 ] && read -r -p "  Press Enter to open Claude Voice. " _
+        [ -t 0 ] && read -r -p "  Press Enter to open Hey Claude. " _
         quit_others
         open "$app"
     fi
@@ -160,9 +175,10 @@ to_trash() {
 }
 
 remove() {
-    title "Removing Claude Voice"
+    title "Removing Hey Claude"
+    [ -e "$old" ] && [ ! -e "$app" ] && app="$old"
     [ -e "$app" ] || info "The app is not in $apps."
-    quit_app
+    quit_app "$app"
     [ -x "$app/Contents/MacOS/ClaudeVoice" ] && "$app/Contents/MacOS/ClaudeVoice" --give-back  # the hooks of other tools as they were, and no start at login
     to_trash "$app"
     if [ -e "$data" ] && ask "Also its settings, its log, and the sound of your voice?"; then to_trash "$data"; else info "Kept: $data"; fi
