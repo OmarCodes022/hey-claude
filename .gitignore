@@ -4,3 +4,10 @@ jobs/
 state/
 build/
 .claude/settings.local.json
+
+# Only for working on it, on this Mac
+CHANGELOG.md
+docs/notes/
+hands-app/
+voice/pictures/
+voice/pictures.sh

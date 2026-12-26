@@ -2,7 +2,7 @@ import Accelerate
 import Foundation
 
 /// Finds the name in the sound of the microphone, while you say it ten times. It listens for the name itself, and not for something loud
-/// between two silences: a video, music or an echo in the room would never let that end. (Numbers: CHANGELOG.md, 26 December.)
+/// between two silences: a video, music or an echo in the room would never let that end.
 final class Recorder {
     enum Answer: Equatable { case good, tooLong, tooShort, other }
     private static let step = 320, look = 1_280, rate = Int(WakeNet.rate)  // 0.02 and 0.08 seconds

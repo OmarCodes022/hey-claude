@@ -69,8 +69,6 @@ The same happens while Claude talks: its voice is taken out, and the networks lo
 itself. Measured silently with 8 computer voices: "Claude" was heard 99% of the time when it is as loud as Claude, and 87% at 12 dB below.
 Claude's own words stopped it 4 times in 18 minutes.
 
-The [changelog](../CHANGELOG.md) has all numbers, how they were measured, and what is not proven.
-
 ## The call
 
 Claude Code runs as usual, in a terminal you do not see. The app types `/voice call` there and reads the screen, to know whether it listens, thinks, talks or works.
