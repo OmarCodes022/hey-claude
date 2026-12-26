@@ -92,7 +92,9 @@ enum Notifiers {
         var text = command.replacingOccurrences(of: #"\s+#[^"']*$"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)  // a comment at the end
         text = text.replacingOccurrences(of: #"(\s*(>|2>|&>|>>)\s*(/dev/null|&1)|\s*\|\|\s*true|\s*&)+$"#, with: "", options: .regularExpression)
         guard !text.isEmpty, !text.contains("CLAUDE_VOICE"), !text.hasSuffix("\\"), !text.contains(where: { "|;<>`\n".contains($0) }), !text.contains("&&"), !text.contains("$("), !has(noName, text) else { return false }
-        let words = text.split { " \"'".contains($0) }.map(String.init), program = (words[0] as NSString).lastPathComponent
+        let words = text.split { " \"'".contains($0) }.map(String.init)
+        guard let first = words.first else { return false }
+        let program = (first as NSString).lastPathComponent
         if pingers.contains(program) || text == "tput bel" { return true }
         if program == "osascript", text.contains("-e") { return has(#"display notification|\bbeep\b"#, text) && !has("do shell script|tell app", text) }
         if program == "printf" || program == "echo" { return has(#"\\a|\\007"#, text) }
