@@ -1,0 +1,3 @@
+[submodule "voice/mitten"]
+	path = voice/mitten
+	url = https://github.com/OmarCodes022/mitten.git

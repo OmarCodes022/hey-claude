@@ -5,7 +5,9 @@ cd "$(dirname "$0")"
 bundle="${1:-../build/new}/Hey Claude.app"
 mkdir -p "$bundle/Contents/MacOS"
 swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos26.0 app/*/*.swift -o "$bundle/Contents/MacOS/ClaudeVoice"
-swiftc -O -wmo -swift-version 5 -target arm64-apple-macos26.0 hands/core/*.swift hands/mac/*.swift -o "$bundle/Contents/MacOS/hands"  # the tool for apps
+# The tool for apps is Mitten, a project of its own. Git fetches the version that belongs to this one.
+[ -f mitten/core/Act.swift ] || git submodule --quiet update --init mitten || { echo "Mitten is missing. Get the project with git clone, not as an archive." >&2; exit 1; }
+swiftc -O -wmo -swift-version 5 -target arm64-apple-macos26.0 mitten/core/*.swift mitten/mac/*.swift -o "$bundle/Contents/MacOS/hands"
 cp Info.plist "$bundle/Contents/Info.plist"
 mkdir -p "$bundle/Contents/Resources"
 cp AppIcon.icns "$bundle/Contents/Resources/"
