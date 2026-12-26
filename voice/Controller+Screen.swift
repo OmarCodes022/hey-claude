@@ -4,17 +4,20 @@ import AppKit
 extension Controller {
     func draw(_ state: Session.State) {
         let hasWork = job.isOpen || state.hasAgents
-        popup.hasWork = hasWork
+        if popup.hasWork != hasWork { popup.hasWork = hasWork }  // only what changed, or the pop-up is drawn again each time
         let isVoice = microphone.isTalking && -spokeAt.timeIntervalSinceNow > 0.8
         if isVoice != popup.isVoice, flow.isOpen { log(isVoice ? "you talk" : "pause") }
-        popup.isVoice = isVoice
-        popup.isHeld = flow.isByHand
-        if flow.isByHand { popup.isFollowing = false }
-        popup.timeLeft = popup.isVoice ? 1 : flow.timeLeft(at: now)
+        if popup.isVoice != isVoice { popup.isVoice = isVoice }
+        if popup.isHeld != flow.isByHand { popup.isHeld = flow.isByHand }
+        if flow.isByHand, popup.isFollowing { popup.isFollowing = false }
+        let isTaken = !flow.isOpen && state.talk == .speaking
+        if popup.isTaken != isTaken { popup.isTaken = isTaken }
+        let timeLeft = isVoice ? 1 : flow.timeLeft(at: now)
+        if popup.timeLeft != timeLeft { popup.timeLeft = timeLeft }
         if askedAt != nil { popup.show(.asking, popupQuestion) }
         else if stoppingSince != nil { popup.show(.stopping) }
         else if now < stoppedUntil { popup.show(.stopped) }
-        else if let note { popup.show(.note, note) }
+        else if let note, note != systemNote || !(flow.isOpen || state.talk == .speaking && !flow.isSilent) { popup.show(.note, note) }  // a window of macOS can stay for long, and you go on talking
         else if state.talk == .speaking, !flow.isSilent { drawTalking() }
         else if flow.isOpen, talk == .connecting || talk == .off { drawLoading() }
         else if flow.isOpen, !flow.isHeld, state.talk == .thinking, now - (thinksSince ?? now) > 1 { popup.show(.thinking) }
@@ -26,6 +29,7 @@ extension Controller {
         else if hasWork, !hidesWork, !state.needsClick { popup.show(.working) }
         else { popup.show(.hidden) }
         thinksSince = state.talk == .thinking ? thinksSince ?? now : nil
+        for key in [HotKeys.Key.yes, .no] { keys.set(key, on: askedAt != nil) }
         keys.set(.dismiss, on: isYourTurn || state.talk == .speaking && !flow.isSilent)
         let isActive = isYourTurn || state.isWorking || state.talk == .speaking || !permissions.waiting.isEmpty
         keys.set(.stop, on: isActive && !(keys.shortcuts[.stop]?.belongsToTerminals == true && isTerminalInFront))
@@ -40,6 +44,8 @@ extension Controller {
 
     func gotJob() {
         log("got a job")
+        if now < stopsUntil { stopsUntil = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.stopEverything() } }
+        if noteAtWork { (noteAtWork, report) = (false, "") }
         if hasTurned, !report.isEmpty, !noteAtWork, !session.state.hasAgents { finished.append(report); report = "" }  // that was the result of the one before
         hasTurned = false
         (jobAt, hidesWork, hasCalledBack) = (now, false, false)
@@ -51,7 +57,7 @@ extension Controller {
         if popup.state != .connecting { (loadingSince, spokeEarly) = (now, false) }
         let seconds = now - loadingSince
         if seconds > 1.6, microphone.isTalking { spokeEarly = true }
-        popup.show(.connecting, spokeEarly || flow.isHeld && settings.sound > 0 ? "Wait for the sound" : seconds > 5 ? "Still getting ready" : "")
+        popup.show(.connecting, spokeEarly || flow.isHeld ? settings.sound > 0 ? "Wait for the sound" : "Not yet" : seconds > 5 ? "Still getting ready" : "")
     }
 
     /// There, Control-C and the like already mean something, so they stay theirs.
@@ -67,5 +73,8 @@ extension Controller {
         return !popup.isExpanded ? captions.text : said.isEmpty ? captions.all : said
     }
 
-    var popupQuestion: String { "\(permissions.question)\n\(permissions.details)" }
+    var popupQuestion: String {
+        let hint = isTooLate ? "\(settings.howToCall) to answer" : now < unclearUntil ? "Yes or no? For anything else, \(settings.isPushToTalk ? "press No first" : "say its name first")" : ""
+        return permissions.question + (hint.isEmpty ? "" : "\n" + hint) + "\n" + permissions.details
+    }
 }
