@@ -7,11 +7,9 @@ The map of the code. What the app does is in [the guide](../docs/guide.md), and 
 | `./build.sh` | Builds `../build/new/Hey Claude.app`. Another folder: `./build.sh <folder>` |
 | `tests/run.sh` | All tests, about a minute. They make no sound, show nothing and need no Claude |
 | `./image.sh` | Builds `../build/Hey Claude.dmg`, to install by dragging |
-| `./pictures.sh` | Draws the icon and the pictures in `docs/images` from the real views, without a window |
 | `../install.sh` | Builds, installs and updates, also from the old name |
 
-Needs macOS 26, Apple's command line tools, and no other packages. Only one copy of the app can run, so quit yours before you open a new build. Add what you changed, and how
-you measured it, to [the changelog](../CHANGELOG.md).
+Needs macOS 26, Apple's command line tools, and no other packages. Only one copy of the app can run, so quit yours before you open a new build.
 
 ## What keeps the old name
 
