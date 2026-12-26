@@ -6,6 +6,8 @@ enum Main {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--hook") { return HookServer.ask() }
         if let at = CommandLine.arguments.firstIndex(of: "--settings") { return HookServer.option(Array(CommandLine.arguments[(at + 1)...])) }
+        if CommandLine.arguments.contains("--allowed") { return print(MacAccess.allCases.filter(\.isOn).map(\.rawValue).joined(separator: " ")) }
+        if CommandLine.arguments.contains("--start-at-login") { return Login.keep() }  // install.sh, when the app before had it on
         if CommandLine.arguments.contains("--give-back") {  // before it is removed
             let done = DispatchSemaphore(value: 0)
             Task.detached { _ = await ClaudeFolder.look(); done.signal() }
