@@ -6,24 +6,33 @@ extension Controller {
         guard hasBegun else { return appWindow.showSetup(at: appWindow.model.step) }
         if let pausedUntil { return tell("Paused until \(Pause.text(pausedUntil))", until: { [weak self] in self?.pausedUntil == nil }) }
         guard !microphone.isPaused else { return tell("Another app is using the microphone", until: { [weak self] in self?.microphone.isPaused != true }) }
-        if let deafness { return tell(deafness) }
+        if let deafness, !flow.isPush { return tell(deafness) }  // the call has the microphone too, and may well hear you
         note = nil
         if askedAt != nil {  // first the question that is waiting
-            Chime.play()
-            return hasSpoken = true
+            return nameInQuestion()
         }
         if session.state.needsClick, session.state.talk == .off {  // you closed its window, and the question is still there
             Chime.play()
             return window.showQuestion()
         }
+        guard !isShutOut else { return tell("Unlock your Mac first", until: { [weak self] in self?.isShutOut != true }) }
         guard session.state.isReady || session.state.talk != .off else {
             session.retry()
             callsAgainUntil = now + 20  // it comes as soon as it can
-            return tell("Claude is starting", until: { [weak self] in self?.session.state.isReady != false })
+            if session.problem == nil, session.isSlow { return tell("Claude does not get ready. Its screen shows why", hasMore: true, until: { [weak self] in self?.session.state.isReady != false }) }
+            return tell(session.problem ?? "Claude is starting", until: { [weak self] in self?.session.state.isReady != false })
         }
         listener.stop()
-        calledAt = now
+        (calledAt, hidesWork, stopsUntil) = (now, false, 0)
         act(flow.update(talk, isBusy: session.state.isWorking, isVoice: false, hasJob: job.isOpen, at: now) + flow.called(at: now))
+    }
+
+    /// It heard words, and the call wrote none. Only after its name or the key: otherwise it may have been talk with somebody else.
+    func gotLost(_ words: String) {
+        log("not written by the call: \(words)")
+        guard now - calledAt < 45, askedAt == nil, !job.isOpen, !flow.isOpen, session.state.talk == .listening else { return }
+        let end = now + 5
+        tell("I did not get that. \(settings.howToCall) and try again", until: { [weak self] in self.map { $0.now > end || $0.flow.isOpen } ?? true })
     }
 
     /// The call as you would notice it: on a speaker that plays late, it is still talking a moment longer.
@@ -37,7 +46,7 @@ extension Controller {
         if flow.isPush || flow.isByHand { return }
         log("name heard")
         if session.state.talk == .speaking, !flow.isSilent, -quietAt.timeIntervalSinceNow < 2 { return }
-        if listener.isAsking { return }  // it waits for a yes or no now
+        if askedAt != nil { return nameInQuestion() }  // yes and no need no name, anything else does
         called()
     }
 
@@ -53,6 +62,7 @@ extension Controller {
 
     /// Leave me alone: ends the talking, the listening or the message. Work goes on, and its result is still said.
     func dismiss(spoken: Bool = false) {
+        if popup.state == .note, job.isOpen, session.state.talk != .speaking { return note = nil }  // only the note, the work is still there
         note = nil
         if popup.state == .working || job.isOpen { hidesWork = true }
         if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
@@ -68,6 +78,7 @@ extension Controller {
     /// Ends the work, the talking and the questions.
     func stopEverything() {
         listener.stop()
+        stopsUntil = session.state.isWorking ? 0 : now + 10
         sent = nil
         (note, report, untold, finished, callsAgainUntil) = (nil, "", "", [], 0)
         if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
@@ -83,12 +94,17 @@ extension Controller {
     /// Claude is gone, because of a new setting or by itself. What it was doing did not get done, so nothing it wrote is a result.
     func wasCut() {
         let hadJob = job.isOpen || session.state.isWorking && !noteAtWork
-        if flow.isOpen, session.state.talk == .off || session.state.talk == .connecting { callsAgainUntil = now + 20 }
+        if flow.isOpen { callsAgainUntil = now + 20 }
         (report, finished, noteAtWork, stoppingSince, waitsForYou, waitedAt) = ("", [], false, nil, false, -.infinity)
         job.drop()
         sent = nil
+        if !permissions.waiting.isEmpty { permissions.refuseAll() }
         act(flow.close())
-        if hadJob { tell("Claude had to start again. What it was working on did not get done") }
+        guard hadJob else { return }
+        let words = "I had to start again, so what I was working on did not get done."
+        tell(words)
+        if !restartsForYou { relay(words, note: Relay.say(words)) }
+        restartsForYou = false
     }
 
     /// Until it has really stopped. A key press can get lost, so it tries again.
