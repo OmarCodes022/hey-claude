@@ -15,6 +15,7 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
     private var endsAt = 0.0  // the last word, in seconds of sound
     private var likeness: [(at: Double, value: Float)] = []  // to what other apps play
     var onPlayed: (String) -> Void = { _ in }  // an answer that came out of the speaker
+    var onWords: (_ text: String, _ isNo: Bool) -> Void = { _, _ in }  // more than yes or no: "only the first one", "no, use the other app"
     var isAsking: Bool { onAnswer != nil }
     var isSpeaking: Bool { voice.isSpeaking }
 
@@ -100,7 +101,11 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
                 caughtUpAt = changedAt
                 Task { await dictation.catchUp() }
             }
-            if !written.isEmpty, unsure.isEmpty, -changedAt.timeIntervalSinceNow > 1.5 { listen() }  // that was talk about something else, so the next words count anew
+            if !written.isEmpty, unsure.isEmpty, -changedAt.timeIntervalSinceNow > 1.5 {
+                let words = written, isPlayed = Playback.isSource(likeness.map(\.value))
+                listen()
+                if !isPlayed { onWords(words, false) }
+            }
             return
         }
         if Playback.isSource(likeness.filter { (-0.5...0.05).contains($0.at - endsAt) }.map(\.value)) {
@@ -109,7 +114,9 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
             return listen()
         }
         if answer { return makeSure() }
+        let words = written + unsure
         stop()
+        if Words.now.saysMore(words) { return onWords(words, true) }
         onAnswer(answer)
     }
 
@@ -132,19 +139,5 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
 
     /// Only a short, plain answer counts. Anything longer may not be meant for this. A no wins wherever it is: "yeah, no" is
     /// not a yes, and a wrong no costs less than a wrong yes.
-    nonisolated static func meaning(of text: String) -> Bool? {
-        let words = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").filter { $0.isLetter || $0 == " " || $0 == "'" }
-            .split(separator: " ").map(String.init).filter { !["claude", "please", "um", "uh", "oh", "hey"].contains($0) }
-        guard !words.isEmpty, words.count <= 5 else { return nil }
-        if words.contains(where: Words.now.no.contains) { return false }
-        if text.contains("?") { return nil }  // you ask something yourself
-        // Every word has to be part of a yes: "okay, let me think" is none.
-        var at = 0, isYes = false
-        while at < words.count {
-            if let length = (1...3).reversed().first(where: { at + $0 <= words.count && Words.now.yes.contains(words[at..<at + $0].joined(separator: " ")) }) { (at, isYes) = (at + length, true) }
-            else if Words.now.polite.contains(words[at]) { at += 1 }
-            else { return nil }
-        }
-        return isYes ? true : nil
-    }
+    nonisolated static func meaning(of text: String) -> Bool? { Words.now.meaning(of: text) }
 }
