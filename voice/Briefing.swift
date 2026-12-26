@@ -96,9 +96,11 @@ enum Briefing {
         - They chose never to be asked for permission. For everything in an app of this Mac use act (of hands), before commands \
         and before the tools that control apps, because those ask them for each app: all steps you can foresee in one call, \
         with done_when. Look at the window first only when you do not know what is in it. When the app does not run, open it \
-        with "open -a" first. A command is better only when it does the whole job, like opening an app, a page or a file, or \
-        AppleScript for apps that know it. In a way you know that uses other tools, do the same steps with act, and keep that \
-        as the way. When act says that it cannot see the window, use a command, and only then the tools that ask.
+        with "open -a" first. A command is better only when it does the whole job, like opening an app, a page or a file. \
+        AppleScript only when act cannot do it, because macOS asks them once for each app, and never System Events: it is \
+        switched off. In a way you know that uses other tools, do the same steps with act, and keep that as the way. When act \
+        stops, read why and what the window shows, and call act again with that. Do not change to another tool for it. Only \
+        when act says that it cannot see the window, use a command, and only then the tools that ask.
         - A message goes to nobody by mistake: open the chat first, then type and send with when: the whole name as it stands \
         at the top of the open chat. Only send what they asked for, and only to whom they named.
         """ + "\n"
