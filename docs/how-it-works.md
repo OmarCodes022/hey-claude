@@ -95,7 +95,7 @@ How much is asked, and what a yes covers, is in [the guide](guide.md#how-much-it
 
 ## Using your apps
 
-With "Never", Claude gets a tool of the app, `act` (`voice/hands`). It uses the interface that screen readers use, so it needs no pictures, and it does all the steps of a job in one go.
+With "Never", Claude gets a tool of the app, `act`. It comes from [Mitten](https://github.com/OmarCodes022/mitten), our own project for this, and works with other apps for Claude too. It uses the interface that screen readers use, so it needs no pictures, and it does all the steps of a job in one go.
 
 - **It types only into a field that it has found by name**, and looks at the focus before every few letters. When something does not fit, it stops and says where.
 - **It sends a message only when the open chat has exactly that name at its top**, right over the field. The same name in the list of chats is no proof.
