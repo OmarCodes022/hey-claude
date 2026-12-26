@@ -69,7 +69,10 @@ final class HookServer {
     }
 
     /// The answer while nobody may give one. Claude says it itself then, because the question would only wait without a word.
-    static let locked = "locked"
+    static let locked = "locked", words = "words:"
+    private static func inWords(_ text: String) -> String {
+        "The user answered your question in their own words instead of yes or no: \"\(text)\". Go by that. If it still needs the same step, ask for it again. If they asked you something, answer first."
+    }
     private static let whyLocked = "Nobody could answer: the user's Mac is locked, and then a yes does not count. This is not a no. Do not try another way. "
         + "Stop here, and tell them in one or two sentences what you need a yes for, that their Mac is locked, and that you go on once it is unlocked."
 
@@ -81,17 +84,25 @@ final class HookServer {
         let line = FileHandle(fileDescriptor: file)
         try? line.write(contentsOf: data + [10])
         guard let said = try? line.readToEnd(), !said.isEmpty else { return }
-        let decision: [String: Any] = said == Data("yes".utf8) ? ["behavior": "allow"] : ["behavior": "deny", "message": said == Data(locked.utf8) ? whyLocked : "The user said no."]
+        let text = String(decoding: said, as: UTF8.self)
+        let decision: [String: Any] = said == Data("yes".utf8) ? ["behavior": "allow"] : ["behavior": "deny", "message": said == Data(locked.utf8) ? whyLocked : text.hasPrefix(words) ? inWords(String(text.dropFirst(words.count))) : "The user said no."]
         let answer = ["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision] as [String: Any]]
         try? FileHandle.standardOutput.write(contentsOf: JSONSerialization.data(withJSONObject: answer))
     }
 
     /// Claude runs this app with --settings to see or change one. What follows is the name and the value.
     static func option(_ words: [String]) {
-        guard let file = connected(), let data = try? JSONSerialization.data(withJSONObject: ["option": words]) else { return print("Claude Voice is not running.") }
+        print(reply(words) ?? "Hey Claude is not running.")
+    }
+
+    /// What the app that runs says to it, or nothing when none does.
+    static func reply(_ words: [String]) -> String? {
+        guard let file = connected(), let data = try? JSONSerialization.data(withJSONObject: ["option": words]) else { return nil }
         let line = FileHandle(fileDescriptor: file)
+        var patience = timeval(tv_sec: words.count > 1 ? 0 : 5, tv_usec: 0)  // 0: as long as it takes, because you may have to say yes
+        setsockopt(file, SOL_SOCKET, SO_RCVTIMEO, &patience, socklen_t(MemoryLayout<timeval>.size))
         try? line.write(contentsOf: data + [10])
-        print(String(decoding: (try? line.readToEnd()) ?? Data(), as: UTF8.self))
+        return String(decoding: (try? line.readToEnd()) ?? Data(), as: UTF8.self)
     }
 
     private static func connected() -> Int32? {
