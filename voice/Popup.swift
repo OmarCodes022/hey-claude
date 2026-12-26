@@ -14,6 +14,7 @@ final class Popup: ObservableObject {
     @Published var timeLeft = 1.0  // of the seconds you have to start talking
     @Published var yours = ""  // your last words, as it understood them
     @Published var hasSpoken = false  // you, since it began to listen
+    @Published var isTaken = false  // you have finished, and it is not clear yet what comes of it
     @Published var isFollowing = false  // it listens because it just talked, so there was no sound
     var trail = Trail()
     var keys: [Button: String] = [:]  // the shortcuts, to show while the mouse is here
@@ -21,7 +22,6 @@ final class Popup: ObservableObject {
     private(set) var touchedPoint = CGPoint.zero
     var talk: () -> Void = {}  // a click on the pill itself: the same as its name
     @Published var hears = false  // you, right now
-    @Published var call = "Claude"  // what one says to interrupt it
     @Published var hint = "Say \u{201C}Claude\u{201D} to interrupt"  // how to interrupt it
     @Published var isHeld = false  // you hold the key, so it listens until you let go
     @Published var hasWork = false  // so there is something to stop
@@ -67,6 +67,10 @@ final class Popup: ObservableObject {
         isExpanded = false
         (state, text) = (.hidden, "")
         panel.ignoresMouseEvents = true
+        hiding = Task {
+            try? await Task.sleep(for: .seconds(0.4))
+            if !Task.isCancelled { panel.orderOut(nil); hiding = nil }
+        }
     }
 
     /// Not at once, so that you can finish reading, and never while the mouse is on it.
@@ -74,7 +78,7 @@ final class Popup: ObservableObject {
         guard hiding == nil, state != .hidden else { return }
         hiding = Task {
             try? await Task.sleep(for: .seconds(state == .speaking || state == .note ? 2.5 : state == .stopped ? 1.2 : 0.2))
-            while isExpanded { try? await Task.sleep(for: .seconds(0.5)) }
+            while isExpanded, !Task.isCancelled { try? await Task.sleep(for: .seconds(0.5)) }
             guard !Task.isCancelled else { return }
             (state, text) = (.hidden, "")
             try? await Task.sleep(for: .seconds(0.4))
