@@ -123,6 +123,8 @@ END
 install_app() {
     title "Installing"
     make_certificate
+    # After "git pull", the tool for apps has to be the version that belongs to this one too.
+    [ ! -e .git ] || git submodule --quiet update --init || die "Mitten, the tool for apps, could not be loaded. Check the internet, and try again."
     info "Building takes about half a minute. If macOS asks whether codesign may use a key, choose Always Allow."
     local built
     built="$(mktemp -d)"
