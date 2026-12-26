@@ -25,6 +25,15 @@ final class ClaudeWindow: NSObject, NSWindowDelegate {
         open()
     }
 
+    /// Only the switch for a locked Mac. onSwitch: what it says, each time that changes.
+    func showLockedSwitch(_ onSwitch: @escaping (Bool) -> Void) {
+        (isForQuestion, self.onSwitch, wasOff, isDone) = (false, onSwitch, false, false)
+        session.openLockedSwitch()
+        open()
+    }
+    private var onSwitch: ((Bool) -> Void)?
+    private var wasOff = false, isDone = false  // it was turned on in this window, so there is nothing left to do in it
+
     func showQuestion() {
         guard window?.isVisible != true else { return open() }  // you opened it, so you close it
         (isForQuestion, before) = (true, NSWorkspace.shared.frontmostApplication)
@@ -42,6 +51,8 @@ final class ClaudeWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_: Notification) {
         (isForQuestion, before) = (false, nil)
         head?.removeFromSuperview()
+        if onSwitch != nil { session.closeLockedSwitch() }
+        onSwitch = nil
     }
 
     private func open() {
@@ -57,11 +68,7 @@ final class ClaudeWindow: NSObject, NSWindowDelegate {
             new.center()
             window = new
         }
-        head?.removeFromSuperview()
-        let new = NSHostingView(rootView: Head(isQuestion: isForQuestion))
-        new.frame = NSRect(x: 0, y: 0, width: Self.size.width, height: Self.head)
-        view.addSubview(new)
-        head = new
+        showHead()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         window?.makeFirstResponder(view)
@@ -69,10 +76,24 @@ final class ClaudeWindow: NSObject, NSWindowDelegate {
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.draw() } }
     }
     private var head: NSView?
+    private func showHead() {
+        head?.removeFromSuperview()
+        let new = NSHostingView(rootView: Head(isQuestion: isForQuestion, isSwitch: onSwitch != nil, isDone: isDone))
+        new.frame = NSRect(x: 0, y: 0, width: Self.size.width, height: Self.head)
+        view.addSubview(new)
+        head = new
+    }
 
     private func draw() {
         guard window?.isVisible == true else { timer?.invalidate(); return }
         view.lines = session.lines
+        guard let onSwitch, let isOn = LockedSwitch.read(session.lines) else { return }
+        onSwitch(isOn)
+        if !isOn { wasOff = true }
+        guard isOn, wasOff, !isDone else { return }
+        isDone = true
+        showHead()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in if let self, isDone, self.onSwitch != nil { window?.close() } }
     }
 
     /// For pictures of it, also while the Mac is locked.
@@ -85,15 +106,15 @@ final class ClaudeWindow: NSObject, NSWindowDelegate {
 
 /// Above the terminal: what this is, and what to do.
 private struct Head: View {
-    let isQuestion: Bool
+    let isQuestion: Bool, isSwitch: Bool, isDone: Bool
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
         HStack(spacing: 13) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: isCalm)) { VoiceMark(time: isCalm ? 0 : $0.date.timeIntervalSinceReferenceDate, size: 34) }
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: isCalm)) { Logo(time: isCalm ? 0 : $0.date.timeIntervalSinceReferenceDate, size: 34) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(isQuestion ? "Claude needs your answer" : "Claude\u{2019}s own screen").font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.95))
-                Text(isQuestion ? "Choose with the arrow keys, then press Return. This closes by itself." : "The hidden window it works in. The keys you press go to it.")
+                Text(isQuestion ? "Claude needs your answer" : isDone ? "It is on" : isSwitch ? "Turn on \u{201C}\(LockedSwitch.name)\u{201D}" : "Claude\u{2019}s own screen").font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.95))
+                Text(isQuestion ? "Choose with the arrow keys, then press Return. This closes by itself." : isDone ? "Claude also works while your Mac is locked. This closes by itself." : isSwitch ? "Press the arrow down, then the space bar. Then this closes by itself. Anyone near your locked Mac can give Claude work with it." : "The hidden window it works in. The keys you press go to it.")
                     .font(.system(size: 12)).foregroundStyle(.white.opacity(0.58))
             }
             Spacer()
@@ -106,6 +127,12 @@ private struct Head: View {
 }
 
 private final class KeyView: NSView {
+    // For VoiceOver, or nobody who cannot see it could answer a question here.
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .textArea }
+    override func accessibilityLabel() -> String? { "Claude\u{2019}s screen" }
+    override func accessibilityValue() -> Any? { lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.contains { $0.isLetter } }.joined(separator: "\n") }
+
     private static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular), bold = NSFont.monospacedSystemFont(ofSize: 12, weight: .bold)
     private static let special: [UInt16: String] = [126: "\u{1B}[A", 125: "\u{1B}[B", 124: "\u{1B}[C", 123: "\u{1B}[D"]
     var onKeys: (String) -> Void = { _ in }
