@@ -7,23 +7,41 @@ extension Controller {
 
     func askPermission() {
         listener.stop()
-        guard !permissions.waiting.isEmpty else { return askedAt = nil }
+        guard !permissions.waiting.isEmpty else { return (askedAt, offeredAt, asksAgain) = (nil, nil, false) }
+        if !permissions.isOwn { offeredAt = nil }
         permissions.beginAsking()
         needsOwnVoice = false
         log("asks: \(permissions.question)")
         act(flow.close())
+        waitsUntil = nil
         (askedAt, hasSpoken) = (now, session.state.talk != .speaking && now - startedTalking < 1.5)
     }
 
     func checkPermission(_ state: Session.State) {
         guard let since = askedAt, !microphone.isPaused else { return }
+        if state.isWorking { turnEndedAt = now }
         if state.talk == .speaking {
             if relayed?.sentAt != nil || startedTalking == relaySpeech { (askedAt, needsOwnVoice) = (now, true) }  // it says what the app wrote, so a yes would be about that
+            else if offeredAt != nil { if !state.isWorking, now - turnEndedAt > 0.4 { hasSpoken = true } }  // before that he only says that he takes care of it
             else if permissions.isOwn { if !listener.isAsking { askedAt = now } }  // it talks about something else
             else if startedTalking > since - 1.5 || now - since > 2 { hasSpoken = true }  // it often knows before we do. Else it still says something older
             if listener.isListening { listener.stop() }  // or it takes the words of the call for yours
         } else if hasSpoken {
-            if !listener.isAsking, -callSpokeAt.timeIntervalSinceNow > (isSpeakerLate ? 1.2 : 0.5) { listener.wait(for: answered) }
+            if let waitsUntil, now > waitsUntil { return listener.stop() }  // somebody else may say "okay" much later
+            if !listener.isAsking, -callSpokeAt.timeIntervalSinceNow > (isSpeakerLate ? 1.2 : 0.5) {
+                if waitsUntil == nil { (waitsUntil, freeUntil) = (now + Self.answerTime, now + Self.wordsTime) }
+                listener.wait(for: answered)
+            }
+        } else if let offeredAt, state.talk != .off, now - max(offeredAt, turnEndedAt) < 10, now - offeredAt < 25 {
+            return  // he is about to ask
+        } else if offeredAt != nil, !asksAgain, state.isReady, !state.isWorking, session.limitNow == nil {  // something came in between, like another app with the microphone
+            if state.talk == .off {
+                if now - (callsForRelayAt ?? 0) > Flow.patience { callsForRelayAt = now; log("startCall to ask you"); session.startCall() }
+            } else if state.talk == .listening {
+                (callsForRelayAt, asksAgain, offeredAt, isLate) = (nil, true, now, false)
+                log("Claude asks you again")
+                session.note(Relay.question(permissions.question))
+            }
         } else if !listener.isAsking, now - since > Self.patience || state.talk == .off {
             if canTell, !permissions.isOwn, !needsOwnVoice {
                 log("Claude does not ask, so only the pop-up does")
@@ -61,8 +79,38 @@ extension Controller {
         return state.isWorking || waitsForYou || now - waitedAt < 2
     }
 
+    static let wordsTime = 15.0  // seconds in which anything you say is your answer. Later it may be meant for somebody else
+    static let answerTime = 60.0  // seconds for a spoken yes. After that it takes the name or a click first
+    var isTooLate: Bool { waitsUntil.map { now > $0 } ?? false }
+
+    /// What was for the app does not become work, and nobody hears about it.
+    func gotEcho() { if !job.isOpen { noteAtWork = true } }
+
+    /// Its name while a question waits: again you can say anything.
+    func nameInQuestion() {
+        Chime.play()
+        (freeUntil, waitsUntil, hasSpoken) = (now + Self.wordsTime, now + Self.answerTime, true)
+    }
+
+    /// Neither a plain yes nor a plain no, so Claude finds out what you mean. It never counts as a yes: if he still needs the same, he asks again.
+    func answered(inWords text: String, isNo: Bool) {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if permissions.isOwn, screenQuestion == nil || screenQuestion!.question.isWarning {  // a question of the app needs a plain yes
+            if isNo { answered(false) } else { unclearUntil = now + 4 }
+            return
+        }
+        guard isNo || now < freeUntil && words.split(separator: " ").count > 1 else { return unclearUntil = now + 4 }
+        freeUntil = -.infinity
+        log("answered in words")
+        popup.yours = words
+        guard let question = screenQuestion?.question else { return permissions.answer(inWords: words) }
+        permissions.answer(false)
+        session.say("You asked: \(question.title). My answer: \(words)")
+    }
+
     func answered(_ yes: Bool) {
         log("answer: \(yes ? "yes" : "no")")
+        freeUntil = -.infinity
         permissions.answer(yes)
     }
 
@@ -74,11 +122,12 @@ extension Controller {
         guard let new else { return }
         if new.isWarning, settings.hasJustAgreed {
             log("you have just said yes to that")
-            (screenQuestion, settings.agreedAt) = ((new, .min, now), .distantPast)
+            (screenQuestion, settings.agreedAt, clickAnsweredAt) = ((new, .min, now), .distantPast, now)
             return session.answer(new, true)
         }
         let id = permissions.ask(Step(title: new.title, detail: new.detail), isOnScreen: true) { [weak self] yes in
             self?.screenQuestion?.answeredAt = self?.now
+            self.map { $0.clickAnsweredAt = $0.now }
             self?.session.answer(new, yes)
             if yes, !new.names.isEmpty { self?.settings.allowed(new.names) }
         }
@@ -87,7 +136,7 @@ extension Controller {
 
     /// Some questions of Claude only take a key on its own screen. Bring it to the front, and say so.
     func checkClick(_ state: Session.State) {
-        let isAnswered = now - (screenQuestion?.answeredAt ?? -.infinity) < 5  // it takes a moment until it is gone
+        let isAnswered = now - clickAnsweredAt < 5  // it takes a moment until it is gone, and until then it can look like another one
         guard state.needsClick, permissions.waiting.isEmpty, !isAnswered else {
             if state.needsClick || !window.isForQuestion { clickGoneAt = nil } else { clickGoneAt = clickGoneAt ?? now }
             if let gone = clickGoneAt, now - gone > 1.2 { window.closeQuestion(); clickGoneAt = nil }  // the next question may come right behind it
@@ -96,7 +145,7 @@ extension Controller {
         clickGoneAt = nil
         clickSince = clickSince ?? .now
         if state.talk == .speaking || !settings.isSetUp { clickTold = true }  // in the setup you are looking at it
-        if !clickTold, !canTell, !microphone.isPaused, state.talk == .off || -clickSince!.timeIntervalSinceNow > Self.patience {
+        if !clickTold, !canTell, !microphone.isPaused, -clickSince!.timeIntervalSinceNow > Self.patience {
             clickTold = true
             macSays("There is a question on the screen that only you can answer.")
         }
@@ -107,24 +156,25 @@ extension Controller {
         Chime.play()
     }
 
-    /// macOS asks something itself. Claude cannot know, so the app tells it, and it tells you.
+    /// macOS asks something itself. It is shown, with a sound, and once more when it stays open. It is not typed into the chat: that
+    /// would cut what Claude is doing in two, and his voice then talks about "the chat". Only the screen can answer it anyway.
     func checkSystemQuestion() {
-        guard SystemQuestion.isOpen() else {
+        guard settings.isSetUp, !appWindow.model.isOpen, SystemQuestion.isOpen() else {  // in the setup and the settings you are looking at it
             if let systemNote, note == systemNote { note = nil }
-            if let systemNote, relayed?.words == systemNote { dropRelay() }
-            return (systemAsks, systemNote, systemUnsaid) = (false, nil, nil)
+            return (systemAsks, systemNote, remindsAt) = (false, nil, nil)
         }
         if !systemAsks {
             systemAsks = true
             Task {
-                let words = await SystemQuestion.words()
-                guard systemAsks else { return }
+                guard let words = await SystemQuestion.words(), systemAsks else { return }
                 tell(words)
-                (systemNote, systemUnsaid) = (words, words)
+                (systemNote, remindsAt) = (words, now + 15)
+                Chime.play()
             }
         }
-        guard let words = systemUnsaid, session.state.talk != .speaking, !microphone.isTalking, !listener.isAsking, askedAt == nil, !microphone.isPaused else { return }
-        systemUnsaid = nil
-        relay(words, note: Relay.say(words))
+        if let remindsAt, now > remindsAt, session.state.talk != .speaking, !microphone.isTalking {
+            self.remindsAt = nil
+            Chime.play()
+        }
     }
 }
