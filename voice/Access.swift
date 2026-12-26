@@ -4,7 +4,7 @@ import AppKit
 @MainActor
 enum Access {
     static func switches(_ settings: Settings, changed: @escaping () -> Void) -> [MenuBar.Switch] {
-        [.init(title: "Full access, never ask", isOn: { settings.hasFullAccess }, turn: {
+        [.init(title: "Never ask for permission", isOn: { settings.hasFullAccess }, turn: {
             guard settings.hasFullAccess || agreesFull(settings) else { return }
             settings.hasFullAccess.toggle()
             changed()
@@ -25,6 +25,8 @@ enum Access {
         return yes
     }
 
+    static func agreesFresh() -> Bool { agrees("Start fresh?", "Claude forgets all of your earlier talks. Your settings and your voice stay.") }
+
     static func agreesLocked() -> Bool {
         agrees("Let Claude work while the Mac is locked?", """
             Anyone near your Mac can then give it work by voice, without your password. Apps still cannot be clicked while it is \
@@ -32,7 +34,9 @@ enum Access {
             """)
     }
 
+    static var answerInTests: Bool?
     private static func agrees(_ question: String, _ details: String) -> Bool {
+        if let answerInTests { return answerInTests }  // nobody is there to click
         let alert = NSAlert()
         (alert.messageText, alert.informativeText) = (question, details + " Work that is running now ends.")
         alert.addButton(withTitle: "Turn On")

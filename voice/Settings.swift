@@ -1,13 +1,13 @@
 import Foundation
 
-/// Plain settings in one small file, in ~/Library/Application Support/Claude Voice.
+/// Plain settings in one small file, in ~/Library/Application Support/Claude Voice. The folder keeps the old name of the app, so that an update finds them.
 final class Settings {
     static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Claude Voice")
     private static let file = folder.appendingPathComponent("settings.json")
 
     private var values: [String: Any] = [:]
-    private var savedAt: Date?
+    private var readAt: Date?
     /// Somebody wrote a mistake into the file. A copy of it is kept before anything is saved.
     private(set) var isBroken = false { didSet { if isBroken { news = "There was a mistake in the settings file. A copy of it is in settings-broken.json" } } }
     var news: String?  // for whoever can tell it
@@ -21,8 +21,8 @@ final class Settings {
     /// Reads the file again if somebody changed it. A file with a mistake in it changes nothing.
     func reload() -> Bool {
         let date = (try? FileManager.default.attributesOfItem(atPath: Self.file.path))?[.modificationDate] as? Date
-        guard date != savedAt else { return false }
-        savedAt = date
+        guard date != readAt else { return false }
+        readAt = date
         guard let new = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Self.file))) as? [String: Any] else {
             isBroken = date != nil
             return false
@@ -56,12 +56,21 @@ final class Settings {
     private static let never = "bypassPermissions"
     /// You said yes to it, and were told what Claude Code warns of. So that yes is also the answer to its warning, once. The warning only
     /// comes when Claude starts again, and that waits until your talk is over.
-    var agreedAt = Date.distantPast
+    /// Kept in the file, because macOS opens the app again for some permissions.
+    var agreedAt: Date {
+        get { number("agreed_at").map { Date(timeIntervalSince1970: $0) } ?? .distantPast }
+        set { set("agreed_at", newValue == .distantPast ? nil : newValue.timeIntervalSince1970) }
+    }
     var hasJustAgreed: Bool { -agreedAt.timeIntervalSinceNow < 3_600 }
     /// Claude also takes spoken requests while the Mac is locked.
     var whileLocked: Bool {
         get { values["while_locked"] as? Bool ?? true }
         set { save("while_locked", newValue) }
+    }
+    /// What Claude Code's own switch for that said when the app last saw it.
+    var isLockedAllowed: Bool {
+        get { values["locked_allowed"] as? Bool ?? false }
+        set { if newValue != isLockedAllowed { save("locked_allowed", newValue) } }
     }
     var pausedUntil: Date? {
         get { (values["paused_until"] as? Double).map(Date.init(timeIntervalSince1970:)).flatMap { $0 > .now && $0 < .now + 2 * Pause.day ? $0 : nil } }
@@ -85,6 +94,8 @@ final class Settings {
     var hasLiveWords: Bool { flag("live_words") ?? true }
     /// Hooks of others that ping when Claude Code is done stay quiet in this app.
     var quietsOthers: Bool { flag("quiet_others") ?? true }
+    /// Claude may use your browser, with the accounts you are signed in to there.
+    var usesBrowser: Bool { flag("browser") ?? Reach.isUsual }
     var tellsUpdates: Bool { flag("tells_updates") ?? true }
     /// Whether the hidden session also shows in the Claude app.
     var showsSession: Bool { flag("show_in_app") ?? isShownByScript }
@@ -92,6 +103,8 @@ final class Settings {
     var isShownByScript: Bool { claude.hasSuffix("claude-shown.sh") }
     /// Somebody has used it before, so the setup need not come up by itself.
     var isSetUp: Bool { flag("set_up") ?? (session != nil || isBroken) }
+    /// Where the setup was, for when macOS opens the app again in the middle of it.
+    var setupStep: Int { isSetUp ? 0 : Int(number("setup_step") ?? 0) }
     /// Seconds it listens after its name, and after it said something. 0: always say the name.
     var listenSeconds: Double { number("listen_seconds").map { min(60, max(0, $0)) } ?? Flow.usual }
     /// For "talk", "dismiss" and "stop", like "control+option+c", or "off".
@@ -101,7 +114,7 @@ final class Settings {
     var talkMode: String { text("talk_mode") == "push_to_talk" ? "push_to_talk" : "hands_free" }
     /// As it is shown. Without one that works, it is the usual one.
     var talkKey: String { (Shortcut(shortcuts["talk"] ?? "") ?? Shortcut(HotKeys.Key.talk.usual))?.label ?? "" }
-    var howToCall: String { isPushToTalk ? "Hold \(talkKey)" : "Say \u{201C}\(call)\u{201D}" }
+    var howToCall: String { isPushToTalk ? "Hold \(talkKey)" : !FileManager.default.fileExists(atPath: wakeSound.path) ? "Press \(talkKey)" : "Say \u{201C}\(call)\u{201D}" }
     /// What you say to call it.
     var call: String { isLongName ? "Hey Claude" : "Claude" }
     var isLongName: Bool { wake != "claude" }
