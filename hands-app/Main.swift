@@ -1,9 +1,9 @@
 import AppKit
 import ApplicationServices
 
-/// Claude Voice's hands. A separate, tiny app, because macOS asks for the Accessibility switch again whenever an
+/// Hey Claude's hands. A separate, tiny app, because macOS asks for the Accessibility switch again whenever an
 /// app changes. This one only knows basic moves and should rarely change: everything clever is in Python.
-/// It connects to Claude Voice and to nothing else, and stops when Claude Voice does.
+/// It connects to Hey Claude and to nothing else, and stops when Hey Claude does.
 @main
 enum Main {
     static func main() {
