@@ -1,4 +1,4 @@
-# Claude Voice: plan for starting from zero
+# Hey Claude: plan for starting from zero
 
 Status: built in `voice/` and in use. The old code is gone, and stays in the Git history. `handoff.md` has the exact state.
 
@@ -14,7 +14,7 @@ around the call, and nothing between you and Claude.
 
 ```mermaid
 flowchart TD
-  You -- "Claude" --> App[Claude Voice: wake word, listening, pop-up]
+  You -- "Claude" --> App[Hey Claude: wake word, listening, pop-up]
   App -- starts and ends --> Call
   You <-- talk --> Call
   subgraph Session[One ordinary Claude, in a hidden terminal]

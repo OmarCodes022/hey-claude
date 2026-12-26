@@ -1,4 +1,6 @@
-# Handoff: where Claude Voice stands
+# Handoff: where Hey Claude stands
+
+Internal notes. The app was called Claude Voice until 26 December 2026. What changed since then, with numbers, is in [CHANGELOG.md](../../CHANGELOG.md), and that counts where the two differ.
 
 Written on 23 December 2026. Read this first, then `docs/guide.md` and `voice/README.md`. `plan.md` holds the idea and what the tests taught.
 
@@ -7,7 +9,7 @@ Written on 23 December 2026. Read this first, then `docs/guide.md` and `voice/RE
 - The old Python version was thrown out as a design. The new app is `voice/`, about 2,500 lines of Swift, and it is running.
 - **Claude Code's own voice call does the talking, thinking and working.** Our app hears the name, starts the call in a hidden
   terminal, and decides when the call may listen.
-- **On GitHub, private: `OmarCodes022/claude-voice`.** `main` is the current version. The old Python version was removed from
+- **On GitHub, private: `OmarCodes022/hey-claude`.** `main` is the current version. The old Python version was removed from
   it, and is in the history: the last commit that has all of it is `680f75b`.
 - The diagram the user knows: `docs/notes/how-it-works.html`, private artifact https://claude.ai/artifact/LEcP8wJEB8hrjC6jWxvAPS
   (slug `9bc41bb8-2147-437e-9409-06dee5c12531`). Update both together. All pop-up states: `docs/images/every-state.png`.
@@ -41,8 +43,8 @@ Claude app as "Voice (hidden session)", because the user wants to watch it for n
 
 Built and tested on `feat/app-settings`:
 
-- **The app has a window:** setup, settings, learning a voice, updates, a report, removing everything. The first page has the voice
-  mark. The burst stays in the pop-up and the menu bar.
+- **The app has a window:** setup, settings, learning a voice, updates, a report, removing everything. The first page is a
+  film. The burst stays in the pop-up and the menu bar. The logo (`Logo.swift`), the armchair, is in the setup and the icon.
 - **Claude's own voice comes first, always.** `Relay` writes a note into the chat, the session answers it, and the voice of the call
   says it: 9 seconds in a call, 16 when it has to start one. The Mac's voice only follows after 30 seconds, or where a note cannot
   be typed: a list on Claude's screen, a permission without a call, and the two risky settings.
@@ -60,6 +62,7 @@ Built and tested on `feat/app-settings`:
 - **The same for everybody.** Nothing is trained or edited by hand any more. `EarOver` replaced `claude-over.bin`: the usual net and the checker,
   with Claude's voice taken out. Measured in `state/dev/overcheck`: a new voice, learned from ten recordings, is found as often as the one of the
   user before.
+- **What changed when, with numbers:** `CHANGELOG.md`. Read it before changing something that worked, and add to it with every change.
 - **"Hey Claude"** uses the same net, and a checker that learned from ten recordings that the "Hey" has to be there: the app cuts "Claude" out of
   them, and teaches it as wrong. It also learns them with a short pause, as in "Hey, Claude". Measured with 36 computer voices, 25 of them with an
   accent, in `state/dev/review2/sound`: about as good as "Claude" for native voices, weaker for some strong accents, when said very fast, or
@@ -74,6 +77,31 @@ Built and tested on `feat/app-settings`:
 - **While a question waits, the screen does not say that Claude works.** `isAtWork` remembers it, or the job would seem over.
 - **Defaults:** everything useful is on, and the setup only asks for the language and how much Claude asks, which
   starts with never. Who used the app before keeps `auto`. Claude Code shows a warning once for never, and only the user may accept it.
+- **An open, muted call** takes no tokens in the session and at most 1 percent of the 5-hour limit in 18 minutes (measured 2026-12-25, with other use in it).
+  Claude Code ends a silent one itself after 10 minutes. In push to talk it is opened in advance (`checkCall`).
+- **Letting go of the key:** cut off at the last word, the call answers after 3 to 6 seconds; with 0.8 seconds more, after about 1 (`state/dev/ptt/test_let_go.py`).
+- **Claude Code records its instructions once per conversation.** `--system-prompt-snapshot off` makes new ones count in old conversations.
+- **`promptSuggestionEnabled: false`** saves a request after almost every answer.
+- **An empty plan:** a call starts all the same, and is cut off after about 7 seconds. So `limitNow` stops it before, and the Mac's voice says why.
+- **Its name:** 70 percent sure by day, 85 at night when nobody is there. 85 all day missed too many real calls.
+- **Twelve reviews** from 2026-12-25 with what is still open: `state/dev/experts/reports`.
+- **"Stop asking me":** no list of words. Claude understands it and runs `--settings offer permissions never`, and the app asks the user. When it was told to change the
+  setting itself, it refused in long conversations (0 of 3), and with the offer it did not (4 of 4). Once it has refused in a conversation, it tends to refuse again there (1 of 4 passed on).
+- **An answer that is neither yes nor no** goes back through the hook as a no with the user's words in it (`HookServer.words`).
+- **Speed:** each time Claude thinks costs about 3 seconds, the tools themselves mostly under 1. With known ways in its instructions (`Ways`), requests to stand-in apps took
+  6 seconds instead of 14, all right. Shorter wording alone: 13. Haiku: 14, and 7 of 10 right. Bench: `state/dev/how`.
+- **"Never" and apps:** Claude Code still asks once per start for each app it wants to control (`request_access`), also with bypassPermissions (seen 2026-12-25).
+- **An app in full screen on another desktop:** with `AppleSpacesSwitchOnActivate` on, AppleScript `activate` goes there at once, and `open -a` does not (2 of 2 apps, 2026-12-25).
+- **Hands without a question:** Cua Driver (MIT, embedded, inherits the rights of the app) asks nothing per app. Tested 2026-12-25: right each time in YT Music, but 34 s against 23, and it once typed
+  into the wrong field in WhatsApp. Not built in. Bench: `state/dev/az/cuaclaude.swift`. Research: Peekaboo, munim-computer-use and others are behind it.
+- **macOS 27.3** renamed Accessibility to "System & App Protection Override", which covers files, apps, screen and keyboard (`MacAccess`). Not tried with a new user.
+- **His voice and the chat** (2.1.358, measured 2026-12-26): what the app types into the chat, the voice tells as "the chat says" (0 of 10 clean, five wordings). Work that ends in the background it
+  tells as "something came in that you did not start". So the hidden session runs with `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, questions of macOS are only shown (`checkSystemQuestion`), and
+  `Controller+Later` holds the odd sentence back if it still happens. Results of spoken requests are told well.
+- **Locked Mac:** Claude Code refuses spoken requests although `voiceRequestsWhileLocked` is passed with `--settings` (seen 2026-12-25). Most likely only its own switch in `/config` counts, "Voice requests while locked".
+  The user has to turn that on. If our switch is off then, `false` may be ignored in the same way, so the app would have to hold back by itself. Report: `state/dev/locked`.
+- **An empty plan** makes Claude Code show a list on its screen. It is closed with Escape (`closePlanList`), because nobody asked for it.
+- **Loud tests** need a quiet room: `state/dev/az/askmac.sh` waits for 15 quiet seconds.
 - macOS' own permission windows cannot be answered by the app, on purpose. Claude only tells you about them.
 - **A yes is only a yes** when every word of it is one ("okay, let me think" is not), and it only covers what was asked aloud. What comes
   later gets a question of its own.
@@ -88,7 +116,7 @@ Built and tested on `feat/app-settings`:
     voice/tests/run.sh          # 1 minute, no sound
     voice/build.sh              # signs with "Claude Voice Local Signing", so macOS keeps the permissions
     D="$HOME/Library/Application Support/Claude Voice"
-    pkill -f "MacOS/ClaudeVoice"; open --stdout "$D/log.txt" --stderr "$D/log.txt" "build/new/Claude Voice.app"
+    pkill -f "MacOS/ClaudeVoice"; open --stdout "$D/log.txt" --stderr "$D/log.txt" "build/new/Hey Claude.app"
 
 - **Look at the end of the log before a restart.** A restart once cut off a request of the user.
 - Test tools are in `state/dev/` (local, ignored by Git): `build.sh` first, then for example `python3 test_pause.py`. A second
@@ -100,8 +128,6 @@ Built and tested on `feat/app-settings`:
 
 ## Not proven yet
 
-- **Push to talk with a real call:** whether Claude answers when it is muted 0.4 seconds after the last word (`Flow.tail`). It may wait for a silence
-  that it cannot hear any more. `state/dev/ptt/test_let_go.py --loud` measures it, by day. Holding real keys was not tried either.
 - The last fixes, live: Dismiss closes at once under the mouse and silences a late reply, and the full 4 seconds after a pause
   (the pause was measured once in a test: exactly 4.0).
 - Clicks, hovering, the ripple, and pressing the shortcuts. No tool here can do that.
@@ -144,9 +170,24 @@ The user decided this on 23 December 2026. Decide first, then draw, then build. 
 3. A detector for the name that knows everybody. In the app, people then add their own voice with about ten recordings.
 4. The app: a guided setup and settings. Built, not merged yet.
 5. A clean Mac, played by a second user account. Before or after the app.
-6. Public: another name, because Anthropic does not allow its names in products, an Apple certificate, and a fresh repository
+6. Public: the user decided on the name Hey Claude, see below. An Apple certificate, and a fresh repository
    without the personal traces in the history. The user checks Anthropic's rules.
 
 The voice call of Claude Code is a requirement. Who does not have it cannot use the app.
 
 Ask before every commit and push. Small, atomic commits, one branch per change, never squash.
+- **Starting from zero:** `voice/image.sh` makes `build/Hey Claude.dmg`; `state/dev/zero.sh` shows, `--do` does and `--back` undoes a total reset (tried on a pretend folder).
+- **Cua Driver, why it was slow and unsafe:** elements in a WKWebView are refused because the window cannot be proven (`exact_target.rs:53`), and typing at a point goes to whatever has the
+  focus when that is not confirmed (`tools/mod.rs:1092`). Plan: one tool of our own, `act(app, steps, done_when)`, that types only into an element, never a Return in text.
+
+## Before it goes public: names and logos
+
+Checked on 26 December 2026 in [Claude Code's legal page](https://code.claude.com/docs/en/legal-and-compliance). Not legal advice. The name and the burst are the user's decision and stay.
+
+- **The name.** The names and logos of Claude Code and Anthropic may not be part of a product name or logo, or suggest that Anthropic made or endorses it. The page does not name the word "Claude" alone there. All other use of
+  Anthropic's names and logos needs written permission, by its [trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines). "Hey Claude" contains "Claude".
+- **The burst** in the pop-up, the menu bar and on the learning page looks like Claude's logo. The armchair is our own.
+- **Signing in.** Developers may not route requests through the Claude plan of their users. A user may sign in to an unmodified Claude Code, which is what happens here. Whether that covers an app that types into it is not said.
+- Plain text such as "it runs Claude Code" is allowed, and the readme says that Anthropic did not make or endorse the app.
+
+One mail to Anthropic can ask all of it: the name, the burst, the word that calls it, and the sign-in.
