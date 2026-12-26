@@ -57,9 +57,10 @@ s.run(5); s.talk = .listening; s.run(5); s.claude(); check("but it ends with its
 s = Story(.off); s.call(); check("the call starts, without a sound yet", s.actions == [.startCall, .openEars])
 s.talk = .connecting; s.run(5); s.talk = .listening; s.run(0.1); check("the sound comes when it can hear you", s.actions.last == .chime)
 s.run(3.7); check("the time counts from then", s.flow.isOpen)
-s.talk = .off; s.run(0.1); check("a lost call closes them", !s.flow.isOpen)
+s.talk = .off; s.run(0.1); check("a lost call is called again", s.flow.isOpen && s.actions.last == .startCall)
+s.talk = .connecting; s.run(1); s.talk = .off; s.run(0.1); check("but only once", !s.flow.isOpen)
 s = Story(); s.call(); s.run(30); check("no hang up too early", !s.actions.contains(.hangUp))
-s.run(105); check("the call ends by itself", s.actions.contains(.hangUp))
+s.run(500); check("a quiet call stays open", !s.actions.contains(.hangUp)); s.run(100); check("but not for ever", s.actions.contains(.hangUp))
 s = Story(); s.busy = true; s.run(900); check("not while it works", !s.actions.contains(.hangUp))
 s = Story(.off); s.call(); s.talk = .connecting; s.run(11); check("it waits for a slow call", s.flow.isOpen)
 s.run(2); check("but not forever", !s.flow.isOpen && s.actions.last == .failed && !s.actions.contains(.chime))
@@ -95,8 +96,8 @@ for (said, command) in [("Cancel.", Command.dismiss), ("Never mind.", .dismiss),
 for (said, command) in [("كنسل.", .dismiss), ("شات اب.", .dismiss), ("كلود كانسل", .dismiss), ("ستوب", .stop), ("Стоп!", .stop), ("Шат ап", .dismiss),
                         ("キャンセル", .dismiss), ("ストップ", .stop), ("कैंसल", .dismiss), ("ستوب إت", .stop), ("You're dismissed.", .dismiss)] as [(String, Command)] { check("in other letters: \(said)", Command(said) == command) }
 let tool = "'\(Bundle.main.executablePath!)' --settings"
-for command in [tool, tool + " sound 0.4", tool + " shortcut_talk control+option+c", tool + " folder ~/work"] { check("allowed by itself: \(command.suffix(20))", Permissions.isOption(command)) }
-for command in [tool + " sound 1; rm -rf ~", tool + " x $(id)", tool + " a && b", tool + " a | b", tool + " a > b", tool + " a\nrm b", tool + "x", "rm " + tool, tool + " `id`"] { check("not allowed by itself: \(command.suffix(12))", !Permissions.isOption(command)) }
+for command in [tool, tool + " sound 0.4", tool + " shortcut_talk control+option+c", tool + " folder ~/work", tool + " way 'Notes (com.x): menu File > New Note; done'"] { check("allowed by itself: \(command.suffix(20))", Permissions.isOption(command)) }
+for command in [tool + " sound 1; rm -rf ~", tool + " x $(id)", tool + " a && b", tool + " a | b", tool + " a > b", tool + " a\nrm b", tool + "x", tool + " way 'a' ; rm b", tool + " way 'a'$(rm b)", tool + " way \"$(rm b)\"", "rm " + tool, tool + " `id`"] { check("not allowed by itself: \(command.suffix(12))", !Permissions.isOption(command)) }
 check("text that was not sent", Session.isUnsent("/voice call", ["\u{276F}\u{A0}/voice call   "]) && Session.isUnsent(Briefing.voice("English"), ["\u{276F}\u{A0}[Pasted text #1]"]))
 check("text that was sent", !Session.isUnsent("/voice call", ["\u{276F} /voice call", " Started", "\u{276F}\u{A0}Try \"fix it\""]) && !Session.isUnsent("/voice call", []))
 let asked = SystemQuestion.read("12:00 tccd[1:2] AUTHREQ_PROMPTING: msgID=4.6, service=kTCCServiceAddressBook, subject=Sub:{com.anthropic.claude-code}Resp:{x}")
@@ -133,7 +134,7 @@ for text in ["f5", "escape", "command+1", "option+up"] { check(text, Shortcut(te
 check("terminals keep Control-C", Shortcut("control+c")!.belongsToTerminals && !Shortcut("control+option+c")!.belongsToTerminals)
 
 var (keys, problems) = HotKeys.read([:])
-check("the usual ones", keys.count == 3 && problems.isEmpty && keys[.stop]?.label == "\u{2303}C")
+check("the usual ones", keys.count == 5 && keys[.yes]?.label == "\u{2303}\u{2325}Y" && problems.isEmpty && keys[.stop]?.label == "\u{2303}C")
 (keys, problems) = HotKeys.read(["talk": "f6", "stop": "off"])
 check("your own, and one switched off", keys[.talk]?.label == "F6" && keys[.stop] == nil && keys[.dismiss]?.label == "esc" && problems.isEmpty)
 (keys, problems) = HotKeys.read(["talk": "x", "stop": "escape"])
@@ -309,11 +310,24 @@ check("a file with a mistake is left alone", Notifiers.changed("{ \"hooks\": ", 
 
 // Recording a name: one word at a time
 
-var heard: [Recorder.Answer] = []
-let recorder = Recorder(net: nil) { answer, _ in heard.append(answer) }
+var heard: [Recorder.Answer] = [], kept: [Int] = []
+/// A tone stands in for the name, and noise for everything else.
+func tone(in sound: [Float]) -> Float {
+    let last = sound.suffix(4_800), size = last.reduce(0) { $0 + $1 * $1 }
+    let (a, b) = last.enumerated().reduce(into: (Float(0), Float(0))) { $0.0 += $1.element * sin(Float($1.offset) * 0.2); $0.1 += $1.element * cos(Float($1.offset) * 0.2) }
+    let part = 2 * (a * a + b * b) / Float(last.count) / max(1e-9, size)
+    return part > 0.5 ? part : 0
+}
+let recorder = Recorder(likeness: tone) { answer, word in heard.append(answer); if answer == .good { kept.append(word.count) } }
 func say(_ seconds: Double, _ level: Float) { recorder.hear((0..<Int(seconds * 16_000)).map { _ in .random(in: -level...level) }) }
-say(1, 0.001); say(0.4, 0.1); say(1, 0.001); say(0.4, 0.05); say(1, 0.001)
-check("two words", heard == [.good, .good])
+func sayName(_ level: Float, over noise: Float) { recorder.hear((0..<6_400).map { sin(Float($0) * 0.2) * level + .random(in: -noise...noise) }) }
+say(1, 0.001); sayName(0.1, over: 0.001); say(1, 0.001); sayName(0.05, over: 0.001); say(1, 0.001)
+check("two names", heard == [.good, .good])
+check("cut to the word", kept.allSatisfy { (6_400...9_600).contains($0) })
+(heard, kept) = ([], [])
+say(1, 0.02); for _ in 0..<3 { sayName(0.15, over: 0.02); say(0.9, 0.02) }
+check("a room that is never silent", heard.filter { $0 == .good }.count == 3 && kept.allSatisfy { $0 < 16_000 })
+(heard, kept) = ([], []); say(2, 0.001)
 
 let evening = Calendar.current.date(from: DateComponents(year: 2026, month: 5, day: 4, hour: 23, minute: 10))!
 check("a pause as Claude says it", Pause("on") == .length(3_600) && Pause("off") == .off && Pause("90") == .length(5_400) && Pause("1440") == .length(Pause.day))
@@ -323,7 +337,8 @@ check("no pause that nobody can mean", ["0", "1441", "-5", "24:00", "8:60", "8",
 check("how much is left", Pause.left(.now + 5_400) == "1 h 30 min" && Pause.left(.now + 7_200) == "2 h" && Pause.left(.now + 20) == "1 min")
 say(0.05, 0.3); say(1, 0.001); check("a click is too short", heard.last == .tooShort)
 say(1.6, 0.1); say(1, 0.001); check("a sentence is too long", heard.last == .tooLong)
-say(30, 0.001); say(0.5, 0.1); say(1, 0.001); check("still there after a long silence", heard.last == .good && heard.count == 5)
+say(0.5, 0.1); say(1, 0.001); check("another word is not the name", heard.last == .other)
+say(30, 0.001); sayName(0.1, over: 0.001); say(1, 0.001); check("still there after a long silence", heard == [.tooShort, .tooLong, .other, .good])
 
 func afterAnswer(isPlaying: Bool) -> Flow {
     var flow = Flow()
@@ -338,25 +353,25 @@ for step in 0..<800 { _ = song.update(.listening, isBusy: false, isVoice: step %
 check("and a song does not keep them open for ever", !song.isOpen)
 
 var tidy = Tidy()
-tidy.size = 90_000; check("a short conversation stays", !tidy.isDue(isQuiet: true, at: 0) && !tidy.isDue(isQuiet: true, at: 500))
-tidy.size = 150_000; check("a long one waits for a quiet minute", !tidy.isDue(isQuiet: true, at: 600) && !tidy.isDue(isQuiet: false, at: 640) && !tidy.isDue(isQuiet: true, at: 650) && !tidy.isDue(isQuiet: true, at: 700) && tidy.isDue(isQuiet: true, at: 711))
+tidy.size = 120_000; check("a short conversation stays", !tidy.isDue(isQuiet: true, at: 0) && !tidy.isDue(isQuiet: true, at: 500))
+tidy.size = 150_000; check("a long one waits for a quiet minute", !tidy.isDue(isQuiet: true, at: 600) && !tidy.isDue(isQuiet: false, at: 640) && !tidy.isDue(isQuiet: true, at: 650) && !tidy.isDue(isQuiet: true, at: 760) && tidy.isDue(isQuiet: true, at: 771))
 tidy.begin(at: 711); check("it has not begun, so it has not ended", !tidy.hasEnded(isBusy: false, at: 712) && !tidy.hasEnded(isBusy: true, at: 713) && tidy.hasEnded(isBusy: false, at: 760))
 tidy.size = 150_000; check("not again and again", !tidy.isDue(isQuiet: true, at: 800) && !tidy.isDue(isQuiet: true, at: 900) && tidy.isDue(isQuiet: true, at: 2_600))
-tidy.begin(at: 2_600); tidy.stop(); check("later, if you came in between", !tidy.isRunning && !tidy.isDue(isQuiet: true, at: 2_610) && tidy.isDue(isQuiet: true, at: 2_680))
+tidy.begin(at: 2_600); tidy.stop(); check("later, if you came in between", !tidy.isRunning && !tidy.isDue(isQuiet: true, at: 2_610) && tidy.isDue(isQuiet: true, at: 2_740))
 
 // Push to talk
 
 extension Story { mutating func press() { call(); flow.hold(at: now) }; mutating func letGo(heard: Bool = true) { actions += flow.letGo(at: now, wasHeard: heard) } }
 s = Story(); s.flow.isPush = true; s.press(); check("holding opens the ears, with a sound", s.actions == [.chime, .openEars] && s.flow.isHeld)
 s.run(60); check("no silence closes them", s.flow.isOpen); s.run(90, voice: true); check("and no noise", s.flow.isOpen)
-s.letGo(); s.run(0.3); check("the last word is not cut", s.flow.isOpen && !s.flow.isHeld); s.run(0.2, voice: true); check("then they close, whatever is heard", !s.flow.isOpen)
+s.letGo(); s.run(0.7); check("the last word is not cut", s.flow.isOpen && !s.flow.isHeld); s.run(0.2, voice: true); check("then they close, whatever is heard", !s.flow.isOpen)
 s.claude(); s.run(1); check("after its answer it does not listen", !s.flow.isOpen && !s.flow.isSilent)
 s.talk = .speaking; s.run(1); s.press(); s.run(1); check("holding interrupts it", s.flow.isOpen && s.flow.isSilent)
 s.letGo(); s.run(1); check("what you interrupted stays silent", !s.flow.isOpen && s.flow.isSilent)
 s.talk = .thinking; s.run(0.2); s.talk = .speaking; s.run(1); check("the answer to that is heard", !s.flow.isSilent && !s.flow.isOpen)
 s.press(); s.run(0.5); s.letGo(); s.run(1); s.talk = .listening; s.run(1); check("and nothing opens after an interrupted one", !s.flow.isOpen && !s.flow.isSilent)
 s = Story(); s.flow.isPush = true; s.press(); s.run(2, voice: true); s.claude(3); check("an answer in the middle stays silent while you hold", s.flow.isOpen)
-s.talk = .speaking; s.run(1); check("and you go on", s.flow.isSilent && s.flow.isHeld); s.letGo(); s.run(0.5); check("until you let go", !s.flow.isOpen)
+s.talk = .speaking; s.run(1); check("and you go on", s.flow.isSilent && s.flow.isHeld); s.letGo(); s.run(0.9); check("until you let go", !s.flow.isOpen)
 s = Story(.off); s.flow.isPush = true; s.press(); s.talk = .connecting; s.run(3); s.talk = .listening; s.run(0.1); check("the sound comes when it can hear you", s.actions.last == .chime)
 s.run(30); check("and it stays open", s.flow.isOpen)
 s = Story(.off); s.flow.isPush = true; s.press(); s.talk = .connecting; s.run(1); s.letGo(heard: false); check("let go before it could hear: closed at once", !s.flow.isOpen)
@@ -366,7 +381,7 @@ s = Story(); s.flow.isPush = true; s.press(); s.run(299); check("a very long hol
 s = Story(); s.flow.isPush = true; s.press(); s.actions += s.flow.close(); s.letGo(); s.run(5); check("closed while held: letting go does nothing", !s.flow.isOpen && s.actions.last == .closeEars)
 s = Story(); s.flow.isPush = true; s.press(); s.letGo(); s.run(0.2); s.press(); s.run(3); check("held again at once", s.flow.isOpen && s.actions.filter { $0 == .closeEars }.isEmpty)
 s = Story(); s.flow.isPush = true; s.call(); s.run(4.2); check("a click is still like the name", s.actions == [.chime, .openEars, .closeEars])
-s = Story(); s.press(); s.run(20); check("holding in hands free", s.flow.isOpen); s.letGo(); s.run(0.5); check("sends too", !s.flow.isOpen)
+s = Story(); s.press(); s.run(20); check("holding in hands free", s.flow.isOpen); s.letGo(); s.run(0.9); check("sends too", !s.flow.isOpen)
 s.claude(); s.run(3.7); check("and after the answer it listens as always", s.flow.isOpen); s.run(0.4); check("for 4 seconds", !s.flow.isOpen)
 
 var key = TalkKey()
@@ -410,8 +425,8 @@ check("as it is kept", Shortcut.text(double: cmdKey) == "double command")
 check("not twice the same", keys[.talk]?.isDouble == true && keys[.stop]?.label == "\u{2303}C" && problems.count == 1)
 check("Claude knows how you talk", Briefing.session("Claude", key: "\u{2318}\u{2318}").contains("they hold \u{2318}\u{2318} while they speak") && !Briefing.session("Claude", key: "x").contains("They say \"Claude\", wait") && Briefing.session("Claude").contains("- They say \"Claude\", wait for a sound"))
 
-check("the limit of the plan is said plainly", Transcript.limit("You've hit your 5-hour limit \u{B7} resets 12am (Europe/Paris)") == "Your Claude plan has reached its limit. It goes on at 12am")
-check("also without a time, and nothing else is one", Transcript.limit("You've hit your weekly limit") == "Your Claude plan has reached its limit." && Transcript.limit("API Error: 500") == nil)
+check("the limit of the plan is said plainly", Transcript.limit("You've hit your 5-hour limit \u{B7} resets 12am (Europe/Paris)") == "Your Claude plan is used up. It works again at 12am." && Transcript.limit("Call ended. Usage limit reached. Resets 1:50pm.") == "Your Claude plan is used up. It works again at 1:50pm.")
+check("also without a time, and nothing else is one", Transcript.limit("You've hit your weekly limit \u{B7} resets Dec 29 at 11am (Europe/Paris)") == "Your Claude plan is used up. It works again on Dec 29 at 11am." && Transcript.limit("You've hit your weekly limit") == "Your Claude plan is used up for now." && Transcript.limit("Usage limit reset \u{B7} Continuing automatically") == nil && Transcript.limit("API Error: 500") == nil)
 
 let bar = String(repeating: "\u{2500}", count: 60)
 func screen(_ lines: String...) -> [String] { ["\u{23FA} text of Claude", bar] + lines + ["  enter to confirm \u{B7} esc to cancel", "", ""] }
@@ -430,6 +445,64 @@ check("other lists stay for a click", ScreenQuestion(screen("  Trust this folder
 check("what Claude writes is not a question", ScreenQuestion(["Claude wants to use these apps", "\u{25C9} TextEdit", "Allow for this session", "\u{276F} "]) == nil)
 
 check("soft at night, but not while somebody is there", Chime.isNight(hour: 3, idle: 900) && Chime.isNight(hour: 23, idle: 900) && !Chime.isNight(hour: 3, idle: 60) && !Chime.isNight(hour: 14, idle: 9_000))
+
+check("a hook of only quotes does no harm", Notifiers.changed("{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"\\\"\\\"\"}]}]}}", quiet: true) != nil)
+
+// Every language: what people say every day, politely and in short, and the traps. Style of voice/tests/main.swift.
+
+struct Said { let yes: [String], no: [String], neither: [String], dismiss: [String], stop: [String], toClaude: [String] }
+let said: [String: Said] = [
+    "en": Said(yes: ["Yes.", "Yeah, go ahead.", "No problem.", "Yes, no problem.", "Go for it.", "Please do.", "Yes, you can go ahead, thanks.", "That\u{2019}s fine.", "Sure thing."],
+               no: ["No.", "No thanks.", "Yeah, no.", "No, no problem.", "Don\u{2019}t.", "Yes, wait."],
+               neither: ["Okay, let me think.", "Is that okay?", "Thanks.", "So what are we having for dinner tonight"],
+               dismiss: ["Never mind.", "Thanks, that\u{2019}s all.", "Be quiet, please."], stop: ["Stop.", "Cancel, stop.", "Stop it, please."], toClaude: ["Stop the music.", "No problem.", "Thanks."]),
+    "fr": Said(yes: ["Oui.", "Mais oui.", "Oui, vas-y.", "Allez, vas-y.", "Vas-y, fais-le.", "Allez-y, je vous en prie.", "Tu peux y aller.", "Oui, tu peux y aller, s\u{2019}il te plaît, merci.", "Pas de problème.", "Oui, pas de souci.", "Bien sûr.", "Ça me va.", "Je t\u{2019}autorise.", "C\u{2019}est bon.", "Oui, c\u{2019}est bon, merci.", "Ouais ouais", "Yes, please."],
+               no: ["Non.", "Non merci.", "Oui, enfin non.", "Non merci, pas maintenant, s\u{2019}il te plaît.", "Surtout pas.", "Hors de question.", "Laissez tomber.", "Plus tard.", "Bien sûr que non.", "Oui et non.", "Ok, attends.", "Non, pas de problème.", "Ça ira, merci."],
+               neither: ["C\u{2019}est bon, merci.", "Merci.", "Ça marche ?", "Oui mais demain.", "Si.", "Si tu veux.", "Ça va.", "On mange quoi ce soir, tu as une idée"],
+               dismiss: ["Laisse tomber.", "Laissez tomber, s\u{2019}il vous plaît.", "Tais-toi.", "Taisez-vous.", "C\u{2019}est tout, merci.", "Annule, s\u{2019}il vous plaît.", "Oublie ça.", "Non, laisse.", "Je ne te parlais pas.", "Never mind"],
+               stop: ["Arrête.", "Arrêtez tout.", "Arrête, s\u{2019}il te plaît.", "Stop."], toClaude: ["Arrête la musique.", "C\u{2019}est bon.", "Annule mon rendez-vous.", "Merci."]),
+]
+for (code, name, _, words) in Words.all {
+    Words.now = words
+    let one = said[code]!
+    for text in one.yes { check("\(name), a yes: \(text)", Listener.meaning(of: text) == true) }
+    for text in one.no { check("\(name), a no: \(text)", Listener.meaning(of: text) == false) }
+    for text in one.neither { check("\(name), neither: \(text)", Listener.meaning(of: text) == nil) }
+    for text in one.dismiss { check("\(name), dismiss: \(text)", Command(text) == .dismiss) }
+    for text in one.stop { check("\(name), stop: \(text)", Command(text) == .stop) }
+    for text in one.toClaude { check("\(name), for Claude: \(text)", Command(text) == nil) }
+    // What holds for every list, also for the next one
+    func plain(_ all: Set<String>) -> Set<String> { Set(all.map(Words.plain)) }
+    let (yes, no, dismiss, stop) = (plain(words.yes), plain(words.no), plain(words.dismiss), plain(words.stop))
+    check("\(name): nothing is a yes and a no: \(yes.intersection(no))", yes.isDisjoint(with: no))
+    check("\(name): a yes never ends anything: \(yes.intersection(dismiss.union(stop)))", yes.isDisjoint(with: dismiss.union(stop)))
+    check("\(name): dismiss or stop, not both: \(dismiss.intersection(stop))", dismiss.isDisjoint(with: stop))
+    check("\(name): no phrase is too long to be found", yes.union(no).union(plain(words.polite)).allSatisfy { $0.split(separator: " ").count <= 6 })
+    check("\(name): each yes is one: \(yes.filter { Listener.meaning(of: $0) != true && !plain(words.unclear).contains($0) })", yes.allSatisfy { Listener.meaning(of: $0) == true || plain(words.unclear).contains($0) })
+    check("\(name): each no is one", no.allSatisfy { Listener.meaning(of: $0) == false })
+    check("\(name): each dismiss and stop is one: \(dismiss.filter { Command($0) != .dismiss }) \(stop.filter { Command($0) != .stop })", dismiss.allSatisfy { Command($0) == .dismiss } && stop.allSatisfy { Command($0) == .stop })
+    // Whatever stands next to it, a no makes it a no
+    let bad = yes.filter { one in Listener.meaning(of: "\(one), \(words.expected[1])") != false }
+    check("\(name): a yes and then a no is a no: \(bad)", bad.isEmpty)
+}
+Words.now = .english
+Words.now = .english
+
+check("a no with more to it", Words.now.saysMore("No, use the other app") && !Words.now.saysMore("No, thanks") && Words.now.saysMore("Stop asking me for permission"))
+check("your own words are no yes", ["Allow it all and stop asking me", "Only the first one", "Yes, but not that one"].allSatisfy { Listener.meaning(of: $0) != true })
+
+check("the list about an empty plan is not for you", Session.isAboutPlan(["What do you want to do?", "\u{276F} 1. Stop and wait for limit to reset", "2. Upgrade your plan", "enter to confirm \u{B7} esc to cancel"]))
+check("another list is", !Session.isAboutPlan(["Which one?", "\u{276F} 1. Blue", "enter to confirm"]))
+
+check("known ways are told", Briefing.session(ways: ["Notes": "menu File > New Note"]).contains("  - Notes: menu File > New Note") && !Briefing.session().contains("Ways that worked"))
+check("a way needs an app and steps", Ways.learn("Notes") != nil && Ways.learn("Notes: ") != nil && Ways.learn("Notes: " + String(repeating: "x", count: 500)) != nil)
+
+check("with Never, commands come first", Briefing.session(asksNever: true).contains("never to be asked") && !Briefing.session().contains("never to be asked"))
+
+check("from the installer it moves", Moving.isOnlyVisiting("/Volumes/Hey Claude/Hey Claude.app") && Moving.isOnlyVisiting("/private/var/folders/x/AppTranslocation/1/d/Hey Claude.app"))
+check("elsewhere it stays", !Moving.isOnlyVisiting("/Applications/Hey Claude.app") && !Moving.isOnlyVisiting("/Users/me/build/Hey Claude.app"))
+
+check("what is only to be said is no work", Relay.isToSay(Relay.say("x")) && Relay.isToSay(Relay.result("x")) && Relay.isToSay(Relay.question("x")) && !Relay.isToSay("\(Relay.mark), which I did not type: my Mac is unlocked now."))
 
 print(failures == 0 ? "All good" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)
