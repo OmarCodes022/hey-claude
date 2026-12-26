@@ -10,7 +10,8 @@ final class Model: ObservableObject {
     var settings: Settings { app.settings }
 
     @Published var page = 0
-    @Published var step = 0
+    @Published var step = 0 { didSet { if step != oldValue, step > 0, !settings.isSetUp { settings.set("set_up", false); settings.set("setup_step", step) } } }
+    @Published var hasGiven = false  // pressed the button for access to the Mac
     @Published var level = 0.0  // of the microphone
     @Published var score = 0.0  // how much the last sound was like the name
     @Published var waitsFor: HotKeys.Key?  // a new shortcut
@@ -22,10 +23,9 @@ final class Model: ObservableObject {
     @Published var isStarting = false
     @Published var hasAskedForSound = false
     @Published var learning = Learning.off
-    lazy var others = Notifiers.count()
     @Published var words: [[Float]] = []  // the recordings, only here
     @Published var learnHint = ""
-    var learnRun = 0, heardWordAt = 0.0
+    var learnRun = 0, heardWordAt = 0.0, refusals = 0
     @Published var learnsLong = false  // "Hey Claude", and not "Claude"
     var learnsName: String { learnsLong ? "Hey Claude" : "Claude" }
     @Published var tried = 0  // heard its name, heard you, answered
@@ -59,7 +59,8 @@ final class Model: ObservableObject {
         app.useSettings()
         if key == "tells_updates" { app.checkUpdates() }
         objectWillChange.send()
-        if restart, app.hasBegun { app.session.restart() }
+        guard restart, app.hasBegun else { return }
+        if app.session.state.isWorking || app.job.isOpen { app.restartsSoon = true } else { app.restartsForYou = true; app.session.restart() }  // work goes first
     }
 
     // The line of the name is where the dot is: this is how sure it has to be, on the same scale.
@@ -70,12 +71,9 @@ final class Model: ObservableObject {
         return score >= sure ? easily + (1 - easily) * (score - sure) / max(0.01, 1 - sure) : easily * score / sure
     }
 
-    /// Claude has to know it too, but work that is running goes first.
     func talk(_ mode: String) {
         guard mode != settings.talkMode else { return }
-        let isBusy = app.session.state.isWorking || app.job.isOpen
-        set("talk_mode", mode, restart: !isBusy)
-        if isBusy { app.restartsSoon = true }
+        set("talk_mode", mode, restart: true)
     }
 
     // Microphones. The call uses the one of the Mac, so that is what changes.
@@ -85,7 +83,7 @@ final class Model: ObservableObject {
         return devices.compactMap { device in
             let streams: [AudioStreamID] = OtherApps.list(device, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput)
             let name = OtherApps.text(device, kAudioObjectPropertyName)
-            return streams.isEmpty || name.isEmpty || name.hasPrefix("CADefaultDevice") || name.hasPrefix("Claude Voice") ? nil : (String(device), name.replacingOccurrences(of: " Microphone", with: ""))
+            return streams.isEmpty || name.isEmpty || name.hasPrefix("CADefaultDevice") || name.hasPrefix("Hey Claude") ? nil : (String(device), name.replacingOccurrences(of: " Microphone", with: ""))
         }
     }
     var microphone: String { String(OtherApps.value(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultInputDevice) ?? AudioObjectID(0)) }
@@ -176,6 +174,24 @@ final class Model: ObservableObject {
     /// Another one in tests, because it waits for a click.
     var agreesFull: (Settings) -> Bool { get { agrees ?? Access.agreesFull } set { agrees = newValue } }
 
+    /// An open call only waits for more to do, so it ends for this. Work goes on, and then the list comes as soon as it is done.
+    func openLockedSwitch(since start: Double? = nil) {
+        let session = app.session, state = session.state
+        guard state.isReady, !state.isWorking, state.talk == .off else {
+            if start == nil, state.isWorking { app.tell("It opens as soon as Claude is done", until: { !session.state.isWorking }) }
+            if !state.isWorking, state.talk != .off, !session.hasHungUp { app.act(app.flow.close()); session.hangUp() }
+            let start = start ?? app.now
+            guard app.now - start < 90 else { return app.tell("Claude is still busy. Try again later") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if self?.isOpen == true { self?.openLockedSwitch(since: start) } }
+            return
+        }
+        app.window.showLockedSwitch { [weak self] in
+            guard let self, settings.isLockedAllowed != $0 else { return }
+            settings.isLockedAllowed = $0
+            objectWillChange.send()
+        }
+    }
+
     func work(whileLocked: Bool) {
         if whileLocked { guard Access.agreesLocked() else { return } }
         set("while_locked", whileLocked, restart: true)
@@ -188,6 +204,7 @@ final class Model: ObservableObject {
     }
 
     func startFresh() {
+        guard Access.agreesFresh() else { return }
         if app.hasBegun { app.session.startFresh() } else { settings.session = nil }
         objectWillChange.send()
     }
@@ -212,7 +229,7 @@ final class Model: ObservableObject {
 
     func removeEverything() {
         let alert = NSAlert()
-        (alert.messageText, alert.informativeText) = ("Remove Claude Voice?", "The app, its settings, its log and the sound of your voice go to the Trash. What Claude made for you stays.")
+        (alert.messageText, alert.informativeText) = ("Remove Hey Claude?", "The app, its settings, its log and the sound of your voice go to the Trash. What Claude made for you stays.")
         alert.addButton(withTitle: "Remove")
         alert.addButton(withTitle: "Cancel")
         if alert.runModal() == .alertFirstButtonReturn { Removal.run() }
