@@ -42,6 +42,9 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
 
     /// What other apps play. A name in a video is not a call.
     let playback = Playback()
+    /// Music and videos, to take them out of what it hears. Then your name for it is not buried under them.
+    let music = Playback(of: OtherApps.media, removes: true)
+    private var under: Under
     var onCall: () -> Void = {}
     var onSure: (Float) -> Void = { _ in }  // how sure the checker was that it was the name
     var onRefused: (Float) -> Void = { _ in }  // it sounded like the name, but the checker was only this sure
@@ -57,7 +60,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     } } }
     /// Only on its queue. What was heard before a pause must not wake it after.
     private func forget() {
-        (over, fresh) = (EarOver(), 0)
+        (over, fresh, under) = (EarOver(), 0, Under(ear.checker))
         ear.forget()
         recent = [Float](repeating: 0, count: WakeNet.samples)
         cleaned = [Float](repeating: 0, count: Ear.samples)
@@ -74,20 +77,21 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     private struct Heard { var loudAt = Date.distantPast, isNew = true, isSaying = false }
     private let heard = OSAllocatedUnfairLock(initialState: Heard())
 
-    /// Its name, when nothing has come out of it for three seconds. A room is never perfectly silent.
-    var dead: String? { session != nil && Self.uptime - aliveAt > 3 ? AVCaptureDevice.default(for: .audio)?.localizedName ?? "the microphone" : nil }
+    /// Its name, when nothing has come out of it for six seconds: when a call begins, it can take a while. A room is never perfectly silent.
+    var dead: String? { (session != nil || mayListen && isNeeded && !isPaused) && Self.uptime - aliveAt > 6 ? AVCaptureDevice.default(for: .audio)?.localizedName ?? "the microphone" : nil }
     private var aliveAt = uptime
     private static var uptime: Double { ProcessInfo.processInfo.systemUptime }  // stands still while the Mac sleeps
 
     init(net: URL, checker: URL, isLong: Bool) {
         (self.net, ear, self.isLong) = (Self.load(net), Ear(.load(own: checker)), isLong)
+        under = Under(ear.checker)
         (hasNet, tuned) = (self.net != nil, (self.net?.shape ?? .small).sure)
     }
     /// Another name, or a newer sound of it.
     func use(net: URL, checker: URL, isLong: Bool) {
         let new = Self.load(net), newEar = Ear(.load(own: checker))
         (hasNet, tuned) = (new != nil, (new?.shape ?? .small).sure)
-        queue.async { [self] in (self.net, over, ear, self.isLong) = (new, EarOver(), newEar, isLong) }
+        queue.async { [self] in (self.net, over, ear, under, self.isLong) = (new, EarOver(), newEar, Under(newEar.checker), isLong) }
     }
     private static func load(_ file: URL) -> WakeNet? { (try? Data(contentsOf: file)).flatMap { WakeNet($0) } }
 
@@ -112,12 +116,24 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     private var mayListen = false
     /// Whether its name counts.
     var wakes = true
+    var isNight = false  // and nobody is there
 
     /// Also after another microphone was chosen in the system settings.
-    func check() { if session != nil, AVCaptureDevice.default(for: .audio)?.uniqueID != device { listen() } }
+    /// One that went away or stopped is tried again, more and more seldom.
+    func check() {
+        guard mayListen, isNeeded, !isPaused else { return tries = 0 }
+        let now = AVCaptureDevice.default(for: .audio)?.uniqueID
+        if session != nil, now != device { tries = 0; return listen() }
+        guard session == nil || dead != nil else { return tries = 0 }
+        guard Self.uptime - triedAt > min(60, 5 * pow(2, Double(tries))) else { return }
+        tries += 1
+        if now != nil { listen() }
+    }
+    private var tries = 0, triedAt = 0.0
     private var device: String?
 
     private func listen() {
+        triedAt = Self.uptime
         session?.stopRunning()
         session = nil
         queue.async { [self] in forget() }
@@ -128,7 +144,8 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         output.setSampleBufferDelegate(self, queue: queue)
         new.addInput(input)
         new.addOutput(output)
-        (session, device, aliveAt) = (new, microphone.uniqueID, Self.uptime)
+        (session, device) = (new, microphone.uniqueID)
+        if tries == 0 { aliveAt = Self.uptime }  // else it still counts as silent until there is sound
         queue.async { new.startRunning() }
     }
 
@@ -173,6 +190,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
             cleaned += voice.echo.hear(sound)
             cleaned.removeFirst(max(0, cleaned.count - Ear.samples))
         }
+        under.hear(music.echo.hear(sound))
         fresh += Int(buffer.frameLength)
         recent.removeFirst(max(0, recent.count - WakeNet.samples))
         guard fresh >= Self.step else { return }
@@ -185,18 +203,21 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         if isTalkedOver, let voice, let net, let checker = ear.checker {
             ear.rest()
             let isName = over.isName([ear.sound] + (voice.echo.isReady ? [cleaned] : []), own: voice.latest(Ear.samples), net: net, checker: checker,
-                                     certain: isLong ? Checker.certainLong : net.shape.certainOver)
+                                     certain: isLong ? Checker.certainLongOver : net.shape.certainOver)
             if isName, -calledAt.timeIntervalSinceNow > 1.5 { found() }
             return
         }
         over = EarOver()
         let score = net?.score(recent) ?? 0
-        let shape = net?.shape ?? .small, isName = ear.isName(score, by: shape, sure: sure, certain: Self.sure(easily, tuned: isLong ? Checker.certainLong : shape.certain), isLong: isLong)
+        let shape = net?.shape ?? .small, certain = Self.sure(easily, tuned: isLong ? Checker.certainLong : isNight ? shape.certainAtNight : shape.certain)
+        let isName = ear.isName(score, by: shape, sure: sure, certain: certain, isLong: isLong)
         if let scores { DispatchQueue.main.async { [shown = ear.shown(score)] in scores(shown) } }
         if let refused = ear.refused { DispatchQueue.main.async { [onRefused] in onRefused(refused) } }
         // Every time and not only once: said over other sound, a name is like that sound at first, and then it is not.
-        guard isName, -calledAt.timeIntervalSinceNow > 1.5, !playback.isSource(of: recent) else { return }
-        DispatchQueue.main.async { [onSure, opinion = ear.opinion] in onSure(opinion) }
+        let isRaw = isName && -calledAt.timeIntervalSinceNow > 1.5 && !playback.isSource(of: recent)
+        let isUnder = net.map { under.isName(music, net: $0, sure: sure, certain: isLong ? Self.sure(easily, tuned: Checker.certainLongUnder) : certain, isLong: isLong) } ?? false
+        guard isRaw || isUnder && -calledAt.timeIntervalSinceNow > 1.5 else { return }
+        DispatchQueue.main.async { [onSure, opinion = isRaw ? ear.opinion : under.opinion] in onSure(opinion) }
         found()
     }
 

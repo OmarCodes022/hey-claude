@@ -6,7 +6,8 @@ import Foundation
 /// Measured with its real voice from a speaker, and names down to a sixteenth as loud: one rule for every voice, and no net that is
 /// trained for this by hand. Coughs and sighs stopped it 26 times in 16 minutes before, and 3 times with it.
 struct EarOver {
-    private static let asks: Float = 0.3, looks = 2, late = 20  // looks, 1.6 seconds: a wireless speaker plays that much later at most
+    private static let asks: Float = 0.3, looks = 3  // in a row. With 2, a third more other words stopped it
+    private static let late = 20  // looks, 1.6 seconds: a wireless speaker plays that much later at most
     private static let isItself: Float = 0.9
     private var hits = [0, 0], opinions: [[Float]] = [[], []]
     private var itself: [Float] = []  // how much Claude's own sound was like its name, lately
@@ -17,8 +18,8 @@ struct EarOver {
         var isName = false
         for (at, sound) in heard.enumerated() {
             hits[at] = net.score(Array(sound.suffix(WakeNet.samples))) > Self.asks ? hits[at] + 1 : 0
-            opinions[at] = hits[at] > 0 ? opinions[at].suffix(1) + [checker.score(sound)] : []
-            if hits[at] >= Self.looks, opinions[at].reduce(0, +) / 2 > certain { isName = true }
+            opinions[at] = hits[at] > 0 ? opinions[at].suffix(Self.looks - 1) + [checker.score(sound)] : []
+            if hits[at] >= Self.looks, opinions[at].reduce(0, +) / Float(Self.looks) > certain { isName = true }
         }
         return isName && itself.max()! < Self.isItself
     }

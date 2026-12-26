@@ -5,10 +5,10 @@ import Foundation
 final class EchoRemover {
     private static let late = 450, span = 600  // the most that a speaker can be late, and what is compared to find it, in steps of 0.008 seconds
     private static let ahead = 5, patience = 12  // steps
-    private var filter = EchoFilter()
+    private var filter = EchoFilter(), wide = EchoFilter()  // for what both sides share, and for how they differ
     private let lock = NSLock()
-    private var played: [Float] = [], heard: [Float] = []  // not split yet
-    private var spectra: [Spectrum] = [], first = 0  // of what was played, and the number of the first
+    private var played: [Float] = [], apart: [Float] = [], heard: [Float] = []  // not split yet
+    private var spectra: [Spectrum] = [], sides: [Spectrum] = [], first = 0  // of what was played, and the number of the first
     private var loudPlayed: [SIMD4<Float>] = [], loudHeard: [SIMD4<Float>] = []
     private var waiting: [Spectrum] = []
     private var number = 0  // of the next moment that was heard
@@ -17,6 +17,11 @@ final class EchoRemover {
     private var tail = [Float](repeating: 0, count: Spectrum.size)
     /// It knows how late the speaker is, and works.
     var isReady: Bool { delay != nil }
+    /// It has learned the room too. In the first two seconds it adds more than it takes away.
+    var isSettled: Bool { learned > 250 }
+    private var learned = 0
+    /// What is played cannot be heard right now, because the app keeps it silent. So there is nothing to take out, and nothing to learn.
+    var isResting = false
 
     func reset() {
         lock.lock()
@@ -25,19 +30,21 @@ final class EchoRemover {
     }
 
     private func clear() {
-        filter = EchoFilter()
+        (filter, wide, apart, sides) = (EchoFilter(), EchoFilter(), [], [])
         (played, heard, spectra, first, loudPlayed, loudHeard, waiting, number, given) = ([], [], [], 0, [], [], [], 0, (0, 0))
-        (delay, maybe, tail) = (nil, nil, [Float](repeating: 0, count: Spectrum.size))
+        (delay, maybe, tail, learned) = (nil, nil, [Float](repeating: 0, count: Spectrum.size), 0)
     }
 
-    func play(_ sound: UnsafeBufferPointer<Float>) {
+    /// side: half of the difference between left and right, for speakers that play both. All of it in one go, or never.
+    func play(_ sound: UnsafeBufferPointer<Float>, side: [Float]? = nil) {
         lock.lock()
         defer { lock.unlock() }
         given.played += sound.count
         played += sound
         Self.split(&played) { spectra.append($0); loudPlayed.append($0.loudness) }
+        if let side { apart += side; Self.split(&apart) { sides.append($0) } }
         let old = spectra.count - Self.late - Self.span - 100
-        if old > 200 { spectra.removeFirst(old); loudPlayed.removeFirst(old); first += old }
+        if old > 200 { spectra.removeFirst(old); sides.removeFirst(min(old, sides.count)); loudPlayed.removeFirst(old); first += old }
     }
 
     /// Gives back what is left of it, a few hundredths of a second later.
@@ -54,18 +61,24 @@ final class EchoRemover {
             let wanted = number - (delay ?? 0) + Self.ahead - first
             if wanted >= spectra.count, waiting.count < Self.patience { break }
             waiting.removeFirst()
-            output += clean(next, with: spectra.indices.contains(wanted) ? spectra[wanted] : nil)
+            output += clean(next, with: spectra.indices.contains(wanted) ? spectra[wanted] : nil, side: sides.indices.contains(wanted) ? sides[wanted] : nil)
         }
         return output
     }
 
-    private func clean(_ moment: Spectrum, with played: Spectrum?) -> [Float] {
+    private func clean(_ moment: Spectrum, with played: Spectrum?, side: Spectrum?) -> [Float] {
         var moment = moment
         loudHeard.append(moment.loudness)
         if loudHeard.count >= 2 * Self.span { loudHeard.removeFirst(loudHeard.count - Self.span) }  // not each time, because that copies all of it
         number += 1
-        if number % 125 == 0 { findDelay() }
-        if delay != nil { filter.clean(&moment, played: played) }
+        if !isResting {
+            if number % 125 == 0 { findDelay() }
+            if delay != nil {
+                filter.clean(&moment, played: played)
+                if !sides.isEmpty { wide.clean(&moment, played: side) }
+                learned += 1
+            }
+        }
         let sound = moment.sound()
         for index in 0..<Spectrum.size { tail[index] += sound[index] }
         defer { tail = Array(tail.dropFirst(Spectrum.step)) + [Float](repeating: 0, count: Spectrum.step) }
@@ -86,7 +99,7 @@ final class EchoRemover {
         }
         guard best.1 >= 0, delay.map({ abs($0 - best.1) > 4 }) ?? true else { return maybe = nil }
         guard let maybe, abs(maybe - best.1) <= 2 else { return maybe = best.1 }
-        (delay, self.maybe, filter) = (best.1, nil, EchoFilter())
+        (delay, self.maybe, filter, wide, learned) = (best.1, nil, EchoFilter(), EchoFilter(), 0)
     }
 
     private static func shape(_ loud: ArraySlice<SIMD4<Float>>) -> (values: [SIMD4<Float>], size: Float) {

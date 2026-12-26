@@ -12,7 +12,7 @@ final class Playback {
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var callback: AudioDeviceIOProcID?
-    private var apps: [AudioObjectID] = []
+    private var apps: [AudioObjectID] = [], hasFailed = false, triedAt = Date.distantPast
     private var speaker = ""
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: WakeNet.rate, channels: 1, interleaved: false)!
     private let queue = DispatchQueue(label: "playback")
@@ -36,10 +36,11 @@ final class Playback {
     /// Call this now and then: apps start and stop playing, and the speaker can change.
     func follow() {
         let playing = sources().sorted(), speaker = Speaker.id(Speaker.usual) ?? ""
-        guard playing != apps || speaker != self.speaker else { return }
+        let isLost = hasFailed && -triedAt.timeIntervalSinceNow > 5
+        guard playing != apps || speaker != self.speaker || isLost else { return }
         stop()
-        (apps, self.speaker) = (playing, speaker)
-        if !playing.isEmpty, !speaker.isEmpty, !start() { stop() }
+        (apps, self.speaker, hasFailed, triedAt) = (playing, speaker, false, .now)
+        if !playing.isEmpty, !speaker.isEmpty, !start() { stop(); hasFailed = true }  // tried again a bit later
     }
 
     /// The last part of it, or nothing while it is quiet.
@@ -48,6 +49,14 @@ final class Playback {
         defer { lock.unlock() }
         guard played.count >= count, vDSP.maximumMagnitude(played.suffix(count)) > 0.001 else { return nil }
         return Array(played.suffix(count))
+    }
+
+    /// Whether the name is in what was played in the last seconds. Then it was a song or a video that said it, and not you.
+    func says(_ isName: ([Float]) -> Bool) -> Bool {
+        lock.lock()
+        let sound = played
+        lock.unlock()
+        return stride(from: sound.count, through: Ear.samples, by: -2_560).contains { isName(Array(sound[($0 - Ear.samples)..<$0])) }
     }
 
     /// Something goes on playing, and it was not only a short sound.
@@ -103,7 +112,7 @@ final class Playback {
         description.isPrivate = true
         guard AudioHardwareCreateProcessTap(description, &tap) == noErr else { return false }
         let settings: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Claude Voice listening along",
+            kAudioAggregateDeviceNameKey: "Hey Claude listening along",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: speaker,
             kAudioAggregateDeviceIsPrivateKey: true,
@@ -116,24 +125,31 @@ final class Playback {
         let rate: Float64 = OtherApps.value(device, kAudioDevicePropertyNominalSampleRate) ?? 48_000
         guard let source = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false)
         else { return false }
-        guard let converter = AVAudioConverter(from: source, to: format) else { return false }
+        guard let converter = AVAudioConverter(from: source, to: format), let other = AVAudioConverter(from: source, to: format) else { return false }
         let status = AudioDeviceCreateIOProcIDWithBlock(&callback, device, queue) { [weak self] _, input, _, _, _ in
-            self?.take(input, source, converter)
+            self?.take(input, source, converter, other)
         }
         return status == noErr && AudioDeviceStart(device, callback) == noErr
     }
 
-    private func take(_ input: UnsafePointer<AudioBufferList>, _ source: AVAudioFormat, _ converter: AVAudioConverter) {
+    private func take(_ input: UnsafePointer<AudioBufferList>, _ source: AVAudioFormat, _ converter: AVAudioConverter, _ other: AVAudioConverter) {
         let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
         guard let last = buffers.last, let from = last.mData?.assumingMemoryBound(to: Float.self) else { return }
         let channels = max(1, Int(last.mNumberChannels)), frames = Int(last.mDataByteSize) / 4 / channels
-        guard frames > 0, let mono = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: AVAudioFrameCount(frames)) else { return }
-        mono.frameLength = AVAudioFrameCount(frames)
-        for frame in 0..<frames { mono.floatChannelData![0][frame] = from[frame * channels] }
-        guard let small = Microphone.convert(mono, with: converter, to: format) else { return }
+        /// Both sides together, or half of the difference between them.
+        func mix(_ sign: Float, _ converter: AVAudioConverter) -> AVAudioPCMBuffer? {
+            guard frames > 0, let mono = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: AVAudioFrameCount(frames)) else { return nil }
+            mono.frameLength = AVAudioFrameCount(frames)
+            for frame in 0..<frames {
+                let left = from[frame * channels], right = channels > 1 ? from[frame * channels + 1] : left
+                mono.floatChannelData![0][frame] = (left + sign * right) / 2
+            }
+            return Microphone.convert(mono, with: converter, to: format)
+        }
+        guard let small = mix(1, converter) else { return }
         onSound(small)
         let new = UnsafeBufferPointer(start: small.floatChannelData![0], count: Int(small.frameLength))
-        if removes { echo.play(new) }
+        if removes { echo.play(new, side: mix(-1, other).map { Array(UnsafeBufferPointer(start: $0.floatChannelData![0], count: Int($0.frameLength))) }) }
         lock.lock()
         played += new
         played.removeFirst(max(0, played.count - Int(Self.history * WakeNet.rate)))
