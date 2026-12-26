@@ -4,7 +4,7 @@ import Foundation
 ///
 /// There is one rule: it listens for a few seconds after its name, and after it talked. Any other time you say its name, also
 /// to interrupt it: a cough or a word to somebody else must not stop it, and on many speakers it would hear itself. It never guesses what was a question, or whether you are still there.
-/// Nobody has to hang up. After two quiet minutes the call ends, because an open one costs power.
+/// Nobody has to hang up. After ten quiet minutes the call ends.
 /// Push to talk is the other way: the ears are open for as long as you hold the key, and nothing else opens them.
 struct Flow {
     enum Talk { case off, connecting, listening, thinking, speaking }
@@ -12,9 +12,14 @@ struct Flow {
 
     static let usual = 4.0
     static let patience = 12.0  // seconds for a call to start
-    static let idle = 120.0  // before the call ends by itself
+    /// Before the call ends by itself. A new one takes about 3 seconds, and an open one hardly anything, so it is as
+    /// long as it can be on the charger: Claude Code ends a silent call itself after 10 minutes.
+    static let idle = 590.0, idleOnBattery = 590.0
+    var idle = Flow.idle
     static let longest = 30.0  // of sound without a single pause. Nobody talks like that, so it is noise
-    static let tail = 0.4  // after you let go, so that the last word is not cut
+    /// Seconds after you let go. The call has to hear that you are done: measured, it answers in about 1 second with this, and in 3 to 6
+    /// when it is cut off at the last word.
+    static let tail = 0.8
     static let longestHold = 300.0  // then the key must have got lost
 
     /// Seconds to start talking. With 0 it stops listening as soon as it stops talking, and you always say the name.
@@ -34,6 +39,7 @@ struct Flow {
     /// Held, or let go just now. Then no pause and no silence closes the ears.
     var isByHand: Bool { isHeld || leavesAt != nil }
     private var talk = Talk.off
+    private var isLeaving = false, hasComeBack = false  // the call was taken back while it began; it was already called again once
     private var closesAt: Double?
     private var openedAt = 0.0
     private var pausedAt = 0.0
@@ -48,7 +54,7 @@ struct Flow {
 
     /// You said its name, or pressed the key.
     mutating func called(at now: Double) -> [Action] {
-        leavesAt = nil
+        (leavesAt, hasComeBack) = (nil, false)
         if isOpen, talk == .listening { return openAfterName(at: now) }  // it already listens, so no sound
         var actions: [Action] = []
         if talk == .off, !(isOpen && chimeDue) { actions.append(.startCall) }  // it was not asked to start already
@@ -90,6 +96,7 @@ struct Flow {
     mutating func close() -> [Action] {
         (chimeDue, isCut, closesAt, isHeld, leavesAt) = (false, false, nil, false, nil)
         guard isOpen else { return [] }
+        if talk == .off || talk == .connecting { isLeaving = true }
         isOpen = false
         return [.closeEars]
     }
@@ -107,6 +114,10 @@ struct Flow {
         switch new {
         case .off:
             isDismissed = false
+            if old != .off, isOpen, !hasComeBack, old != .connecting || isLeaving {
+                (hasComeBack, isLeaving, chimeDue, closesAt, openedAt) = (true, false, true, nil, now)
+                return actions + [.startCall]
+            }
             return old == .off ? [] : old == .connecting && isOpen ? close() + [.failed] : close()
         case .connecting: break
         case .thinking:
@@ -116,6 +127,7 @@ struct Flow {
             if isHeld { isCut = true }  // you are not done yet
             if isCut { stayOpen(at: now) } else { actions += close() }
         case .listening:
+            isLeaving = false
             if chimeDue {
                 chimeDue = false
                 actions = [.chime] + openAfterName(at: now)
@@ -133,7 +145,7 @@ struct Flow {
             }
         }
         if isOpen || isBusy || new != .listening || old != .listening { quietSince = now }
-        if now - quietSince > Self.idle { actions.append(.hangUp); quietSince = now }
+        if !isPush, now - quietSince > idle { actions.append(.hangUp); quietSince = now }
         return actions
     }
 
