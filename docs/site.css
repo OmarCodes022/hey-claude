@@ -26,6 +26,8 @@ nav a:hover, footer p a:hover { text-decoration: underline }
 .hero { text-align: center; padding-block: clamp(20px, 4vw, 48px) clamp(28px, 4vw, 48px); display: grid; justify-items: center; gap: 18px }
 .hero p { font-size: clamp(18px, 2vw, 21px); color: var(--ink); max-width: 46ch }
 .hero small { color: var(--ink) }
+picture { display: block }
+header picture { max-width: min(800px, 92vh) }
 header img { box-shadow: 0 30px 80px #14112a99 }
 .get { background: var(--orange); color: #2a120a; font-weight: 750; font-size: 20px; text-decoration: none; padding: 15px 34px; border-radius: 99px; transition: background .15s }
 .get:hover { background: #ffa877 }
