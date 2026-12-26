@@ -43,6 +43,8 @@ extension Controller {
             choice("language", "the one language you both speak, also for yes and no, stop and dismiss", Words.all.map(\.code), restarts: true) { settings.language },
             flip("popup_at_top", "the pop-up is at the top and not at the bottom", { settings.isPopupAtTop }) { settings.set("popup_at_top", $0) },
             choice("popup_screen", "where the pop-up is; mouse is the screen with the mouse", ["mouse"] + NSScreen.screens.map(\.localizedName)) { settings.popupScreen ?? "mouse" },
+            flip("browser", "you can use their browser (Chrome, Arc, Brave, Edge), with the accounts they are signed in to there; needs the Claude extension", { settings.usesBrowser }, restarts: true) { settings.set("browser", $0) },
+            flip("switch_desktops", "a setting of macOS: opening an app goes to the desktop where its window is; without it you cannot reach an app behind one in full screen", { Reach.switchesDesktops }) { Reach.switchesDesktops = $0 },
             flip("live_words", "shows the words while Claude talks", { settings.hasLiveWords }) { settings.set("live_words", $0) },
             flip("tells_updates", "asks GitHub once a day for a new version", { settings.tellsUpdates }) { [weak self] in settings.set("tells_updates", $0); self?.checkUpdates() },
             flip("quiet_others", "hooks of other tools that ping when Claude Code is done stay quiet in this app; elsewhere they go on", { settings.quietsOthers }, restarts: true) { settings.set("quiet_others", $0) },
@@ -62,7 +64,7 @@ extension Controller {
                 settings.set("permissions", new)
                 return nil
             }, restarts: true, warning: { value in
-                if value == "never" { return Step(title: "get full access and never ask you again. That can be dangerous, and is your responsibility", detail: "I can then change and delete files, run commands, and send things in your name. Claude Code warns that this is meant for a Mac that can easily be restored, and that you take all responsibility. Your yes is also the answer to that warning") }
+                if value == "never" { return Step(title: "get full access and never ask you again. That can be dangerous, and is your responsibility", detail: "I can then delete files, run commands and send things in your name. Claude Code advises it only for a Mac that can easily be restored. Your yes counts for its own warning too") }
                 return value == "auto" && settings.permissions == "manual" ? Step(title: "decide myself what to ask you", detail: "Until now you are asked before every change") : nil
             }))
         all.append(Option(name: "while_locked", about: "also works while the Mac is locked", values: "on, off", now: { Option.text(settings.whileLocked) },
@@ -81,6 +83,7 @@ extension Controller {
             settings.set("apps", names)
             return nil
         }, restarts: true))
+        all.append(Option(name: "way", about: "the quickest steps that worked in an app, so that you know them from the start", values: "\'App: steps\' in single quotes, or \'App: forget\'", now: { Ways.all.isEmpty ? "none" : "known for \(Ways.all.keys.sorted().joined(separator: ", "))" }, change: { Ways.learn($0) }))
         for key in HotKeys.Key.allCases {
             all.append(Option(name: "shortcut_\(key.name)", about: "the keys for \(key.name)", values: "like \(key.usual), double command for two taps, or off", now: { [weak self] in self?.keys.shortcuts[key] == nil ? "off" : settings.shortcuts[key.name].flatMap { Shortcut($0) == nil ? nil : $0 } ?? key.usual }, change: { [weak self] text in
                 if text == "off", key == .talk, settings.isPushToTalk { return "a key, because push to talk needs one" }
@@ -115,14 +118,17 @@ extension Controller {
             self?.startsFresh = true
             return nil
         }, restarts: true))
-        all.append(Option(name: "open", about: "opens a window: the settings, or the one where it learns the voice", values: "settings, learn_voice, learn_hey_claude", now: { "" }, change: { [weak self] in
+        all.append(Option(name: "open", about: "opens a window: the settings, where it learns the voice, what macOS allows it, the setup once more, or your own hidden screen", values: "settings, learn_voice, learn_hey_claude, mac_permissions, setup, claude_screen", now: { "" }, change: { [weak self] in
             switch $0 {
             case "settings": self?.appWindow.showSettings()
+            case "mac_permissions": self?.appWindow.showMacAccess()
+            case "setup": self?.appWindow.showSetup(at: 1)
+            case "claude_screen": self?.window.show()
             case "learn_voice": self?.appWindow.showLearning()
             case "learn_hey_claude":
                 guard self?.microphone.hasNet == true else { return "learn_voice first, because it needs that" }
                 self?.appWindow.showLearning(long: true)
-            default: return "one of: settings, learn_voice, learn_hey_claude"
+            default: return "one of: settings, learn_voice, learn_hey_claude, mac_permissions, setup, claude_screen"
             }
             return nil
         }))
