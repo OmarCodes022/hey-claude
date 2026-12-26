@@ -20,7 +20,7 @@ enum SystemQuestion {
     /// In words to say. macOS writes down what it asks, but only an administrator may read that.
     /// Nothing for a question about another app: whoever uses that sits in front of it.
     static func words() async -> String? {
-        let written = await Checks.shell(#"/usr/bin/log show --last 15s --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"'"#, seconds: 5)
+        let written = await Checks.shell(#"/usr/bin/log show --last 15s --style compact --predicate 'process == "tccd" AND (eventMessage CONTAINS "AUTHREQ_PROMPTING" OR eventMessage CONTAINS "Prompting for access to indirect object")'"#, seconds: 5)
         let (what, app) = read(written)
         if what != nil, app != "Hey Claude" { return nil }
         let question = what.map { "macOS asks if \(app ?? "an app") may \($0)." } ?? "macOS asks something."
@@ -29,7 +29,11 @@ enum SystemQuestion {
 
     /// The newest question in it.
     static func read(_ written: String) -> (what: String?, app: String?) {
-        guard let line = written.split(separator: "\n").last(where: { $0.contains("AUTHREQ_PROMPTING") }) else { return (nil, nil) }
+        let other = "Prompting for access to indirect object "  // one app that wants to control another
+        guard let line = written.split(separator: "\n").last(where: { $0.contains("AUTHREQ_PROMPTING") || $0.contains(other) }) else { return (nil, nil) }
+        if let at = line.range(of: other), let by = line.range(of: " by ", options: .backwards), at.upperBound < by.lowerBound {
+            return ("control \(line[at.upperBound..<by.lowerBound])", line[by.upperBound...].trimmingCharacters(in: .whitespaces))
+        }
         func after(_ mark: String, until end: Character) -> String? {
             line.range(of: mark).map { String(line[$0.upperBound...].prefix { $0 != end }) }
         }
