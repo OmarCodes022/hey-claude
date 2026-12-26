@@ -84,13 +84,9 @@ cd hey-claude
 
 Both end in the same setup. [Updating and removing](docs/guide.md#updating) are in the guide.
 
-## Before you let it work
+## You decide
 
-> [!IMPORTANT]
-> With **"Give access"**, Claude does not ask before it does something. It changes and deletes files, runs commands and sends messages right away.
-> Claude Code advises that only for a Mac you can easily restore, so have a backup.
-
-- With **"Not now"** it asks before risky things, and you say yes or no. You can [change that](docs/guide.md#how-much-it-asks) at any time.
+- **How much it asks** is your choice in the setup: with "Give access" it just works, with "Not now" it asks before risky things. You can [change that](docs/guide.md#how-much-it-asks) at any time.
 - **It listens to anybody it hears,** not only to you. Also [while your Mac is locked](docs/guide.md#while-the-mac-is-locked), once you have turned that on in Claude Code.
 - **Listening for its name stays on your Mac.** What you say after it goes to Anthropic, through your own Claude Code. The app has no server, and we get nothing.
   [What leaves your Mac](docs/how-it-works.md#what-leaves-your-mac)
