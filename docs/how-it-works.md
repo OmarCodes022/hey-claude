@@ -100,7 +100,7 @@ With "Never", Claude gets a tool of the app, `act` (`voice/hands`). It uses the 
 - **It types only into a field that it has found by name**, and looks at the focus before every few letters. When something does not fit, it stops and says where.
 - **It sends a message only when the open chat has exactly that name at its top**, right over the field. The same name in the list of chats is no proof.
 - **It sees the whole screen** as text, in about a quarter of a second: the windows of all apps, what can be used in them, what is written, and where. Only a game or a drawing needs a picture.
-- **It can read everything, but it never presses** the buttons of a permission, nor anything in the System Settings and Claude's own apps. Those are yours. It reads no hidden passwords and types none.
+- **It can read everything, but it never presses** the buttons of a permission, nor anything in Claude's own apps. In the System Settings it only uses pages that give nobody more access, like Sound or Wallpaper. The rest is yours. It reads no hidden passwords and types none.
 - **Sending, buying and deleting** need a step that says so. But that is Claude's word, not yours: with "Never", nobody asks you.
 - Apps that show nothing to screen readers, like games, do not work with it. Then Claude takes another way.
 
