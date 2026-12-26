@@ -156,10 +156,11 @@ extension Controller {
         Chime.play()
     }
 
-    /// macOS asks something itself. It is shown, with a sound, and once more when it stays open. It is not typed into the chat: that
-    /// would cut what Claude is doing in two, and his voice then talks about "the chat". Only the screen can answer it anyway.
+    /// macOS asks something itself. It is shown and said at once, with a sound once more when it stays open. The Mac's voice says it: Claude
+    /// waits for the answer without knowing of it, and a note in the chat would cut what it is doing in two.
     func checkSystemQuestion() {
-        guard settings.isSetUp, !appWindow.model.isOpen, SystemQuestion.isOpen() else {  // in the setup and the settings you are looking at it
+        let isLooking = appWindow.model.isOpen && !session.state.isWorking  // in the settings you press what makes it ask
+        guard settings.isSetUp, !isLooking, SystemQuestion.isOpen() else {
             if let systemNote, note == systemNote { note = nil }
             return (systemAsks, systemNote, remindsAt) = (false, nil, nil)
         }
@@ -169,7 +170,7 @@ extension Controller {
                 guard let words = await SystemQuestion.words(), systemAsks else { return }
                 tell(words)
                 (systemNote, remindsAt) = (words, now + 15)
-                Chime.play()
+                if session.state.isWorking, session.state.talk != .speaking { macSays(words) } else { Chime.play() }
             }
         }
         if let remindsAt, now > remindsAt, session.state.talk != .speaking, !microphone.isTalking {
