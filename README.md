@@ -1,74 +1,74 @@
-# Claude Voice
+<img src="docs/images/icon.png" width="112" alt="The logo: an armchair with a voice in its back">
 
-Talk to Claude on your Mac, hands-free. Say its name, wait for the sound, and ask.
+# Hey Claude
+
+**Just talk.** Your Mac, hands-free: say "Claude", ask out loud, and Claude does it in your apps, files and browser.
+
+![You ask from an armchair, and the computer across the room does it](docs/images/first-page.png)
+
+It is Claude Code with ears and a voice. The app is called Hey Claude, and you call it with **"Claude"**. If you like, it only answers
+to "Hey Claude" instead.
+
+## The first minute
+
+1. Say **"Claude"**, and wait for the sound.
+2. Ask. An orange edge means that it hears you.
+3. Do something else while it works. It speaks up when it is done.
+4. Say more within 4 seconds after its answer, or don't.
 
 ![A request, from its name to the answer](docs/images/a-request.png)
 
-It can do what Claude Code can do on your Mac, by voice:
-
-| Say "Claude", and then | |
+| Say | It uses |
 |---|---|
-| "What's on my calendar today?" | with the accounts you connected to Claude |
-| "Open Slack" | and other apps |
-| "What does the weather look like this weekend?" | from the web |
-| "Tell Sam I'm ten minutes late" | in your messages |
-| "Fix the failing test in my website project" | code, files and commands |
+| "What's on my calendar today?" | the accounts you connected to Claude |
+| "Tell Sam I'm ten minutes late" | your messages |
+| "What will the weather be like this weekend?" | the web |
+| "Put today's photos in a folder called Beach" | your files |
+| "Fix the failing test in my website" | code and commands |
 
-You can go on with something else while it works. It speaks up when it is done.
+**To interrupt it, say its name.** A cough or a friend does not. **"Dismiss"** makes it quiet, and the work goes on. **"Stop"** ends everything.
 
-## How it behaves
+## How much it may do
 
-- **One rule:** it listens for 4 seconds after its name, and after its answer. An orange edge means it hears you.
-- **To interrupt it, say its name.** Nothing else stops it, so a cough or a friend does not.
-- **Dismiss** makes it quiet, and the work goes on. **Stop** ends everything. By voice, with a key, or with a click.
-- **When it needs a permission, it asks.** Say yes or no.
+Read this before you install it. The setup asks you to give Claude access to your Mac.
 
-![More of what you can see](docs/images/more.png)
+- **If you give it, Claude does not ask before it does something.** It changes and deletes files, runs commands and sends messages right away.
+  Claude Code advises that only for a Mac you can easily restore, so have a backup.
+- **If you choose "Not now", it asks you before risky things,** and you say yes or no.
+- **It listens to anybody it hears,** not only to you. Also while your Mac is locked, once Claude Code's own switch for that is on.
 
-[The guide](docs/guide.md) has all of it, with the settings and shortcuts.
+You can change all of it at any time: [how much it asks](docs/guide.md#how-much-it-asks) and [the locked Mac](docs/guide.md#while-the-mac-is-locked).
+
+Listening for its name stays on your Mac. What you say after the sound goes to Anthropic, as in any voice call with Claude. More in
+[what leaves your Mac](docs/how-it-works.md#what-leaves-your-mac).
 
 ## What you need
 
 - A Mac with an Apple chip and macOS 26 or newer
-- [Claude Code](https://code.claude.com), signed in with a Claude plan, and with its voice call. That is new, and may change with any update. Type `/voice call` in Claude Code to see if you have it
+- [Claude Code](https://code.claude.com), signed in with a Claude plan. An API key is not enough
+- A version of Claude Code with the voice call. Type `/voice call` in it to see if you have it. It is new, and an update can change it
 - Apple's command line tools: `xcode-select --install`
-
-Not sure? `./install.sh --check` looks at all of it and changes nothing.
 
 ## Install
 
+Open the app **Terminal** and paste these lines, one after another:
+
 ```bash
-git clone https://github.com/OmarCodes022/claude-voice.git
-cd claude-voice
+git clone https://github.com/OmarCodes022/hey-claude.git
+cd hey-claude
 ./install.sh
 ```
 
-It checks your Mac first and tells you what is missing. Then it builds the app, puts it into Applications and opens the setup: it
-checks Claude Code, learns your voice, and lets you try it. Three questions come up that only you can answer:
+It looks at your Mac first and says what is missing. Then it builds the app, puts it into Applications and opens the setup.
+`./install.sh --check` only looks, and changes nothing.
 
-1. **Microphone:** to hear its name, and you
-2. **Sound of other apps:** so that a video cannot call it, and to show what Claude says
-3. **Trust the folder** `Claude Voice` in your home folder, where Claude works
-
-To update, run `git pull && ./install.sh`. To remove it, run `./install.sh --remove`. It asks before it removes
-your settings and your voice. The folder `Claude Voice` and the chats of Claude Code stay.
-
-Two things change on your Mac besides the app: it makes a signing certificate in your keychain, so that macOS remembers what you allowed.
-And if you have hooks that ping when Claude Code is done, they stay quiet in this app. You can turn that off, and removing it undoes it.
-
-In the setup you say "Claude" ten times, and it learns your voice on your Mac. "Hey Claude" can be learned in the settings.
-
-## Privacy
-
-- Listening for its name, your yes or no, and the live words on the screen all stay on your Mac.
-- What you say after the sound goes to Anthropic, as in any voice call with Claude. Only while the edge is orange. So does what Claude
-  reads and does for you, as in any session of Claude Code.
-- A log of what was said and done stays on your Mac, in `~/Library/Application Support/Claude Voice/log.txt`.
+[Updating](docs/guide.md#updating), also from the time when the app was called Claude Voice, and [removing](docs/guide.md#removing) are in the guide.
 
 ## More
 
-- [The guide](docs/guide.md): everything it does, settings and shortcuts
-- [How it works](docs/how-it-works.md): the parts, with pictures
-- [Working on it](voice/README.md): build, test, and what each file does
+- [Guide](docs/guide.md): everything you can do with it, every setting, and what to do when something does not work
+- [How it works](docs/how-it-works.md): the way of a request, how it hears its name, privacy, and limits
+- [Working on it](voice/README.md): the code, building and testing
+- [Changelog](CHANGELOG.md): what changed, with measurements
 
-Claude Voice is an independent project. It is not made or endorsed by Anthropic.
+Hey Claude is an independent project. It is not made or endorsed by Anthropic.
