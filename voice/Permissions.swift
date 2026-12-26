@@ -22,9 +22,11 @@ final class Permissions {
     var onChange: () -> Void = {}
 
     /// Has Claude Code ask us first. If nobody answers, it asks on its own screen.
-    nonisolated static func hook(whileLocked: Bool, language: String = "en") -> String {
+    nonisolated static func hook(whileLocked: Bool, language: String = "en", barred: String? = nil) -> String {
         let command: [String: Any] = ["type": "command", "command": "'\(Bundle.main.executablePath!)' --hook", "timeout": 3_600]
-        var settings: [String: Any] = ["hooks": ["PermissionRequest": [["matcher": "*", "hooks": [command]] as [String: Any]]],
+        var hooks = ["PermissionRequest": [["matcher": "*", "hooks": [command]] as [String: Any]]]
+        if let barred { hooks["PreToolUse"] = [["matcher": "Bash", "hooks": [["type": "command", "command": barred, "timeout": 5] as [String: Any]]]] }
+        var settings: [String: Any] = ["hooks": hooks,
                                        "remoteControlAtStartup": false]  // or it shows up as one more session in the Claude app
         settings["language"] = Words.name(language).lowercased()
         settings["promptSuggestionEnabled"] = false  // a request after each answer, for a suggestion that nobody sees here
