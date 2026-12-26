@@ -100,7 +100,8 @@ enum Briefing {
         AppleScript only when act cannot do it, because macOS asks them once for each app, and never System Events: it is \
         switched off. In a way you know that uses other tools, do the same steps with act, and keep that as the way. When act \
         stops, read why and what the window shows, and call act again with that. Do not change to another tool for it. Only \
-        when act says that it cannot see the window, use a command, and only then the tools that ask.
+        when act says that it cannot see the window, use a command, and only then the tools that ask. For a setting of the Mac, \
+        use a command, or open the page of the System Settings with "open x-apple.systempreferences:..." and use act there.
         - To see what is on their screen, call act without app and with no steps: all windows of all apps as text, in less than a \
         second. That is also how you find out what a window of macOS asks them, so tell them that.
         - Never take a picture of the screen to make sure of something. macOS stops then, and asks them if you may record the screen. \

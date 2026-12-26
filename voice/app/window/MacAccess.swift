@@ -82,6 +82,15 @@ enum MacAccess: String, CaseIterable {
         location = CLLocationManager()
         location?.requestWhenInUseAuthorization()
         bluetooth = CBCentralManager()
+        await takePicture()
+    }
+    /// macOS asks a second question about the screen, on top of the switch, but only once a picture is really taken. So one is taken now, as
+    /// small as it gets and in the way Claude would do it, and thrown away. After some weeks macOS may ask again.
+    @MainActor private static func takePicture() async {
+        guard pretended == nil, CGPreflightScreenCaptureAccess() else { return }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("hey-claude-\(UUID().uuidString).png")
+        _ = await Checks.shell("/usr/sbin/screencapture -x -R0,0,8,8 '\(file.path)'", seconds: 5)
+        try? FileManager.default.removeItem(at: file)
     }
     @MainActor private static var location: CLLocationManager?, bluetooth: CBCentralManager?  // the question only stays while they are there
     static var hasAskedTheRest: Bool {
@@ -121,7 +130,7 @@ struct MacAccessView: View {
                 Card { AccessRows() }
                 Card {
                     let isAsked = state.now.hasAskedTheRest
-                    CheckRow(title: "Contacts, calendar, photos and more", detail: isAsked ? "macOS has asked you for all of them" : "Seven short questions of macOS. Now, instead of in the middle of the work", state: isAsked ? .fine : .waiting, button: isAsked ? "" : "Ask me") {
+                    CheckRow(title: "Contacts, calendar, photos and more", detail: isAsked ? "macOS has asked you for all of them" : "Eight short questions of macOS. Now, instead of in the middle of the work", state: isAsked ? .fine : .waiting, button: isAsked ? "" : "Ask me") {
                         Task { await MacAccess.askTheRest() }
                     }
                 }
