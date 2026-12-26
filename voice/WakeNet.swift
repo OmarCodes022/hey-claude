@@ -12,9 +12,11 @@ struct WakeNet {
         let sure: Float
         /// The same for the checker behind it.
         let certain: Float
+        /// Surer while everybody sleeps: a noise in the room must not wake them.
+        let certainAtNight: Float
         /// And while Claude talks.
         let certainOver: Float
-        static let small = Shape(channels: [1, 24, 32, 48], hidden: 48, sure: 0.75, certain: 0.85, certainOver: 0.85), big = Shape(channels: [1, 32, 64, 96], hidden: 96, sure: 0.9, certain: 0.95, certainOver: 0.97)
+        static let small = Shape(channels: [1, 24, 32, 48], hidden: 48, sure: 0.75, certain: 0.7, certainAtNight: 0.85, certainOver: 0.85), big = Shape(channels: [1, 32, 64, 96], hidden: 96, sure: 0.9, certain: 0.95, certainAtNight: 0.95, certainOver: 0.97)
         /// Sizes of the weights, in the order they are stored.
         var sizes: [Int] {
             var all: [Int] = []
