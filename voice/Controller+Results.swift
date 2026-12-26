@@ -2,12 +2,20 @@ import Foundation
 
 /// What came of the work, and who tells you.
 extension Controller {
-    func wrote(_ text: String) { (report, reportedAt) = (text, now) }
+    func wrote(_ text: String) {
+        guard stoppingSince == nil else { return }  // it was on its way when you stopped it
+        (report, reportedAt) = (text, now)
+    }
 
     func workEnded() {
         hidesWork = false
         permissions.workEnded()
         if noteAtWork { (noteAtWork, report) = (false, ""); return }  // Relay looks after that one
+        if laterSince != nil, laterText == nil {
+            (laterText, laterEndedAt) = ((finished + [report]).filter { !$0.isEmpty }.joined(separator: " "), now)
+            (report, finished) = ("", [])
+            return job.drop()
+        }
         if !report.isEmpty { finished.append(report) }
         if !finished.isEmpty { untold = finished.joined(separator: " "); job.done(at: reportedAt); flow.expectResult() }
         (report, finished) = ("", [])
@@ -24,7 +32,7 @@ extension Controller {
             }
             return untold = ""
         }
-        let isQuiet = state.talk == .listening && !microphone.isTalking && (hasCalledBack || now - reportedAt > (isLate ? 6 : 15) && -callSpokeAt.timeIntervalSinceNow > 6)
+        let isQuiet = state.talk == .listening && !microphone.isTalking && (hasCalledBack || now - reportedAt > (isLate ? 3 : 15) && -callSpokeAt.timeIntervalSinceNow > 6)
         guard state.talk == .off || isQuiet else { return }
         hasCalledBack = false
         (note, popup.hasMore) = (untold, true)
@@ -55,6 +63,11 @@ extension Controller {
         }
         if relay.sentAt != nil {
             if state.talk == .off { relayed!.lost() }
+            if relayed!.isHopeless {  // something keeps ending the call, so it is only shown
+                log("not told, only shown")
+                relayed = nil
+                tell(relay.words, hasMore: true)
+            }
             return
         }
         guard !isTaken else { return relayed!.wait(at: now) }  // your turn, or another question, comes first
@@ -67,6 +80,24 @@ extension Controller {
             relayed!.sent(at: now)
             session.note(relay.note)
         }
+    }
+
+    /// Your plan has nothing left. Whoever waits for something hears it, once and as a whole sentence. Gives back whether somebody did.
+    func reachedLimit(_ words: String) -> Bool {
+        let isWaiting = job.isOpen, isNew = now - saidLimitAt > 8
+        (report, finished) = ("", [])  // what it wrote so far is no result
+        if isNew, isWaiting || now - calledAt < 45 { sayLimit(words) } else if isNew { log("the plan is used up, but nobody waits") }  // you hear it when you ask for something
+        return isWaiting
+    }
+
+    /// Claude's own voice cannot say it, so this is what the Mac's voice is for.
+    func sayLimit(_ words: String) {
+        saidLimitAt = now
+        act(flow.close())
+        session.hangUp()
+        let end = now + 12
+        tell(words, until: { [weak self] in self.map { $0.now > end } ?? true })
+        macSays(words)
     }
 
     /// You do not want to hear it, or it is over.
