@@ -8,13 +8,9 @@ enum Command: Equatable {
     /// "Cancel, stop." is both, and then the stronger one counts.
     init?(_ text: String) {
         var found: [Command] = []
-        for part in (Sounds.command(in: text) ?? text).lowercased().split(whereSeparator: { ".,!?;".contains($0) }) {
-            let words = part.filter { $0.isLetter || $0 == " " }.split(separator: " ").map(String.init)
-            let short = words.filter { !Words.now.fillers.contains($0) }.joined(separator: " "), whole = words.joined(separator: " ")
-            if short.isEmpty { continue }
-            if Words.now.stop.contains(short) || Words.now.stop.contains(whole) { found.append(.stop) }
-            else if Words.now.dismiss.contains(short) || Words.now.dismiss.contains(whole) { found.append(.dismiss) }
-            else { return nil }
+        for part in (Sounds.command(in: text) ?? text).split(whereSeparator: { ".,!?;".contains($0) }) {
+            guard let one = Words.now.command(in: String(part)) else { return nil }
+            if let one { found.append(one) }
         }
         guard !found.isEmpty else { return nil }
         self = found.contains(.stop) ? .stop : .dismiss
