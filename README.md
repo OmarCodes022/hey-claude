@@ -1,57 +1,80 @@
-<img src="docs/images/icon.png" width="112" alt="The logo: an armchair with a voice in its back">
+<div align="center">
+  <img src="docs/images/icon.png" width="136" alt="The logo: an armchair with a voice in its back">
+  <h1>Hey Claude</h1>
+  <p><strong>Just talk.</strong><br>Your Mac, hands-free. Ask out loud, and Claude does it.</p>
+  <p>
+    <a href="https://github.com/OmarCodes022/hey-claude/releases/latest"><strong>Download for Mac</strong></a> ·
+    <a href="docs/guide.md">Guide</a> ·
+    <a href="docs/how-it-works.md">How it works</a>
+  </p>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/film-still.webp">
+    <img src="docs/images/film.webp" width="830" alt="Somebody asks from an armchair, and the computer across the room does it: photos, the calendar, a message, the downloads">
+  </picture>
+</div>
 
-# Hey Claude
+<br>
 
-**Just talk.** Your Mac, hands-free: say "Claude", ask out loud, and Claude does it in your apps, files and browser.
+Say **"Claude"** from wherever you are, and ask. It works in your apps, your files and your browser, and tells you out loud when it is done.
+It is your own Claude Code, now with ears and a voice.
 
-![You ask from an armchair, and the computer across the room does it](docs/images/first-page.png)
+<div align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/request-still.webp">
+    <img src="docs/images/request.webp" width="680" alt="The pop-up, from the name to the answer">
+  </picture>
+</div>
 
-It is Claude Code with ears and a voice. The app is called Hey Claude, and you call it with **"Claude"**. If you like, it only answers
-to "Hey Claude" instead.
+## What you can ask
 
-## The first minute
-
-1. Say **"Claude"**, and wait for the sound.
-2. Ask. An orange edge means that it hears you.
-3. Do something else while it works. It speaks up when it is done.
-4. Say more within 4 seconds after its answer, or don't.
-
-![A request, from its name to the answer](docs/images/a-request.png)
-
-| Say | It uses |
+| Say "Claude", then | It uses |
 |---|---|
 | "What's on my calendar today?" | the accounts you connected to Claude |
+| "Play some jazz, and turn it down a bit" | your music app |
 | "Tell Sam I'm ten minutes late" | your messages |
-| "What will the weather be like this weekend?" | the web |
 | "Put today's photos in a folder called Beach" | your files |
+| "What will the weather be like this weekend?" | the web. Nothing opens on your screen |
 | "Fix the failing test in my website" | code and commands |
 
-**To interrupt it, say its name.** A cough or a friend does not. **"Dismiss"** makes it quiet, and the work goes on. **"Stop"** ends everything.
+- **It hears you over music,** and it hears you while it talks. Only its name interrupts it, not a cough and not a friend.
+- **It works while you do something else.** Say "dismiss" to make it quiet, and "stop" to end everything.
+- **You can go on talking.** After an answer it listens for 4 more seconds, without its name.
 
-## How much it may do
+## It learns your voice
 
-Read this before you install it. The setup asks you to give Claude access to your Mac.
+<table>
+  <tr>
+    <td width="300" align="center"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/learning-still.webp">
+    <img src="docs/images/learning.webp" width="260" alt="The burst that listens while you say the name">
+  </picture></td>
+    <td>
+      <p><strong>Say "Claude" ten times,</strong> and it knows how you say it. That takes a minute, and the recordings never leave your Mac.</p>
+      <p>Do you talk about Claude a lot? Then let it only answer to <strong>"Hey Claude"</strong>. In a loud place, hold a key and talk instead.</p>
+    </td>
+  </tr>
+</table>
 
-- **If you give it, Claude does not ask before it does something.** It changes and deletes files, runs commands and sends messages right away.
-  Claude Code advises that only for a Mac you can easily restore, so have a backup.
-- **If you choose "Not now", it asks you before risky things,** and you say yes or no.
-- **It listens to anybody it hears,** not only to you. Also while your Mac is locked, once Claude Code's own switch for that is on.
+## A setup of a few minutes
 
-You can change all of it at any time: [how much it asks](docs/guide.md#how-much-it-asks) and [the locked Mac](docs/guide.md#while-the-mac-is-locked).
-
-Listening for its name stays on your Mac. What you say after the sound goes to Anthropic, as in any voice call with Claude. More in
-[what leaves your Mac](docs/how-it-works.md#what-leaves-your-mac).
-
-## What you need
-
-- A Mac with an Apple chip and macOS 26 or newer
-- [Claude Code](https://code.claude.com), signed in with a Claude plan. An API key is not enough
-- A version of Claude Code with the voice call. Type `/voice call` in it to see if you have it. It is new, and an update can change it
-- Apple's command line tools: `xcode-select --install`
+<div align="center">
+  <img src="docs/images/setup.webp" width="410" alt="A page of the setup: three switches, all of them on">
+  <img src="docs/images/settings.webp" width="410" alt="The settings: how you talk, its name, and how long it listens">
+</div>
 
 ## Install
 
-Open the app **Terminal** and paste these lines, one after another:
+You need a Mac with an Apple chip, macOS 26 or newer, and [Claude Code](https://code.claude.com) with its voice call, signed in with a Claude plan.
+An API key is not enough. The setup checks all of it, and says what is missing.
+
+**The quick way**
+
+1. [Download Hey-Claude.dmg](https://github.com/OmarCodes022/hey-claude/releases/latest/download/Hey-Claude.dmg) and open it.
+2. Drag the armchair onto **Applications**.
+3. Open **Hey Claude** there. macOS stops it, because the app was not checked by Apple.
+4. Go to **System Settings, Privacy & Security**, scroll down, and press **Open Anyway**. Only this once.
+
+**Or build it yourself**, if you want to see the code first. Then macOS does not stop it. You need Apple's command line tools (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/OmarCodes022/hey-claude.git
@@ -59,16 +82,21 @@ cd hey-claude
 ./install.sh
 ```
 
-It looks at your Mac first and says what is missing. Then it builds the app, puts it into Applications and opens the setup.
-`./install.sh --check` only looks, and changes nothing.
+Both end in the same setup. [Updating and removing](docs/guide.md#updating) are in the guide.
 
-[Updating](docs/guide.md#updating), also from the time when the app was called Claude Voice, and [removing](docs/guide.md#removing) are in the guide.
+## Before you let it work
+
+> [!IMPORTANT]
+> With **"Give access"**, Claude does not ask before it does something. It changes and deletes files, runs commands and sends messages right away.
+> Claude Code advises that only for a Mac you can easily restore, so have a backup.
+
+- With **"Not now"** it asks before risky things, and you say yes or no. You can [change that](docs/guide.md#how-much-it-asks) at any time.
+- **It listens to anybody it hears,** not only to you. Also [while your Mac is locked](docs/guide.md#while-the-mac-is-locked), once you have turned that on in Claude Code.
+- **Listening for its name stays on your Mac.** What you say after it goes to Anthropic, through your own Claude Code. The app has no server, and we get nothing.
+  [What leaves your Mac](docs/how-it-works.md#what-leaves-your-mac)
 
 ## More
 
-- [Guide](docs/guide.md): everything you can do with it, every setting, and what to do when something does not work
-- [How it works](docs/how-it-works.md): the way of a request, how it hears its name, privacy, and limits
-- [Working on it](voice/README.md): the code, building and testing
-- [Changelog](CHANGELOG.md): what changed, with measurements
+[Guide](docs/guide.md): every feature and every setting · [How it works](docs/how-it-works.md): what happens inside, and its limits · [Working on it](voice/README.md): the code
 
-Hey Claude is an independent project. It is not made or endorsed by Anthropic.
+<sub>Hey Claude is an independent project. It is not made or endorsed by Anthropic.</sub>
