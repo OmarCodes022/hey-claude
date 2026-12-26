@@ -30,7 +30,7 @@ the checker that learned the same voice. Without it, the one for everybody in `l
 
 ## Files
 
-The app is in `app/`, one folder for each part. Its tool for other apps is a small program of its own, in `hands/`, and also a project of its own, Mitten.
+The app is in `app/`, one folder for each part. Its tool for other apps is [Mitten](https://github.com/OmarCodes022/mitten), a project of its own. It lies in `mitten/` as a Git submodule: a fixed version of that repository, which `build.sh` fetches when it is missing.
 
 | Folder in `app/` | What it does | In it |
 |---|---|---|
@@ -48,6 +48,6 @@ The app is in `app/`, one folder for each part. Its tool for other apps is a sma
 
 | Next to it | |
 |---|---|
-| `hands/` | `core/` is the logic and knows no Mac, `mac/` is the real one, `tests/` a pretended one. `hands/test.sh` runs them |
+| `mitten/` | The tool for apps. Change it in its own repository, then raise the version here: `git -C voice/mitten pull origin main`, and commit. Its tests: `mitten/test.sh` |
 | `learning/` | The networks for the name, and the sounds they were trained with |
 | `tests/` | The tests of the app |
