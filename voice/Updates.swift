@@ -5,8 +5,8 @@ import Foundation
 final class Updates {
     static let shared = Updates()
     enum Answer: Equatable { case newest, newer(String), unknown }
-    static let page = URL(string: "https://github.com/OmarCodes022/claude-voice/releases/latest")!
-    private static let source = URL(string: "https://api.github.com/repos/OmarCodes022/claude-voice/releases/latest")!
+    static let page = URL(string: "https://github.com/OmarCodes022/hey-claude/releases/latest")!
+    private static let source = URL(string: "https://api.github.com/repos/OmarCodes022/hey-claude/releases/latest")!
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
     private var timer: Timer?
     private var told = ""
