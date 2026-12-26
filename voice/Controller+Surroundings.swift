@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Other apps, the microphone and the speaker, and what the app has to say itself.
 extension Controller {
@@ -14,6 +14,7 @@ extension Controller {
         if areTalking { talkedTogetherAt = now }
         quieter.isOn = now - talkedTogetherAt < 0.5  // not on and off between two sentences
         quieter.follow()
+        microphone.music.echo.isResting = quieter.isWorking
     }
 
     /// Step aside when a meeting or a recording starts: measured, an open call makes the microphone 24 dB quieter there, even a muted one.
@@ -36,9 +37,17 @@ extension Controller {
         }
     }
 
+    func checkPower() {
+        microphone.isNight = Chime.isNight
+        let isOnBattery = Power.isOnBattery
+        flow.idle = isOnBattery ? Flow.idleOnBattery : Flow.idle
+        Power.allowSleep(isOnBattery && session.state.talk == .off && !session.state.isWorking && !job.isOpen && relayed == nil)
+    }
+
     /// For example with the lid closed, which turns off the Mac's own microphone.
     func checkMicrophone() {
-        let new = microphone.dead.map { "No sound comes from \($0). Is the lid closed, or is it muted?" }
+        let new = (flow.isPush ? nil : microphone.dead).map {  // in push to talk only the call has to hear you
+            "No sound comes from \($0). Is the lid closed, or is it muted?" }
         guard (new == nil) != (deafness == nil) else { return }
         if let new { tell(new) } else { log("it hears again"); if note == deafness { note = nil } }
         deafness = new
@@ -51,6 +60,7 @@ extension Controller {
         log(text)
         (note, popup.hasMore) = (text, hasMore)
         noteEnds = isOver.map { (text, $0) }
+        if NSWorkspace.shared.isVoiceOverEnabled { NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue]) }
     }
 
     func log(_ text: String) { print(Self.clock.string(from: .now), text) }

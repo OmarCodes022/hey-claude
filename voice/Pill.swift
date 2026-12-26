@@ -17,7 +17,7 @@ struct Pill: View {
             content
                 .id(popup.state == .connecting ? .listening : popup.state)  // the dots become the voice
                 .transition(.blurReplace)
-            if !buttons.isEmpty { HStack(spacing: 6) { ForEach(buttons, id: \.self) { PillButton(kind: $0, key: popup.isExpanded ? key(for: $0) : nil, press: popup.press) } } }
+            if !buttons.isEmpty { HStack(spacing: 6) { ForEach(buttons, id: \.self) { PillButton(kind: $0, key: popup.isExpanded ? key(for: $0) : nil, press: popup.press) } }.transition(.opacity.animation(.easeOut(duration: 0.08))) }  // gone before the pill gets smaller
         }
         .padding(.leading, isSmall ? 4 : 12)
         .padding(.trailing, isSmall ? 16 : buttons.isEmpty ? 22 : 12)
@@ -109,7 +109,7 @@ struct Pill: View {
         case .stopped: Label("Stopped", systemImage: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
         default:
             VStack(alignment: .leading, spacing: 3) {
-                if popup.isExpanded, popup.text.count > 900 { ScrollView { words }.defaultScrollAnchor(popup.state == .speaking ? .bottom : .top).frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : popup.state == .asking ? 6 : 3) }
+                if popup.isExpanded, isLong { ScrollView { words }.defaultScrollAnchor(popup.state == .speaking ? .bottom : .top).frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : popup.state == .asking ? 8 : 3) }
                 if popup.state == .speaking { hint }
             }
         }
@@ -117,9 +117,13 @@ struct Pill: View {
 
     private var title: String {
         if popup.state == .connecting { return popup.text.isEmpty ? "Getting ready" : popup.text }
-        if popup.isHeld { return popup.hears ? "Listening. Let go to send" : "Wait for the sound" }
+        if popup.isHeld { return popup.hears ? "Listening. Let go to send" : "Not yet" }
+        if popup.isTaken { return "Got it" }
         return popup.isVoice || popup.hasSpoken ? "I hear you" : age < 2 && !popup.isFollowing ? "Go ahead" : "Listening"
     }
+
+    /// More than the panel is high: many short lines count too.
+    private var isLong: Bool { popup.text.split(separator: "\n", omittingEmptySubsequences: false).reduce(0) { $0 + 1 + $1.count / 45 } > 20 }
 
     private var hint: some View {
         Text(popup.hint).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
@@ -165,7 +169,7 @@ private struct Shimmer: View {
     }
 }
 
-/// The edge of the pill, drawn clockwise from the middle of the top, like the rays of the burst.
+/// The edge of the pill, drawn clockwise from the middle of the top.
 private struct Rim: Shape {
     func path(in rect: CGRect) -> Path {
         let area = rect.insetBy(dx: 1, dy: 1), corner = min(29, area.height / 2)
@@ -198,7 +202,7 @@ private struct PillButton: View {
         SwiftUI.Button { press(kind) } label: {
             HStack(spacing: 5) {
                 Text(kind.rawValue)
-                if let key { Text(key).opacity(0.55) }
+                if let key { Text(key).opacity(0.75) }
             }
             .font(.system(size: 12, weight: .semibold)).fixedSize().foregroundStyle(.white.opacity(0.95))
             .padding(.horizontal, 12).padding(.vertical, 6)

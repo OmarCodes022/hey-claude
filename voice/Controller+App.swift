@@ -7,7 +7,7 @@ extension Controller {
         useTalkMode()
         Chime.level = settings.sound
         microphone.easily = settings.easily
-        (popup.isAtTop, popup.screen, popup.call) = (settings.isPopupAtTop, settings.popupScreen, settings.call)
+        (popup.isAtTop, popup.screen) = (settings.isPopupAtTop, settings.popupScreen)
         if wake != settings.wake {
             if !wake.isEmpty { microphone.use(net: settings.wakeSound, checker: settings.wakeChecker, isLong: settings.isLongName) }
             wake = settings.wake
@@ -33,7 +33,7 @@ extension Controller {
         let problems = keys.use(settings.shortcuts.filter { !(settings.isPushToTalk && $0.key == "talk" && $0.value.lowercased() == "off") })
         popup.hint = settings.howToCall + " to interrupt"
         stayQuick(settings.isPushToTalk || keys.hasDouble)
-        popup.keys = [.dismiss: keys.shortcuts[.dismiss]?.label, .stop: keys.shortcuts[.stop]?.label].compactMapValues { $0 }
+        popup.keys = [.dismiss: keys.shortcuts[.dismiss]?.label, .stop: keys.shortcuts[.stop]?.label, .yes: keys.shortcuts[.yes]?.label, .no: keys.shortcuts[.no]?.label].compactMapValues { $0 }
         menuBar.shortcut = keys.shortcuts[.talk]?.label
         log("shortcuts: " + HotKeys.Key.allCases.map { "\($0.name) \(keys.shortcuts[$0]?.label ?? "off")" }.joined(separator: ", "))
         if !problems.isEmpty { tell(problems.joined(separator: ". ")) } else if note?.hasPrefix("The shortcut") == true { note = nil }
@@ -64,21 +64,34 @@ extension Controller {
 
     /// What writes down speech. It knows one language at a time.
     func startDictations() {
+        dictationRound += 1
         if settings.hasLiveWords { startCaptions() }
-        Task { do { try await listener.start() } catch { log("spoken answers are off: \(error)") } }
-        Task { do { try await overheard.start() } catch { log("own words are off: \(error)") } }
+        keep("spoken answers") { [listener] in try await listener.start() }
+        keep("own words") { [overheard] in try await overheard.start() }
+    }
+
+    /// It runs until macOS ends it. Then it is started again, or a spoken yes would be dead until the app is.
+    private func keep(_ name: String, _ start: @escaping () async throws -> Void) {
+        let round = dictationRound
+        Task { [weak self] in
+            for pause in [2, 5, 15, 60, 300] + Array(repeating: 600.0, count: 1_000) {
+                do { try await start() } catch { self?.log("\(name) are off: \(error)") }
+                try? await Task.sleep(for: .seconds(pause))
+                guard let self, round == dictationRound else { return }  // another language has taken over
+            }
+        }
     }
 
     private func startCaptions() {
         guard !hasCaptions else { return }
         hasCaptions = true
-        Task { do { try await captions.start() } catch { log("captions are off: \(error)") } }
+        keep("captions") { [captions] in try await captions.start() }
     }
 
     /// Claude takes these only when it starts.
     func accessChanged() {
+        restartsForYou = true
         session.restart()
-        if settings.hasFullAccess { window.show() }
     }
 
     // Pause
