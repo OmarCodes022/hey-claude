@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreAudio
 
-/// Makes sound of other programs silent at once, while they go on: the voice of the call, because Claude itself has no key for
+/// Makes sound of other programs silent at once, or much quieter, while they go on: the voice of the call, because Claude itself has no key for
 /// that, and music or a video, so that you can talk over it.
 final class Silencer {
     private var tap = AudioObjectID(kAudioObjectUnknown)
@@ -9,10 +9,11 @@ final class Silencer {
     private var callback: AudioDeviceIOProcID?
     private var silenced: [AudioObjectID] = []
     private let sources: () -> [AudioObjectID], speaker: () -> String?
+    private let leaves: Float  // how much of it is still heard. 0: nothing
     /// Something is silent right now.
     var isWorking: Bool { callback != nil }
 
-    init(of sources: @escaping () -> [AudioObjectID], on speaker: @escaping () -> String?) { (self.sources, self.speaker) = (sources, speaker) }
+    init(of sources: @escaping () -> [AudioObjectID], on speaker: @escaping () -> String?, leaves: Float = 0) { (self.sources, self.speaker, self.leaves) = (sources, speaker, leaves) }
 
     var isOn = false {
         didSet {
@@ -38,11 +39,11 @@ final class Silencer {
         silenced = voices
         let description = CATapDescription(stereoMixdownOfProcesses: voices)
         description.uuid = UUID()
-        description.muteBehavior = .mutedWhenTapped  // so somebody has to listen to it, and we throw that away
+        description.muteBehavior = .mutedWhenTapped  // so somebody has to listen to it. We throw that away, or play a small part of it
         description.isPrivate = true
         guard AudioHardwareCreateProcessTap(description, &tap) == noErr else { return }
         let settings: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Claude Voice quiet",
+            kAudioAggregateDeviceNameKey: "Hey Claude quiet",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: speaker,
             kAudioAggregateDeviceIsPrivateKey: true,
@@ -51,8 +52,28 @@ final class Silencer {
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]],
         ]
         guard AudioHardwareCreateAggregateDevice(settings as CFDictionary, &device) == noErr,
-              AudioDeviceCreateIOProcIDWithBlock(&callback, device, nil, { _, _, _, _, _ in }) == noErr,
+              AudioDeviceCreateIOProcIDWithBlock(&callback, device, nil, Self.play(leaves)) == noErr,
               AudioDeviceStart(device, callback) == noErr else { return stop() }
+    }
+
+    /// Gives a part of what it hears back to the speaker. It fades there from full, so that it does not jump.
+    private static func play(_ level: Float) -> AudioDeviceIOBlock {
+        var now: Float = 1
+        return { _, input, _, output, _ in
+            guard level > 0 else { return }
+            let from = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)), to = UnsafeMutableAudioBufferListPointer(output)
+            guard let source = from.last, let sound = source.mData?.assumingMemoryBound(to: Float.self) else { return }
+            let channels = max(1, Int(source.mNumberChannels)), frames = Int(source.mDataByteSize) / 4 / channels, start = now
+            for (index, buffer) in to.enumerated() {
+                guard let out = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+                let wide = max(1, Int(buffer.mNumberChannels)), count = min(frames, Int(buffer.mDataByteSize) / 4 / wide)
+                for frame in 0..<count {
+                    let part = max(level, start - Float(frame) * 0.00006)  // about a third of a second
+                    for channel in 0..<wide { out[frame * wide + channel] = sound[frame * channels + min(channel + index, channels - 1)] * part }
+                }
+            }
+            now = max(level, start - Float(frames) * 0.00006)
+        }
     }
 
     private func stop() {
