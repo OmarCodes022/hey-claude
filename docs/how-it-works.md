@@ -113,7 +113,7 @@ With "If risky" and "Always", Claude Code's own app control is used, and it asks
 | Learning your voice | What Claude reads and does for you, as in any session of Claude Code | |
 | Your yes or no | An answer that is neither yes nor no, as text | |
 | The live words, when the Mac writes them down | | |
-| The log, the settings, the known ways | The known ways, as part of Claude's instructions | |
+| The log, the settings, the known ways | The known ways, and the names of the apps you used in the last 60 days, as part of Claude's instructions | |
 
 - Your sign-in belongs to Claude Code. The app never sees it.
 - The log holds what was said. It begins again when it is larger than 5 MB. A report for a problem leaves out what was said, and you see it first.
