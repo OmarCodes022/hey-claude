@@ -2,19 +2,22 @@
 /// 200,000 tokens, and 2 to 4 after it was summed up. So a long one is summed up while nobody needs anything.
 struct Tidy {
     static let command = "/compact Keep what the user likes and how they want things done, the ways that worked in their apps, names, and everything that is not finished."
-    private static let limit = 100_000  // tokens
-    private static let quiet = 60.0  // seconds in which nobody wanted anything. Not much later, because after 5 minutes it takes longer
+    private static let limit = 130_000  // tokens. About half of it is there before anybody speaks
+    private static let quiet = 120.0  // seconds in which nobody wanted anything. Not much later, because after 5 minutes it takes longer
     private static let patience = 300.0, again = 1_800.0
 
     var size = 0  // of the conversation, as Claude Code last wrote it down
     private(set) var isRunning = false
     private var quietSince: Double?, startedAt = -Double.infinity, hasBegun = false
 
+    var isLong: Bool { size > Self.limit }
+    func mayBegin(at now: Double) -> Bool { now - startedAt > Self.again }  // if it did not help, not again and again
+
     /// Call this often. Whether to begin now.
     mutating func isDue(isQuiet: Bool, at now: Double) -> Bool {
-        guard isQuiet, !isRunning, size > Self.limit else { quietSince = nil; return false }
+        guard isQuiet, !isRunning, isLong else { quietSince = nil; return false }
         quietSince = quietSince ?? now
-        return now - quietSince! >= Self.quiet && now - startedAt > Self.again  // if it did not help, not again and again
+        return now - quietSince! >= Self.quiet && mayBegin(at: now)
     }
 
     mutating func begin(at now: Double) { (isRunning, startedAt, hasBegun, quietSince) = (true, now, false, nil) }
