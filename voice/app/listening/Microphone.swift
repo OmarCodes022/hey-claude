@@ -203,7 +203,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         if isTalkedOver, let voice, let net, let checker = ear.checker {
             ear.rest()
             let isName = over.isName([ear.sound] + (voice.echo.isReady ? [cleaned] : []), own: voice.latest(Ear.samples), net: net, checker: checker,
-                                     certain: isLong ? Checker.certainLongOver : net.shape.certainOver)
+                                     certain: isLong ? Checker.certainLongOver : net.shape.certainOver, isLong: isLong)
             if isName, -calledAt.timeIntervalSinceNow > 1.5 { found() }
             return
         }
