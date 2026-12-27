@@ -1,3 +1,4 @@
+import CoreAudio
 import Carbon.HIToolbox
 import Foundation
 
@@ -540,6 +541,18 @@ check("what it can do is said broadly, on both sides", [Briefing.session(), Brie
 check("the list of files is known in many languages", FilesList.names.count > 20 && ["Full Disk Access", "Acc\u{E8}s complet au disque", "Festplattenvollzugriff"].allSatisfy(FilesList.names.contains))
 check("its row, and no other", ["Full Disk Access", "Full Disk Access, 1", "Acc\u{E8}s complet au disque, 12"].allSatisfy { FilesList.isRow($0) } && !["Files & Folders, 3", "Privacy & Security", "Full Disk Accessories", ""].contains { FilesList.isRow($0) })
 MacAccess.pretended = [.click]; let openedBefore = MacAccess.openings; MacAccess.files.ask(); MacAccess.files.ask(); check("two clicks open it once", MacAccess.openings == openedBefore + 1 && MacAccess.opened == .files); MacAccess.screen.ask(); check("another list opens at once", MacAccess.openings == openedBefore + 2); MacAccess.pretended = nil
+do {  // who plays at each second, and whether the name counts as part of a new sound right after
+    func isNew(_ looks: [[AudioObjectID]], now: [AudioObjectID]? = nil, after: Double = 0.1) -> Bool {
+        var sounds = NewSounds(); for (second, playing) in looks.enumerated() { sounds.follow(playing, at: Double(second)) }
+        return sounds.has(among: now ?? looks.last!, at: Double(looks.count - 1) + after)
+    }
+    let music = Array(repeating: [AudioObjectID(7)], count: 60)
+    check("nothing plays", !isNew([[], []])); check("not noticed yet", isNew([[], []], now: [7])); check("just noticed", isNew([[], [7]])); check("nearly two seconds", isNew([[], [7], [7]], after: 0.9))
+    check("two seconds", !isNew([[], [7], [7]], after: 1.1)); check("music goes on", !isNew(music)); check("a video over music", isNew(music, now: [7, 8]) && isNew(music + [[7, 8]]))
+    check("something else ends", !isNew(music + [[7, 8], [7, 8], [7, 8], [7]])); check("music after a real pause is new", isNew(music + Array(repeating: [], count: 5) + [[7]]))
+    check("a gap in one look", !isNew(music + [[], [7]])); check("all of them gone for one look", !isNew(Array(repeating: [7, 8, 9], count: 9) + [[], [7, 8, 9]]))
+    check("pings every two seconds count once", !isNew([[], [7], [], [7], [], [7], [], [7]])); check("the first ping is new", isNew([[], [7]]))
+}
 check("a way needs an app and steps", Ways.learn("Notes") != nil && Ways.learn("Notes: ") != nil && Ways.learn("Notes: " + String(repeating: "x", count: 500)) != nil)
 
 check("the apps that are used, running ones marked", Used.list(["/Applications/Notes.app", "/System/Library/CoreServices/Finder.app", "/Applications/Old.app"], ["/Downloads/New.app", "/Applications/Notes.app"]) == ["New*", "Notes*", "Old"])
