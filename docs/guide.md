@@ -36,14 +36,13 @@ Once you talk, take the time you need: every pause gets the full 4 seconds again
 | It has answered | Yes, for 4 seconds. You can go on, but need not. Not while music plays: say its name then |
 | Nobody says anything for ten minutes | The call ends. Its name starts a new one |
 
-Claude remembers earlier talks. When they get long, it sums them up in a quiet moment, so that answers stay quick. Details can get lost.
+Claude remembers earlier talks. When they get long, it sums them up in a quiet moment, so that answers stay quick.
 "Start fresh" makes it forget them.
 
 ### "Claude" or "Hey Claude"
 
 "Claude" is the usual one. "Hey Claude" is safer when people around you talk about Claude: "Claude" alone then does nothing. Choose it in the
-settings, under Listening, "Its name". You say it ten times, and "Claude" has to be learned first. It was only measured with computer voices so far, not
-with real people.
+settings, under Listening, "Its name". You say it ten times, and "Claude" has to be learned first.
 
 ### Languages
 
@@ -100,9 +99,9 @@ In the settings, under Claude, "Ask for my permission". Or say it: "never ask me
 `Control-Option-N`. After that minute, say its name first. Any "no" in your answer is a no. In the first 15 seconds you can also say something else,
 like "only the first one". Claude gets your words, and they never count as a yes.
 
-**What can go wrong**
+**Good to know**
 
-- With "If risky", Claude decides what is risky. It can be wrong.
+- With "If risky", Claude decides what is risky. To be asked before every change, choose "Always".
 - It learned your voice to hear you better, not to keep others out. Anybody it hears can use it.
 - With "If risky" and "Always", Claude Code also asks once for each app that Claude wants to see or click in. The app remembers those apps, and asks for
   all of them together the next time. With "Never", Claude uses [the app's own tool](how-it-works.md#using-your-apps), which asks for nothing.
@@ -114,7 +113,10 @@ like "only the first one". Claude gets your words, and they never count as a yes
   counts for everything you do.
 - **Your browser.** Claude can use pages where you are signed in. It needs Chrome, Arc, Brave, Edge or Vivaldi, with the Claude extension of Anthropic.
 - **Mac permissions**, in the settings under General, shows what macOS allows. With all three switches on, macOS asks much less in the middle of the work.
-- **Quicker the second time.** Claude keeps the shortest way that worked in each app. Ask "what ways do you know?", or say "forget the way for Notes".
+- **The next three need "Never"** under [how much it asks](#how-much-it-asks), because they belong to the app's own tool.
+- **In the background.** Say "do it in the background", and go on working. Claude says so when something needs the app in front.
+- **Passwords.** When Claude needs a login, it opens your password app, and you confirm with your finger. It has to be turned on in System Settings, General, AutoFill & Passwords.
+- **Quicker the second time.** What worked twice in an app is kept on your Mac. Ask "what ways do you know?", or say "forget the way for Notes".
 
 ## While the Mac is locked
 
@@ -122,14 +124,14 @@ like "only the first one". Claude gets your words, and they never count as a yes
 last page of the setup and the settings open it for you. **Both have to be on.** Anybody near your locked Mac can then give Claude work, without your password.
 
 With ours off, it does not take requests while the Mac is locked, and a yes does not count. If Claude needs one, it tells you, and goes on after you unlock.
-While the Mac sleeps, nothing works.
+The Mac has to be awake for it.
 
 ## Music, meetings and the night
 
 | When | What it does |
 |---|---|
-| The Mac plays music or a video | It hears its name through the sound, but not in the first 9 seconds or so. The music is silent while one of you talks |
-| Another device plays music | It cannot take that out, so its name is harder to hear |
+| The Mac plays music or a video | It hears its name through the sound, once it has listened to it for about 9 seconds. The music is silent while one of you talks |
+| Another device plays music | Hold the key and talk. That works in any noise |
 | Its name comes out of a video | It ignores that |
 | Another app uses the microphone, like a meeting, a recording or dictation | It lets go of it, and comes back afterwards. Work goes on |
 | It is between 23:00 and 7:00, and nobody has used the Mac for ten minutes | The sound it makes is much softer |
@@ -159,7 +161,7 @@ The last column is what Claude calls it. Most have the same name in the file.
 | How you talk | Hands-free, Push to talk | Hands-free | `talk_mode` |
 | Microphone | any, for the whole Mac | the one your Mac uses | `microphone` |
 | Its name | Claude, Hey Claude | Claude | `wake` |
-| How easily it wakes up | 0 to 1. More also means more false alarms | 0.5 | `wakes_easily` |
+| How easily it wakes up | 0 to 1. Lower it if it wakes up when nobody called | 0.5 | `wakes_easily` |
 | Listens for | 0 to 60 seconds. 0: only after its name | 4 | `listen_seconds` |
 | **Sound and language** | | | |
 | Sound when it listens | off, or how loud from 0 to 1 | 1 | `sound` |
@@ -212,7 +214,7 @@ and Work while the Mac is locked. "Show Claude's screen" opens the hidden Claude
 | It cannot do something in an app | Settings, General, Mac permissions: is something missing there? |
 | It does nothing on a locked Mac | [Both switches](#while-the-mac-is-locked) have to be on, and the Mac must not sleep |
 | The first answer after a break is slow | That comes with a long conversation. "Start fresh" helps |
-| Something else | Settings, Help, "Something went wrong?" collects what is needed to find it, without what you said. You see all of it before you copy it |
+| Something else | Settings, Help, **Report a bug** opens a page on GitHub that is already filled in. You need an account there, and nothing is sent before you press Submit. "Something went wrong?" collects what is needed to find it, without what you said. You see all of it before you copy it |
 
 What it heard and did is in `~/Library/Application Support/Claude Voice/log.txt`, on your Mac only.
 

@@ -110,6 +110,23 @@ check("the question about the screen", screen.what == "record the screen" && scr
 check("no way with a picture of the screen", Ways.needsPicture("menu Edit > Paste; check with a screenshot") && !Ways.needsPicture("press Shuffle") && Ways.learn("Chat: paste, then screencapture -x") != nil)
 check("one app that wants to control another", control.what == "control System Events" && control.app == "Hey Claude")
 check("no way around our own tool", Permissions.hook(whileLocked: false, barred: Hands.noDetour).contains("System Events") && !Permissions.hook(whileLocked: false).contains("PreToolUse"))
+check("only bringing an app to the front asks nothing", Automation.apps(in: #"osascript -e 'tell application "Discord" to activate'; sleep 2"#).isEmpty && Automation.apps(in: "ls -la").isEmpty)
+check("a script that controls an app", Automation.apps(in: #"osascript -e 'tell application "Google Chrome" to get {id, URL} of every tab of every window'"#) == ["Google Chrome"])
+check("over several lines, after an activate", Automation.apps(in: "osascript <<'EOF'\ntell application \"Notes\" to activate\ntell app \"Notes\"\n make new note\nend tell\nEOF") == ["Notes"])
+check("in JavaScript", Automation.apps(in: #"osascript -l JavaScript -e 'Application("Music").pause()'"#) == ["Music"] && Automation.apps(in: #"grep 'Application("Music")' a.swift"#).isEmpty)
+check("written about is not done", Automation.apps(in: #"grep -rn 'tell application "Notes"' docs"#).isEmpty && Automation.apps(in: #"git commit -m 'fix: tell application "Notes" to quit'"#).isEmpty)
+check("activate in parts", Automation.apps(in: #"osascript -e 'tell application "Notes"' -e 'activate' -e 'end tell'"#).isEmpty)
+check("what macOS knows by itself", Automation.apps(in: #"osascript -e 'id of app "Notes"' -e 'version of application "Notes"'"#).isEmpty)
+check("quit in short", Automation.apps(in: #"osascript -e 'quit app "Notes"'"#) == ["Notes"])
+check("when there is no other way", Automation.apps(in: "osascript -e 'tell application \"Notes\" to count notes -- ask'").isEmpty)
+check("one that does not run would ask", Automation.unknown(in: #"osascript -e 'tell application "No Such App 7" to quit'"#) == "No Such App 7")
+func detour(_ command: String) -> Int32 { // the real shell line, with a stand-in for the app
+    let p = Process(), i = Pipe(); p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = ["-c", Hands.noDetour.replacingOccurrences(of: "'\(Bundle.main.executablePath!)' --would-ask", with: "(/usr/bin/grep -q Chrome && exit 2; exit 0)")]
+    p.standardInput = i; p.standardError = Pipe(); try! p.run(); i.fileHandleForWriting.write(try! JSONSerialization.data(withJSONObject: ["tool_input": ["command": command]])); try! i.fileHandleForWriting.close(); p.waitUntilExit(); return p.terminationStatus
+}
+check("a usual command goes through", detour("git status && echo \"it's 100% $HOME\"") == 0)
+check("System Events does not", detour("osascript -e 'tell application \"System Events\" to key code 36'") == 2)
+check("nor one that macOS would ask about", detour("osascript -e 'tell application \"Google Chrome\" to get URL of tab 1'") == 2)
 let asked = SystemQuestion.read("12:00 tccd[1:2] AUTHREQ_PROMPTING: msgID=4.6, service=kTCCServiceAddressBook, subject=Sub:{com.anthropic.claude-code}Resp:{x}")
 check("what macOS asks", asked.what == "see your contacts" && asked.app == "Claude Code" && SystemQuestion.read("nothing").what == nil)
 for said in ["اتصل", "شكرا", "نعم", "لا", "افتح الباب", "كنسل الموعد بكرة", "Привет", "はい", "你好"] { check("no command: \(said)", Command(said) == nil) }
@@ -266,6 +283,9 @@ func update(_ tag: String, _ status: Int = 200) -> Updates.Answer { Updates.read
 check("a newer version", update("v1.10") == .newer("1.10") && update("v2.0") == .newer("2.0"))
 check("not an older one", update("v1.9") == .newest && update("1.2") == .newest)
 check("no answer is no update", update("v3", 404) == .unknown && Updates.read(Data("<html>".utf8), 200, mine: "1") == .unknown)
+let bug = Report.issue(claude: "2.1+x", version: "1.5", mac: "Version 27.3"), bugParts = URLComponents(url: bug, resolvingAgainstBaseURL: false)!
+check("a bug goes to the page for issues", bug.absoluteString.hasPrefix("https://github.com/OmarCodes022/hey-claude/issues/new?") && bug.absoluteString.count < 4_000)
+check("filled in, and nothing private", bugParts.queryItems?.first { $0.name == "body" }?.value.map { $0.contains("### What happened?") && $0.contains("Hey Claude 1.5, macOS Version 27.3, Claude Code 2.1+x") && !$0.contains(NSUserName()) } == true && bug.absoluteString.contains("2.1%2Bx"))
 let report = Report.clean("9:01:02 You: my secret plan\n9:01:02 asks Claude to say: secret result\n9:01:02 not written by the call: secret words\nsecond secret line\n9:01:03 Claude: a secret answer\n9:01:04 chime\n9:01:05 in \(NSHomeDirectory())/x")
 check("a report has nothing you said", !report.contains("secret") && report.contains("(3 words)") && report.contains("chime") && !report.contains(NSHomeDirectory()))
 
@@ -505,6 +525,16 @@ check("the list about an empty plan is not for you", Session.isAboutPlan(["What 
 check("another list is", !Session.isAboutPlan(["Which one?", "\u{276F} 1. Blue", "enter to confirm"]))
 
 check("known ways are told", Briefing.session(ways: ["Notes": "menu File > New Note"]).contains("  - Notes: menu File > New Note") && !Briefing.session().contains("Ways that worked"))
+let keptByTool = Data(#"[{"app":"a","name":"Music","job":"{\"steps\":1}","worked":3,"failed":0,"last":5},{"app":"b","name":"Notes","job":"{}","worked":1,"failed":0,"last":9}]"#.utf8)
+check("what the tool has learned, once it worked twice", Ways.learned(from: keptByTool) == [#"Music: {"steps":1}"#] && Ways.learned(from: nil).isEmpty)
+let learnedFile = FileManager.default.temporaryDirectory.appendingPathComponent("learned-\(ProcessInfo.processInfo.processIdentifier).json"); try! keptByTool.write(to: learnedFile); Ways.forgetLearned("music", in: learnedFile)
+check("forgotten when you say so", Ways.learned(from: try? Data(contentsOf: learnedFile)).isEmpty && (try? String(contentsOf: learnedFile, encoding: .utf8))?.contains("Notes") == true); try? FileManager.default.removeItem(at: learnedFile)
+check("told at the start", Briefing.session(asksNever: true, hasHands: true, learned: ["Music: {}"]).contains("\n  - Music: {}") && !Briefing.session(asksNever: true, hasHands: true).contains("have worked on this Mac"))
+check("without the tool he keeps ways himself", Briefing.session().contains("keep it for the next time") && !Briefing.session(asksNever: true, hasHands: true).contains("all you know about that app"))
+check("what it can do is said broadly, on both sides", [Briefing.session(), Briefing.voice("English")].allSatisfy { $0.contains("nearly anything") && $0.contains("Never list connected services") && !$0.contains("Slack") && !$0.contains("Notion") })
+check("the list of files is known in many languages", FilesList.names.count > 20 && ["Full Disk Access", "Acc\u{E8}s complet au disque", "Festplattenvollzugriff"].allSatisfy(FilesList.names.contains))
+check("its row, and no other", ["Full Disk Access", "Full Disk Access, 1", "Acc\u{E8}s complet au disque, 12"].allSatisfy { FilesList.isRow($0) } && !["Files & Folders, 3", "Privacy & Security", "Full Disk Accessories", ""].contains { FilesList.isRow($0) })
+MacAccess.pretended = [.click]; let openedBefore = MacAccess.openings; MacAccess.files.ask(); MacAccess.files.ask(); check("two clicks open it once", MacAccess.openings == openedBefore + 1 && MacAccess.opened == .files); MacAccess.screen.ask(); check("another list opens at once", MacAccess.openings == openedBefore + 2); MacAccess.pretended = nil
 check("a way needs an app and steps", Ways.learn("Notes") != nil && Ways.learn("Notes: ") != nil && Ways.learn("Notes: " + String(repeating: "x", count: 500)) != nil)
 
 check("the apps that are used, running ones marked", Used.list(["/Applications/Notes.app", "/System/Library/CoreServices/Finder.app", "/Applications/Old.app"], ["/Downloads/New.app", "/Applications/Notes.app"]) == ["New*", "Notes*", "Old"])

@@ -16,6 +16,33 @@ enum Report {
             """
     }
 
+    /// The page for a new issue in the browser, filled in as far as the app knows it. Nothing is sent before you press Submit there, and nothing you
+    /// said or did is in it.
+    static func issue(claude: String, version: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?", mac: String = ProcessInfo.processInfo.operatingSystemVersionString) -> URL {
+        var page = URLComponents(string: "https://github.com/OmarCodes022/hey-claude/issues/new")!
+        let text = """
+            ### What happened?
+
+
+            ### What did you expect?
+
+
+            ### How can it be seen again?
+            1.\u{20}
+
+            ### Anything else?
+            A picture, or the report from Settings, Help, "Something went wrong?". It has nothing in it that you said.
+
+
+            ---
+            Hey Claude \(version), macOS \(mac), Claude Code \(claude)
+            """
+        page.queryItems = [URLQueryItem(name: "labels", value: "bug"), URLQueryItem(name: "title", value: "Bug: "), URLQueryItem(name: "body", value: text)]
+        // A plus means a space in such an address, and URLComponents leaves it as it is.
+        page.percentEncodedQuery = page.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return page.url!
+    }
+
     /// These say only what happened. Of every other line you see how it begins, and how long it is.
     private static let harmless = [
         "startCall", "hangUp", "openEars", "closeEars", "chime", "failed", "you talk", "pause", "paused", "name heard", "Claude talks", "captions", "got a job",

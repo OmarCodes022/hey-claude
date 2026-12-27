@@ -235,7 +235,9 @@ private struct HelpPage: View {
             }
         } else {
             Card {
-                Row(title: "Something went wrong?", detail: "Collects what is needed to find it, without what you said. You see all of it first") { Push(title: "Show me", kind: .main) { model.makeReport() } }
+                Row(title: "Report a bug", detail: "Opens a page on GitHub that is already filled in. You describe it and send it there") { Push(title: "Report", kind: .main) { model.reportBug() } }
+                Line()
+                Row(title: "Something went wrong?", detail: "Collects what is needed to find it, without what you said. You see all of it first") { Push(title: "Show me") { model.makeReport() } }
                 Line()
                 Row(title: "Check everything again", detail: "Runs the setup once more") { Push(title: "Check") { model.app.appWindow.showSetup(at: 1) } }
                 Line()

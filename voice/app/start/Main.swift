@@ -7,6 +7,13 @@ enum Main {
         if CommandLine.arguments.contains("--hook") { return HookServer.ask() }
         if let at = CommandLine.arguments.firstIndex(of: "--settings") { return HookServer.option(Array(CommandLine.arguments[(at + 1)...])) }
         if CommandLine.arguments.contains("--allowed") { return print(MacAccess.allCases.filter(\.isOn).map(\.rawValue).joined(separator: " ")) }
+        if CommandLine.arguments.contains("--would-ask") {  // before a command of Claude, see Hands.noDetour
+            let event = (try? JSONSerialization.jsonObject(with: FileHandle.standardInput.readDataToEndOfFile())) as? [String: Any]
+            guard let app = Automation.unknown(in: (event?["tool_input"] as? [String: Any])?["command"] as? String ?? "") else { return }
+            FileHandle.standardError.write(Data(Hands.wouldAsk(app).utf8))
+            exit(2)
+        }
+        if CommandLine.arguments.contains("--open-files-list") { exit(FilesList.open() ? 0 : 1) }
         if CommandLine.arguments.contains("--start-at-login") { return Login.keep() }  // install.sh, when the app before had it on
         if CommandLine.arguments.contains("--give-back") {  // before it is removed
             let done = DispatchSemaphore(value: 0)

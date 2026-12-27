@@ -83,7 +83,7 @@ extension Controller {
             settings.set("apps", names)
             return nil
         }, restarts: true))
-        all.append(Option(name: "way", about: "the quickest steps that worked in an app, so that you know them from the start", values: "\'App: steps\' in single quotes, or \'App: forget\'", now: { Ways.all.isEmpty ? "none" : "known for \(Ways.all.keys.sorted().joined(separator: ", "))" }, change: { Ways.learn($0) }))
+        all.append(Option(name: "way", about: "the quickest steps that worked in an app, so that you know them from the start", values: "\'App: steps\' in single quotes, or \'App: forget\'", now: { let apps = Set(Ways.all.keys).union(Ways.learnedApps).sorted(); return apps.isEmpty ? "none" : "known for \(apps.joined(separator: ", "))" }, change: { Ways.learn($0) }))
         for key in HotKeys.Key.allCases {
             all.append(Option(name: "shortcut_\(key.name)", about: "the keys for \(key.name)", values: "like \(key.usual), double command for two taps, or off", now: { [weak self] in self?.keys.shortcuts[key] == nil ? "off" : settings.shortcuts[key.name].flatMap { Shortcut($0) == nil ? nil : $0 } ?? key.usual }, change: { [weak self] text in
                 if text == "off", key == .talk, settings.isPushToTalk { return "a key, because push to talk needs one" }
