@@ -80,6 +80,13 @@ final class Controller: NSObject, NSApplicationDelegate {
     var isShutOut: Bool { isLocked && !settings.whileLocked }
     var callsAgainUntil = 0.0  // you called just when it was gone
     var finished: [String] = [], hasTurned = false  // results of the requests before this one
+    var newSounds = NewSounds()
+    /// Another one in tests.
+    lazy var hasNewSound: () -> Bool = { [weak self] in
+        OtherApps.look()
+        let playing = OtherApps.media()
+        return self?.newSounds.has(among: playing, at: ProcessInfo.processInfo.systemUptime) == true
+    }
     var signIns = 0  // each press of the button, and each end of one
     var noteEnds: (text: String, isOver: () -> Bool)?  // when a note is not true any more
 
@@ -181,6 +188,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             if controller.settings.reload() { controller.useSettings(); controller.appWindow.model.objectWillChange.send() }
             if let news = controller.settings.news { controller.settings.news = nil; controller.tell(news) }
             OtherApps.look()
+            controller.newSounds.follow(OtherApps.media(), at: ProcessInfo.processInfo.systemUptime)
             controller.microphone.playback.follow()
             controller.microphone.music.follow()
             controller.callSound.follow()

@@ -44,6 +44,8 @@ extension Controller {
     /// Its own voice can sound like the name for a moment, before the app knows what is being played.
     func nameHeard() {
         if flow.isPush || flow.isByHand { return }
+        // Asked only now, since it takes some milliseconds. While Claude talks, its name always interrupts.
+        if session.state.talk != .speaking, hasNewSound() { return log("like its name, but a sound had just begun") }
         log("name heard")
         if session.state.talk == .speaking, !flow.isSilent, -quietAt.timeIntervalSinceNow < 2 { return }
         if askedAt != nil { return nameInQuestion() }  // yes and no need no name, anything else does

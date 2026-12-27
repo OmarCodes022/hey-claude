@@ -6,7 +6,7 @@ enum OtherApps {
     /// Many parts of macOS tap audio all the time, so of Apple's own only these count.
     private static let recorders = ["facetime", "avconference", "voicememos", "quicktimeplayer", "safari", "webkit"]
     private static let ownCall = "com.anthropic.claude-code"  // the voice call in our session
-    private static let players = ["music", "podcasts", "tv", "quicktimeplayer", "safari", "webkit"]
+    private static let players = ["music", "podcasts", "tv", "quicktimeplayer", "quicklook", "safari", "webkit"]
 
     private struct App { let id: AudioObjectID, name: String, pid: pid_t, records: Bool, plays: Bool }
     private static var apps: [App] = []
