@@ -209,6 +209,7 @@ and Work while the Mac is locked. "Show Claude's screen" opens the hidden Claude
 | It wakes up when nobody called | Move that dot to the right, or choose "Hey Claude" |
 | "Wait for the sound" | You talked too early. What you said before the sound is lost |
 | "No sound comes from ..." | The lid is closed, or the microphone is muted. You can choose another one in the settings |
+| "Claude Code is not signed in with your Claude plan" | Press **Sign in**. Anthropic's page opens in your browser. It works again when you are done there |
 | "Claude does not get ready" | Press Show. Claude's screen says why |
 | It stopped working after an update of Claude Code | The app reads the screen of Claude Code. When that changes, the app needs an update too. [Look for one](#updating) |
 | It cannot do something in an app | Settings, General, Mac permissions: is something missing there? |
