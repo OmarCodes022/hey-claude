@@ -43,6 +43,12 @@ extension Model {
         MacAccess.allCases.first { !$0.isAllowed }?.ask()
     }
 
+    /// One is on, so here is the next. Each list comes by itself only once, and after that only with the button.
+    func openNextByItself() {
+        guard hasGiven, let next = MacAccess.allCases.first(where: { !$0.isAllowed }), cameByItself.insert(next).inserted else { return }
+        next.ask()
+    }
+
     /// Without access, Claude asks before risky things. Whoever has used the app before keeps what they had.
     func leaveAccess() {
         if !settings.isSetUp {

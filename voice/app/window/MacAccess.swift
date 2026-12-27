@@ -29,7 +29,8 @@ enum MacAccess: String, CaseIterable {
     static var confirm: String { hasOneSwitch ? "When macOS asks, choose \u{201C}Bypass System Protections\u{201D} and confirm. " : "" }
 
     nonisolated(unsafe) static var pretended: Set<MacAccess>?  // in tests: what is on
-    nonisolated(unsafe) static var opened: MacAccess?
+    nonisolated(unsafe) static var opened: MacAccess?, openings = 0  // in tests: which list, and how often one was opened
+    nonisolated(unsafe) private static var askedAt = Date.distantPast
     var isAllowed: Bool {
         if let on = Self.pretended { return on.contains(self) }
         return isOn || Self.fresh.contains(self)
@@ -61,7 +62,10 @@ enum MacAccess: String, CaseIterable {
 
     /// Asking puts the app into the list there. Turning it on is up to the user, because macOS lets no app do that.
     func ask() {
-        Self.opened = self
+        // A second click, or a click just when it goes on by itself, is the same wish.
+        guard Self.opened != self || -Self.askedAt.timeIntervalSinceNow > 1.5 else { return }
+        (Self.opened, Self.askedAt) = (self, .now)
+        Self.openings += 1
         guard Self.pretended == nil else { return }
         switch self {
         case .files: break  // looking for it has already done it
@@ -70,6 +74,13 @@ enum MacAccess: String, CaseIterable {
         }
         let page = switch self { case .files: "AllFiles"; case .click: "Accessibility"; case .screen: "ScreenCapture" }
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(page)")!)
+        if self == .files, Self.hasOneSwitch { Self.goInside() }
+    }
+    /// See FilesList. Without the first switch it cannot, and then the page around the list is open, as before.
+    private static func goInside() {
+        let me = Process()
+        (me.executableURL, me.arguments) = (Bundle.main.executableURL, ["--open-files-list"])
+        try? me.run()
     }
 
     /// What macOS asks for each on its own. It does so once, so let it do that now and not in the middle of the work.

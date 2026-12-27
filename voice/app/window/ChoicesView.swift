@@ -23,8 +23,13 @@ struct AccessView: View {
             }
             .frame(width: 560)
         }
-        .task { if !model.settings.isSetUp, model.settings.hasJustAgreed { model.hasGiven = true } }  // before macOS opened the app again
-        .onChange(of: missing) { old, new in if new < old, new > 0, model.hasGiven { model.giveAccess() } }  // one is on, so here is the next
+        .task {
+            guard !model.settings.isSetUp, model.settings.hasJustAgreed else { return }
+            model.hasGiven = true  // before macOS opened the app again
+            try? await Task.sleep(for: .seconds(1))  // so that a switch that is on already counts
+            if (1..<MacAccess.allCases.count).contains(state.now.missing) { model.openNextByItself() }
+        }
+        .onChange(of: missing) { old, new in if new < old, new > 0 { model.openNextByItself() } }
     }
 }
 
