@@ -80,6 +80,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var isShutOut: Bool { isLocked && !settings.whileLocked }
     var callsAgainUntil = 0.0  // you called just when it was gone
     var finished: [String] = [], hasTurned = false  // results of the requests before this one
+    var signIns = 0  // each press of the button, and each end of one
     var noteEnds: (text: String, isOver: () -> Bool)?  // when a note is not true any more
 
     // Questions
@@ -149,7 +150,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         session.onJob = { [weak self] in MainActor.assumeIsolated { self?.gotJob() } }
         session.onTurn = { [weak self] in MainActor.assumeIsolated { self?.hasTurned = true } }
         session.onCut = { [weak self] in MainActor.assumeIsolated { self?.wasCut() } }
-        session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text, hasMore: true) } }
+        session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text, more: .show) } }
         microphone.onCall = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() } }
         microphone.onSure = { [weak self] sure in MainActor.assumeIsolated { self?.log("like its name: \((sure * 1_000).rounded().formatted()) of 1000") } }
         microphone.onRefused = { [weak self] sure in MainActor.assumeIsolated { self?.log("like its name, but it was not: \((sure * 100).rounded().formatted())%") } }
@@ -274,6 +275,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             case .startCall: if let limit = session.limitNow { sayLimit(limit) } else { session.startCall() }
             case .hangUp: session.hangUp()
             case .chime: Chime.play(); (popup.isFollowing, popup.hasSpoken) = (false, false)
+            case .failed where session.state.needsLogin: session.hangUp(); askToSignIn()
             case .failed: session.hangUp(); tell(session.limit ?? session.state.refusal ?? "The call did not start. \(settings.howToCall) to try again")
             case .openEars, .closeEars: break  // keepEars does it, and repeats it if a key press got lost
             }

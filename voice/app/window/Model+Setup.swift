@@ -32,7 +32,7 @@ extension Model {
     /// Claude Code opens Anthropic's page for it. Nothing of that goes through this app.
     func signIn() {
         checks.login.detail = "Finish it in your browser"
-        Task { _ = await Checks.shell("claude auth login", seconds: 300); check() }
+        Task { _ = await Checks.signIn(); check() }
     }
 
     /// The button is the yes, also to the warning of Claude Code, which stands right below it.

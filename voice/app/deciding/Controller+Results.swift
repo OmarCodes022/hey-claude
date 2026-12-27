@@ -26,7 +26,7 @@ extension Controller {
         guard !untold.isEmpty, !microphone.isPaused, state.talk != .speaking else { return }
         if Job.isTold(reportedAt, startedTalking, talkedAt) {
             if wasSilent, startedTalking > dismissedAt {  // told while it was still silent for something else, so at least show it
-                (note, popup.hasMore) = (untold, true)
+                (note, popup.more) = (untold, .show)
                 Chime.play()
                 log("its result was not heard")
             }
@@ -35,7 +35,7 @@ extension Controller {
         let isQuiet = state.talk == .listening && !microphone.isTalking && (hasCalledBack || now - reportedAt > (isLate ? 3 : 15) && -callSpokeAt.timeIntervalSinceNow > 6)
         guard state.talk == .off || isQuiet else { return }
         hasCalledBack = false
-        (note, popup.hasMore) = (untold, true)
+        (note, popup.more) = (untold, .show)
         Chime.play()
         if canTell { log("Claude did not tell it") } else { relay(untold, note: Relay.result(untold)) }
         job.drop()
@@ -66,7 +66,7 @@ extension Controller {
             if relayed!.isHopeless {  // something keeps ending the call, so it is only shown
                 log("not told, only shown")
                 relayed = nil
-                tell(relay.words, hasMore: true)
+                tell(relay.words, more: .show)
             }
             return
         }

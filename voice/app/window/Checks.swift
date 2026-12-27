@@ -26,6 +26,11 @@ struct Checks: Equatable {
         return all
     }
 
+    /// Opens Anthropic's own sign-in in the browser, and waits for it. Another one in tests.
+    nonisolated(unsafe) static var signIn: () async -> Bool = {
+        login(await shell("claude auth login && claude auth status", seconds: 300)).state == .fine  // a page that was closed is no sign-in
+    }
+
     /// From what "claude auth status" says.
     static func login(_ answer: String) -> Item {
         guard let start = answer.firstIndex(of: "{"), let end = answer.lastIndex(of: "}"), start < end,

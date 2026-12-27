@@ -145,7 +145,7 @@ struct Pill: View {
         case .working: [.dismiss, .stop]
         case .following: popup.isExpanded ? popup.hasWork ? [.dismiss, .stop] : [.dismiss] : []
         case .asking: [.no, .yes]
-        case .note: popup.hasMore ? [.show, .dismiss] : [.dismiss]
+        case .note: [popup.more, .dismiss].compactMap { $0 }
         default: []
         }
     }
@@ -192,7 +192,7 @@ private struct PillButton: View {
 
     private var color: Color {
         switch kind {
-        case .yes, .show: orange
+        case .yes, .show, .signIn: orange
         case .stop: Color(red: 0.86, green: 0.25, blue: 0.22).opacity(isHovered ? 1 : 0.55)
         default: .white.opacity(isHovered ? 0.26 : 0.13)
         }

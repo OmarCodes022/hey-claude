@@ -59,7 +59,8 @@ extension Controller {
     static let patienceForSent = 4.0
     var isYourTurn: Bool { flow.isOpen || sent != nil }
 
-    private func letGoTooEarly() {
+    func letGoTooEarly() {
+        if session.state.needsLogin { return askToSignIn() }  // holding it longer would not help
         let end = now + 4
         tell("You let go before it could hear you. Hold \(keys.shortcuts[.talk]?.label ?? "the key") until you are done", until: { [weak self] in self.map { $0.now > end } ?? true })
     }
