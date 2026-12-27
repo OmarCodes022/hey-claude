@@ -11,6 +11,7 @@ swiftc -O -wmo -swift-version 5 -target arm64-apple-macos26.0 mitten/core/*.swif
 cp Info.plist "$bundle/Contents/Info.plist"
 mkdir -p "$bundle/Contents/Resources"
 cp AppIcon.icns "$bundle/Contents/Resources/"
+cp ../LICENSE learning/LICENSE-APACHE-2.0.txt "$bundle/Contents/Resources/"
 cp learning/*.bin learning/*.lzma learning/*.m4a learning/sounds.txt learning/README.md "$bundle/Contents/Resources/"  # to learn a voice, and who made the sounds
 # With a certificate of its own, macOS knows a new build as the same app, and keeps what you allowed it. Without one it asks again.
 name="Claude Voice Local Signing"
