@@ -46,7 +46,7 @@ enum Report {
     /// These say only what happened. Of every other line you see how it begins, and how long it is.
     private static let harmless = [
         "startCall", "hangUp", "openEars", "closeEars", "chime", "failed", "you talk", "pause", "paused", "name heard", "Claude talks", "captions", "got a job",
-        "needs a click", "stopped", "clicked", "pressed (Dismiss|Stop|Yes|No|Show.*|Sign in)", "answer: (yes|no)", "like its name: .*", "like its name, but it was not: .*",
+        "needs a click", "stopped", "clicked", "pressed (Dismiss|Stop|Yes|No|Show.*|Sign in)", "answer: (yes|no)", "like its name: .*", "like its name, but it was not: .*", "like its name, but a sound had just begun",
         "it was: (dismiss|stop)", "it heard itself", "it hears again", "listening again", "the Mac asks", "Claude did not tell it", "its result was not heard",
         "Claude does not ask, so only the pop-up does", "startCall to tell you something", "starts Claude again with the new settings", "shortcuts: .*",
         "learned the voice", "could not learn the voice", "already running", "The call did not start.*", "Claude Code is not signed in.*", "Signed in.*", "Finish it in your browser", "Claude Code keeps stopping.*", "the Mac is locked, so nobody can say yes", "unlocked, so Claude goes on", "it is ready again, so the call comes", "Claude is starting", "push to talk", "hands free", "let go", "its end got lost", "the key does not count any more", "opens the call in advance", "a short break of the call", "nobody is there",
