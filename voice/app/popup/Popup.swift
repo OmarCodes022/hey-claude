@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class Popup: ObservableObject {
     enum State { case hidden, connecting, listening, following, thinking, speaking, working, stopping, stopped, asking, note }
-    enum Button: String { case dismiss = "Dismiss", stop = "Stop", yes = "Yes", no = "No", show = "Show" }
+    enum Button: String { case dismiss = "Dismiss", stop = "Stop", yes = "Yes", no = "No", show = "Show", signIn = "Sign in" }
 
     @Published fileprivate(set) var state = State.hidden
     @Published fileprivate(set) var text = ""
@@ -25,7 +25,7 @@ final class Popup: ObservableObject {
     @Published var hint = "Say \u{201C}Claude\u{201D} to interrupt"  // how to interrupt it
     @Published var isHeld = false  // you hold the key, so it listens until you let go
     @Published var hasWork = false  // so there is something to stop
-    @Published var hasMore = false  // on Claude's screen, about this note
+    @Published var more: Button?  // what helps with this note
     private(set) var changedAt = Date.now.timeIntervalSinceReferenceDate  // to the state it is in
     fileprivate var frame = CGRect.zero
     private var hiding: Task<Void, Never>?

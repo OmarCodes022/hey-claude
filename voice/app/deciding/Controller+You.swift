@@ -19,7 +19,7 @@ extension Controller {
         guard session.state.isReady || session.state.talk != .off else {
             session.retry()
             callsAgainUntil = now + 20  // it comes as soon as it can
-            if session.problem == nil, session.isSlow { return tell("Claude does not get ready. Its screen shows why", hasMore: true, until: { [weak self] in self?.session.state.isReady != false }) }
+            if session.problem == nil, session.isSlow { return tell("Claude does not get ready. Its screen shows why", more: .show, until: { [weak self] in self?.session.state.isReady != false }) }
             return tell(session.problem ?? "Claude is starting", until: { [weak self] in self?.session.state.isReady != false })
         }
         listener.stop()
@@ -57,6 +57,7 @@ extension Controller {
         case .stop: stopEverything()
         case .yes, .no: listener.stop(); permissions.answer(button == .yes)
         case .show: note = nil; window.show()
+        case .signIn: signIn()
         }
     }
 
@@ -111,7 +112,7 @@ extension Controller {
     func checkStopping(_ state: Session.State) {
         guard let since = stoppingSince else { return }
         if !state.isWorking { stoppingSince = nil; stoppedUntil = now + 1; log("stopped") }
-        else if now - since > 10 { stoppingSince = nil; tell("It did not stop. Show its screen to end it there", hasMore: true) }
+        else if now - since > 10 { stoppingSince = nil; tell("It did not stop. Show its screen to end it there", more: .show) }
         else if now - stoppedAt > 2.5 { stoppedAt = now; if now - since > 2 { session.stopWork() } }
     }
 }

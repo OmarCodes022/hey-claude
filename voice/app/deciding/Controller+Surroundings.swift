@@ -54,11 +54,11 @@ extension Controller {
         menuBar.isPaused = new != nil || microphone.isPaused
     }
 
-    /// hasMore: Claude's screen shows more about it.
+    /// more: a button that helps. Show opens Claude's screen, which says more about it.
     /// until: when it is not true any more. Then it goes by itself.
-    func tell(_ text: String, hasMore: Bool = false, until isOver: (() -> Bool)? = nil) {
+    func tell(_ text: String, more: Popup.Button? = nil, until isOver: (() -> Bool)? = nil) {
         log(text)
-        (note, popup.hasMore) = (text, hasMore)
+        (note, popup.more) = (text, more)
         noteEnds = isOver.map { (text, $0) }
         if NSWorkspace.shared.isVoiceOverEnabled { NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue]) }
     }

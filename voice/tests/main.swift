@@ -174,6 +174,11 @@ check("listening", Session.read([status]).talk == .listening)
 check("muted and speaking", Session.read(["  ◯ Call muted · speaking · ctrl+x m to unmute · ctrl+x h to hang up"]).talk == .speaking)
 check("muted", Session.read(["  ◯ Call muted · ctrl+x m to unmute · ctrl+x h to hang up"]).isMuted)
 check("no call", Session.read(["❯ hello"]).talk == .off)
+for line in ["  /voice needs a Claude subscription. Run /login to sign in with one.", "  Couldn't connect the call with your login. Run /login."] {
+    check("signed out: \(line)", Session.read(["❯ /voice call", line, "❯ "]).needsLogin)
+    check("not any more, after the next call", !Session.read(["❯ /voice call", line, "❯ /voice call", "❯ "]).needsLogin)
+}
+check("another reason is no sign-out", !Session.read(["❯ /voice call", "  Couldn't reach the voice service", "❯ "]).needsLogin && !Session.read(["Run /login when you like", "❯ "]).needsLogin)
 check("busy", Session.read(["  auto mode on (shift+tab to cycle) · esc to interrupt"]).isBusy)
 check("a background agent", Session.read(["  ◯ general-purpose  Run tick loop command             9s · ↓ 42.1k tokens"]).isWorking)
 check("one that ended", !Session.read(["  ◯ general-purpose  Run tick loop command     stopped · 13s · ↓ 42.1k tokens", status]).isWorking)

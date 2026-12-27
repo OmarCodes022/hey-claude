@@ -12,6 +12,7 @@ final class Session {
         var needsClick = false  // a question on its screen that only you can answer
         var isReady = false
         var refusal: String?  // why there is no voice call, in the words of Claude Code
+        var needsLogin = false  // that is why
     }
 
     private let terminal = Terminal()
@@ -313,6 +314,8 @@ final class Session {
             if line.range(of: agent, options: .regularExpression) != nil, line.range(of: ended, options: .regularExpression) == nil { state.hasAgents = true }
             if plain.range(of: list, options: .regularExpression) != nil, !plain.hasSuffix(".") { state.needsClick = true }
             if line.hasPrefix("❯") { state.isReady = true }
+            if plain.hasPrefix("❯ /voice call") { (state.refusal, state.needsLogin) = (nil, false) }  // what stands above is about the call before
+            if line.range(of: "/voice needs a Claude subscription|connect the call with your login", options: .regularExpression) != nil { state.needsLogin = true }
             if let start = line.range(of: "Voice calls (are|need)|Couldn.t reach the voice service", options: .regularExpression) { state.refusal = line[start.lowerBound...].trimmingCharacters(in: .whitespaces) }
         }
         if state.needsClick { state.isReady = false }  // a list to choose from has the same mark
