@@ -2,7 +2,7 @@
 
 The app starts from a net that knows "Claude" from many voices, and teaches it one more: yours.
 
-- `everybody.bin`: that net. Alone it finds the name about two out of three times, so the app only uses it as a start.
+- `everybody.bin`: that net. The app uses it as a start, and your ten recordings make it yours.
 - `others.lzma`: 10,000 short sounds of other people, a third of them with the name. They keep the net from forgetting what is not the name.
 - `talk.m4a`: five minutes of people reading, to mix behind your voice.
 - `checker.bin`: listens a second time when the small net believes it heard the name. Its layers are those of Google's
