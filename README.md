@@ -119,4 +119,10 @@ cd hey-claude
 
 [Guide](docs/guide.md): every feature and every setting · [How it works](docs/how-it-works.md): what happens inside · [Working on it](voice/README.md): the code
 
+## License
+
+Copyright (C) 2026 OmarCodes022. The code is free software under the [AGPL-3.0](LICENSE): use it, read it, change it and pass it on. If you pass on a changed version, or offer it over a network, its code has to be open under the same license.
+
+The logo, the armchair, is not part of that. The files the app learns a voice with come from others and [keep their own licenses](voice/learning/README.md).
+
 <sub>Hey Claude is an independent project. It is not made or endorsed by Anthropic.</sub>
