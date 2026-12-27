@@ -110,13 +110,13 @@ cd hey-claude
 <table>
   <tr>
     <td width="110" align="center"><a href="https://github.com/OmarCodes022/mitten"><img src="docs/images/mitten.svg" width="84" alt="The logo of Mitten: a yellow mitten with a pointer on it"></a></td>
-    <td><strong><a href="https://github.com/OmarCodes022/mitten">Mitten</a></strong> is our own tool with which Claude sees your screen as text and uses your apps by the names of their buttons. That is why it is fast, and takes no screenshots.
+    <td><strong><a href="https://github.com/OmarCodes022/mitten">Mitten</a></strong> is our own tool with which Claude sees your screen as text and uses your apps by the names of their buttons. That is why it is fast. It only takes a picture of a window that tells nothing, like a game.
     It is a project of its own, and works with Claude Code without Hey Claude too.</td>
   </tr>
 </table>
 
 ## More
 
-[Guide](docs/guide.md): every feature and every setting · [How it works](docs/how-it-works.md): what happens inside, and its limits · [Working on it](voice/README.md): the code
+[Guide](docs/guide.md): every feature and every setting · [How it works](docs/how-it-works.md): what happens inside · [Working on it](voice/README.md): the code
 
 <sub>Hey Claude is an independent project. It is not made or endorsed by Anthropic.</sub>
