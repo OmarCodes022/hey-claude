@@ -160,7 +160,7 @@ extension Controller {
     /// waits for the answer without knowing of it, and a note in the chat would cut what it is doing in two.
     func checkSystemQuestion() {
         let isLooking = appWindow.model.isOpen && !session.state.isWorking  // in the settings you press what makes it ask
-        guard settings.isSetUp, !isLooking, SystemQuestion.isOpen() else {
+        guard settings.isSetUp, !isLooking, SystemQuestion.isOpen(whileWorking: session.state.isWorking) else {
             if let systemNote, note == systemNote { note = nil }
             return (systemAsks, systemNote, remindsAt) = (false, nil, nil)
         }

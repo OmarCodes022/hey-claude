@@ -7,19 +7,26 @@ enum SystemQuestion {
                                       "com.apple.coreservices.uiagent"]
 
     nonisolated(unsafe) static var pretended: Bool?  // in tests
-    static func isOpen() -> Bool {
+    /// The window of your password app, which our own tool opens when Claude needs a login. Without that it is your own business.
+    private static let logins = "com.apple.AutoFillPanelService"
+    static let needsFinger = "Your password app is open. Choose the login, and confirm it with your finger."
+    static func isOpen(whileWorking: Bool = false) -> Bool {
         if let pretended { return pretended }
+        return shows(askers) || whileWorking && shows([logins])
+    }
+    private static func shows(_ who: Set<String>) -> Bool {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.contains { window in
             guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, let bounds = window[kCGWindowBounds as String] as? [String: Any],
                   let height = bounds["Height"] as? Double, height > 60 else { return false }
-            return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier.map(askers.contains) ?? false
+            return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier.map(who.contains) ?? false
         }
     }
 
     /// In words to say. macOS writes down what it asks, but only an administrator may read that.
     /// Nothing for a question about another app: whoever uses that sits in front of it.
     static func words() async -> String? {
+        if pretended == nil, !shows(askers), shows([logins]) { return needsFinger }
         let written = await Checks.shell(#"/usr/bin/log show --last 15s --style compact --predicate 'process == "tccd" AND (eventMessage CONTAINS "AUTHREQ_PROMPTING" OR eventMessage CONTAINS "Prompting for access to indirect object") OR process == "replayd" AND eventMessage CONTAINS "userAcknowledgementAlert" OR process == "tccd" AND eventMessage CONTAINS "AUTHREQ_SUBJECT"'"#, seconds: 5)
         let (what, app) = read(written)
         if what != nil, app != "Hey Claude" { return nil }
