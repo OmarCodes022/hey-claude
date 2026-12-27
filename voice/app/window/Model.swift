@@ -11,6 +11,7 @@ final class Model: ObservableObject {
 
     @Published var page = 0
     @Published var step = 0 { didSet { if step != oldValue, step > 0, !settings.isSetUp { settings.set("set_up", false); settings.set("setup_step", step) } } }
+    var cameByItself: Set<MacAccess> = []
     @Published var hasGiven = false  // pressed the button for access to the Mac
     @Published var level = 0.0  // of the microphone
     @Published var score = 0.0  // how much the last sound was like the name
@@ -225,6 +226,10 @@ final class Model: ObservableObject {
     func makeReport() {
         report = "Collecting"
         Task { report = Report.make(settings, claude: await Checks.claudeVersion() ?? "not found") }
+    }
+
+    func reportBug() {
+        Task { NSWorkspace.shared.open(Report.issue(claude: await Checks.claudeVersion() ?? "not found")) }
     }
 
     func removeEverything() {
