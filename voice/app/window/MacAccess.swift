@@ -26,7 +26,7 @@ enum MacAccess: String, CaseIterable {
     var detail: String { page }
     /// The same for each of them, so it is said once.
     static var how: String { "In each list, turn on Hey Claude. \(confirm)" }
-    static var confirm: String { hasOneSwitch ? "When macOS asks, choose \u{201C}Bypass System Protections\u{201D} and confirm. " : "" }
+    static var confirm: String { hasOneSwitch ? "When macOS asks, choose \u{201C}Bypass System Protections\u{201D}, not \u{201C}Choose Apps\u{201D}, and confirm. " : "" }
 
     nonisolated(unsafe) static var pretended: Set<MacAccess>?  // in tests: what is on
     nonisolated(unsafe) static var opened: MacAccess?, openings = 0  // in tests: which list, and how often one was opened
