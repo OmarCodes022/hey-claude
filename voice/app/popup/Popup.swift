@@ -33,6 +33,12 @@ final class Popup: ObservableObject {
     var screen: String? { didSet { if screen != oldValue { move() } } }  // its name, or the one with the mouse
     private func move() { if state != .hidden { panel.present(atTop: isAtTop, on: screen) } }
     private lazy var panel = Panel(popup: self)
+    /// A new window each time: one that lives for hours can get stuck on a single desktop, and is missing on all others.
+    private func appear() {
+        panel.close()
+        panel = Panel(popup: self)
+        panel.present(atTop: isAtTop, on: screen)
+    }
     var press: (Button) -> Void = { _ in }
 
     init() {
@@ -49,7 +55,7 @@ final class Popup: ObservableObject {
         if new == .hidden { return hide() }
         hiding?.cancel()
         hiding = nil
-        if state == .hidden { panel.present(atTop: isAtTop, on: screen) }
+        if state == .hidden { appear() }
         if new != state { changedAt = Date.now.timeIntervalSinceReferenceDate }
         (state, self.text) = (new, text)
     }
@@ -108,10 +114,12 @@ private final class Panel: NSPanel {
         hasShadow = false
         ignoresMouseEvents = true
         hidesOnDeactivate = false
+        isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         let view = ClickableView(rootView: PopupView(popup: popup))
         view.sizingOptions = []  // else long text stretches the window
         contentView = view
+        view.layoutSubtreeIfNeeded()  // empty at first, so that the pill can grow in
     }
 
     /// SwiftUI measures from the top, the screen from the bottom.
