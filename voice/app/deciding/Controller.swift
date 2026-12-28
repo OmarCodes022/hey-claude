@@ -16,7 +16,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     let popup = Popup()
 
     var flow = Flow()
-    let silencer = Silencer(of: { OtherApps.look(); return OtherApps.voices() }, on: { Speaker.id(Speaker.ofCall) })
+    let silencer = Silencer(of: { OtherApps.look(); let playing = OtherApps.voices(); return playing.isEmpty ? OtherApps.call() : playing }, on: { Speaker.id(Speaker.ofCall) })
     let quieter = Silencer(of: OtherApps.media, on: { Speaker.id(Speaker.usual) })  // music and videos, while you two talk
     var talkedTogetherAt = -Double.infinity
     let captions = Captions()
@@ -55,6 +55,9 @@ final class Controller: NSObject, NSApplicationDelegate {
     // Holding the key
     var talkKey = TalkKey()
     var hold = (wasHeard: false, hasVoice: false)  // since you hold it
+    /// What it said while you held the key, so that nobody heard it: when it began, its words, and when you talked last and let go.
+    var unheard = (since: -1.0, words: "", voiceAt: 0.0, letGoAt: 0.0)
+    var awaitsSince: Double?  // you let go, and have heard no answer yet
     var sent: (at: Double, hasVoice: Bool)?  // you let go, and it has not reacted yet
     var quick: NSObjectProtocol?
 
@@ -258,13 +261,17 @@ final class Controller: NSObject, NSApplicationDelegate {
         if job.isOpen, !state.needsClick, flow.isOpen, !flow.isByHand, calledAt < jobAt, !isVoice, state.talk != .speaking { act(flow.close()) }  // from now on only its name
         act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, hasJob: job.isOpen && !state.needsClick, isPlaying: microphone.playback.isPlaying && !OtherApps.media().isEmpty && !quieter.isWorking, at: now))
         if flow.isByHand, isVoice { hold.hasVoice = true }
+        if flow.isByHand, microphone.isTalking { unheard.voiceAt = now }  // it is silent then, so that is you
+        if flow.isHeld, startedTalking == tickedAt { (unheard.since, unheard.words) = (tickedAt, -saidAt.timeIntervalSinceNow < 1 ? said : "") }  // its words can be there first
         checkSent(state)
+        checkAwaited(state)
         checkNeeds()
         keepQuiet()
-        if state.talk == .speaking { silencer.follow() }
-        silencer.isOn = (flow.isSilent || listener.isSpeaking) && state.talk != .off  // never two voices
+        if state.talk == .speaking || flow.isHeld { silencer.follow() }
+        // Never two voices. And not one while you hold the key: the call takes each pause for the end, and one would hear how it begins to answer.
+        silencer.isOn = (flow.isSilent || flow.isHeld || listener.isSpeaking) && state.talk != .off
         microphone.isTalkedOver = state.talk == .speaking && !silencer.isOn
-        if startedTalking == tickedAt { wasSilent = flow.isSilent }
+        if startedTalking == tickedAt { wasSilent = flow.isSilent || flow.isHeld }
         checkPermission(state)
         checkStopping(state)
         keepEars()
@@ -273,6 +280,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         (wasBusy, wasOff) = (isAtWork, state.talk == .off)
         checkUntold(state)
         checkLater(state)
+        checkUnheard(state)
         checkRelay(state)
         checkScreenQuestion(state)
         checkClick(state)
@@ -318,8 +326,10 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     func heard(_ byClaude: Bool, _ text: String) {
         log("\(byClaude ? "Claude" : "You"): \(text)")
+        if unheard.letGoAt > 0, !flow.isHeld, !byClaude || text != unheard.words { flow.hearsNew() }
         guard byClaude else {
             popup.yours = text
+            if flow.isByHand { hold.hasVoice = true }
             overheard.saidAt = .now
             if let command = Command(text) { overheard.begin(); return obey(command) }
             if Overheard.isDoubtful(text) {
@@ -331,6 +341,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             return act(flow.dismiss(at: now, for: 4))  // better quiet than in a loop
         }
         (said, saidAt) = (text, .now)
+        if flow.isHeld || unheard.since == startedTalking { unheard.words = text }
         flow.said(text)
     }
 }

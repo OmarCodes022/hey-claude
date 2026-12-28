@@ -27,11 +27,12 @@ extension Controller {
         }
         else if let sent, sent.hasVoice || state.talk == .thinking { popup.show(.thinking) }
         else if hasWork, !hidesWork, !state.needsClick { popup.show(.working) }
+        else if awaitsSince != nil, !state.needsClick { popup.show(.thinking) }
         else { popup.show(.hidden) }
         thinksSince = state.talk == .thinking ? thinksSince ?? now : nil
         for key in [HotKeys.Key.yes, .no] { keys.set(key, on: askedAt != nil) }
-        keys.set(.dismiss, on: isYourTurn || state.talk == .speaking && !flow.isSilent)
-        let isActive = isYourTurn || state.isWorking || state.talk == .speaking || !permissions.waiting.isEmpty
+        keys.set(.dismiss, on: isYourTurn || awaitsSince != nil || state.talk == .speaking && !flow.isSilent)
+        let isActive = isYourTurn || awaitsSince != nil || state.isWorking || state.talk == .speaking || !permissions.waiting.isEmpty
         keys.set(.stop, on: isActive && !(keys.shortcuts[.stop]?.belongsToTerminals == true && isTerminalInFront))
     }
 

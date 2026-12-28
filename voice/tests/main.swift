@@ -166,7 +166,7 @@ check("the usual ones", keys.count == 5 && keys[.yes]?.label == "\u{2303}\u{2325
 (keys, problems) = HotKeys.read(["talk": "f6", "stop": "off"])
 check("your own, and one switched off", keys[.talk]?.label == "F6" && keys[.stop] == nil && keys[.dismiss]?.label == "esc" && problems.isEmpty)
 (keys, problems) = HotKeys.read(["talk": "x", "stop": "escape"])
-check("wrong or twice: the usual one, and it says so", keys[.talk]?.label == "\u{2303}\u{2325}C" && keys[.stop]?.label == "\u{2303}C" && problems.count == 2)
+check("wrong or twice: the usual one, and it says so", keys[.talk]?.label == "\u{2325}C" && keys[.stop]?.label == "\u{2303}C" && problems.count == 2)
 
 // What the screen says
 
@@ -280,6 +280,15 @@ for text in ["control+option+c", "escape", "control+c", "f6", "shift+command+spa
     check("\(text) stays the same", Shortcut(again) == key)
 }
 check("a plain letter is for typing", Shortcut("a") == nil && Shortcut("shift+a") == nil)
+
+func answered(_ start: (inout Flow) -> Void) -> Bool {  // whether it listens after its answer
+    var flow = Flow(); _ = flow.update(.listening, isBusy: false, isVoice: false, at: 0); start(&flow)
+    for step in 0..<60 { _ = flow.update(step < 40 ? .listening : .speaking, isBusy: false, isVoice: false, at: 2 + Double(step) * 0.05) }
+    return flow.update(.listening, isBusy: false, isVoice: false, at: 5.1).contains(.openEars)
+}
+check("after its name it listens on", answered { _ = $0.called(at: 1) })
+check("after you held the key it does not", !answered { _ = $0.called(at: 1); $0.hold(at: 1.2); _ = $0.letGo(at: 1.9) })
+check("and with the next call it does again", answered { _ = $0.called(at: 0.2); $0.hold(at: 0.3); _ = $0.letGo(at: 0.5); _ = $0.called(at: 1.9) })
 
 // Setup, updates and the report
 
@@ -418,7 +427,8 @@ s = Story(); s.flow.isPush = true; s.press(); s.actions += s.flow.close(); s.let
 s = Story(); s.flow.isPush = true; s.press(); s.letGo(); s.run(0.2); s.press(); s.run(3); check("held again at once", s.flow.isOpen && s.actions.filter { $0 == .closeEars }.isEmpty)
 s = Story(); s.flow.isPush = true; s.call(); s.run(4.2); check("a click is still like the name", s.actions == [.chime, .openEars, .closeEars])
 s = Story(); s.press(); s.run(20); check("holding in hands free", s.flow.isOpen); s.letGo(); s.run(0.9); check("sends too", !s.flow.isOpen)
-s.claude(); s.run(3.7); check("and after the answer it listens as always", s.flow.isOpen); s.run(0.4); check("for 4 seconds", !s.flow.isOpen)
+s.claude(); s.run(1); check("and its answer is the end of it", !s.flow.isOpen)
+s.call(); s.run(1); s.claude(); s.run(3.7); check("after a call it listens as always", s.flow.isOpen); s.run(0.4); check("for 4 seconds", !s.flow.isOpen)
 
 var key = TalkKey()
 check("a press", key.press(at: 10) && !key.isLong(at: 10.6) && key.isLong(at: 10.75))

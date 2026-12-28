@@ -34,6 +34,7 @@ struct Flow {
         return min(1, max(0, (closesAt - now) / (wait > 0 ? wait : Self.usual)))
     }
     private(set) var isHeld = false  // you hold the key
+    private var wasHeld = false  // the last thing you said. Then its answer is the end of it, as in push to talk, until you call again
     private var heldAt = 0.0
     private var leavesAt: Double?  // you let go, and this is the end of the tail
     /// Held, or let go just now. Then no pause and no silence closes the ears.
@@ -54,7 +55,7 @@ struct Flow {
 
     /// You said its name, or pressed the key.
     mutating func called(at now: Double) -> [Action] {
-        (leavesAt, hasComeBack) = (nil, false)
+        (leavesAt, hasComeBack, wasHeld) = (nil, false, false)
         if isOpen, talk == .listening { return openAfterName(at: now) }  // it already listens, so no sound
         var actions: [Action] = []
         if talk == .off, !(isOpen && chimeDue) { actions.append(.startCall) }  // it was not asked to start already
@@ -71,7 +72,7 @@ struct Flow {
     /// The call hears the silence after that, and answers. wasHeard: it could hear you at all. Else there is nothing to wait for.
     mutating func letGo(at now: Double, wasHeard: Bool = true) -> [Action] {
         guard isHeld else { return [] }
-        (isHeld, leavesAt) = (false, now + Self.tail)
+        (isHeld, leavesAt, wasHeld) = (false, now + Self.tail, true)
         return wasHeard ? [] : leave()
     }
 
@@ -81,6 +82,9 @@ struct Flow {
         isCut = wasCut
         return actions
     }
+
+    /// What it says now is a new answer, and not the rest of what you interrupted. On a speaker that plays late, both can look like one.
+    mutating func hearsNew() { if !isHeld { isCut = false } }
 
     /// Closes its ears, and keeps it silent for what it was about to say. seconds: at least that long, because an answer to
     /// your last words may still come.
@@ -134,7 +138,7 @@ struct Flow {
             }
             if old == .speaking || old == .thinking {
                 if isCut, !isOpen {}  // you interrupted it, and let go of the key
-                else if !isDismissed, isCut || !hasJob && !isPlaying && !isPush || isOpen { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
+                else if !isDismissed, isCut || !hasJob && !isPlaying && !isPush && !wasHeld || isOpen { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
                 isCut = false
             }
             if isDismissed, now >= quietUntil { isDismissed = false }
