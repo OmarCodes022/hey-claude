@@ -89,7 +89,7 @@ extension Controller {
             all.append(Option(name: "shortcut_\(key.name)", about: "the keys for \(key.name)", values: "like \(key.usual), double command for two taps, or off", now: { [weak self] in self?.keys.shortcuts[key] == nil ? "off" : settings.shortcuts[key.name].flatMap { Shortcut($0) == nil ? nil : $0 } ?? key.usual }, change: { [weak self] text in
                 if text == "off", key == .talk, settings.isPushToTalk { return "a key, because push to talk needs one" }
                 if text != "off" {
-                    guard let new = Shortcut(text) else { return "like control+option+c, or off" }
+                    guard let new = Shortcut(text) else { return "like option+c, or off" }
                     if let other = self?.keys.shortcuts.first(where: { $0.key != key && $0.value == new })?.key { return "another one: that is already the one for \(other.name)" }
                 }
                 settings.set("shortcuts", settings.shortcuts.merging([key.name: text]) { $1 })

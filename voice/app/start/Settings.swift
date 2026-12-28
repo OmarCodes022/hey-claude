@@ -122,7 +122,7 @@ final class Settings {
     var setupStep: Int { isSetUp ? 0 : Int(number("setup_step") ?? 0) }
     /// Seconds it listens after its name, and after it said something. 0: always say the name.
     var listenSeconds: Double { number("listen_seconds").map { min(60, max(0, $0)) } ?? Flow.usual }
-    /// For "talk", "dismiss" and "stop", like "control+option+c", or "off".
+    /// For "talk", "dismiss" and "stop", like "option+c", or "off".
     var shortcuts: [String: String] { (values["shortcuts"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String } }
     /// It only listens while you hold the key for talking.
     var isPushToTalk: Bool { talkMode == "push_to_talk" }

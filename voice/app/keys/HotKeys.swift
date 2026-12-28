@@ -8,7 +8,7 @@ final class HotKeys {
 
         /// As it is called in the settings, and what it is without them.
         var name: String { ["talk", "dismiss", "stop", "yes", "no"][Int(rawValue) - 1] }
-        var usual: String { ["control+option+c", "escape", "control+c", "control+option+y", "control+option+n"][Int(rawValue) - 1] }
+        var usual: String { ["option+c", "escape", "control+c", "control+option+y", "control+option+n"][Int(rawValue) - 1] }
     }
 
     private static var changed: (Key, _ isDown: Bool) -> Void = { _, _ in }
@@ -54,7 +54,9 @@ final class HotKeys {
     }
 
     /// Whether the keyboard says so. For when macOS does not tell that it was let go. A double tap always gets its end.
-    var isTalkPressed: Bool { shortcuts[.talk].map { !$0.isDouble && CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0.code)) } ?? false }
+    var isTalkPressed: Bool { shortcuts[.talk].map { !$0.isDouble && Self.isPressed(CGKeyCode($0.code)) } ?? false }
+    /// Another one in tests: nobody holds a real key there.
+    nonisolated(unsafe) static var isPressed: (CGKeyCode) -> Bool = { CGEventSource.keyState(.combinedSessionState, key: $0) }
     var hasDouble: Bool { shortcuts.values.contains(where: \.isDouble) }
 
     private var isTaking = false
