@@ -4,6 +4,14 @@ import Foundation
 /// Claude changes the settings itself when you ask for it, with this app run as "--settings". It asks here, and only here is it done.
 extension Controller {
     func option(_ words: [String], answer: @escaping (String) -> Void) {
+        guard words.isEmpty || words.first == "mac_access" else { return take(words, answer) }
+        Task {
+            await MacAccess.look()  // what macOS allows may have changed just now
+            take(words, answer)
+        }
+    }
+
+    private func take(_ words: [String], _ answer: @escaping (String) -> Void) {
         let options = options, words = words.first == "offer" ? Array(words.dropFirst()) : words  // only you decide about the risky ones, so for them it is an offer
         guard let name = words.first else {
             return answer(options.map { "\($0.name) = \($0.now())   (\($0.values)): \($0.about)" }.joined(separator: "\n"))
@@ -39,6 +47,7 @@ extension Controller {
         useSettings()
         appWindow.model.objectWillChange.send()
         if option.restarts { restartsSoon = true }
+        if let words = option.answer?(value) { return answer(words) }
         answer("Done." + (old.isEmpty ? "" : " \(option.name) was \(old), and is now \(option.now()).") + (option.restarts || option.name == "pause" ? " It counts once this talk is over." : ""))
     }
 
