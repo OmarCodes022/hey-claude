@@ -7,6 +7,7 @@ enum Removal {
     static func run() {
         try? SMAppService.mainApp.unregister()
         Notifiers.set(quiet: false)
+        Installer.tidy()
         NSWorkspace.shared.recycle(what()) { _, error in
             DispatchQueue.main.async {
                 guard let error else { return NSApp.terminate(nil) }
