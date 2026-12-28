@@ -60,6 +60,7 @@ extension Controller {
         case .yes, .no: listener.stop(); permissions.answer(button == .yes)
         case .show: note = nil; window.show()
         case .signIn: signIn()
+        case .open: openLacking()
         }
     }
 
