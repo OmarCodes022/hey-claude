@@ -60,7 +60,7 @@ extension Controller {
         }
     }
 
-    func checkUpdates() { Updates.shared.checkDaily(settings) { [weak self] in self?.tell($0) } }
+    func checkUpdates() { Updates.shared.checkDaily(settings) { [weak self] in self?.tell($0, more: .update) } }
 
     /// What writes down speech. It knows one language at a time.
     func startDictations() {

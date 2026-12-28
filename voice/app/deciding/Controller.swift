@@ -88,6 +88,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         return self?.newSounds.has(among: playing, at: ProcessInfo.processInfo.systemUptime) == true
     }
     var lacks: Permit?, lacksSound = false  // see checkAccess
+    var update = Update.no { didSet { if update != oldValue { appWindow.model.objectWillChange.send() } } }
     var signIns = 0  // each press of the button, and each end of one
     var noteEnds: (text: String, isOver: () -> Bool)?  // when a note is not true any more
 
@@ -133,6 +134,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             }
             return NSApp.terminate(nil)
         }
+        DispatchQueue.global().async { Installer.tidy() }
         connect()
         if settings.isSetUp { return begin() }
         if settings.setupStep > 2, !settings.isWithoutFolder { begin() }  // macOS wanted to open the app again in the middle of it
@@ -207,6 +209,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         startDictations()
         checkUpdates()
+        welcomeVersion()
         checkAccess()
         repeating(60) { $0.checkAccess() }
     }
@@ -274,6 +277,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         checkScreenQuestion(state)
         checkClick(state)
         checkSoon(state)
+        checkUpdate(state)
         checkTidy(state)
         checkCall(state)
         draw(state)

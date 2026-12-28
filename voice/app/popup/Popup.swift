@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class Popup: ObservableObject {
     enum State { case hidden, connecting, listening, following, thinking, speaking, working, stopping, stopped, asking, note }
-    enum Button: String { case dismiss = "Dismiss", stop = "Stop", yes = "Yes", no = "No", show = "Show", signIn = "Sign in", open = "Open" }
+    enum Button: String { case dismiss = "Dismiss", stop = "Stop", yes = "Yes", no = "No", show = "Show", signIn = "Sign in", open = "Open", update = "Update" }
 
     @Published fileprivate(set) var state = State.hidden
     @Published fileprivate(set) var text = ""

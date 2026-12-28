@@ -61,6 +61,7 @@ extension Controller {
         case .show: note = nil; window.show()
         case .signIn: signIn()
         case .open: openLacking()
+        case .update: note = nil; startUpdate(shows: true)
         }
     }
 
