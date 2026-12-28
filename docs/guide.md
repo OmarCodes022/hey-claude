@@ -74,7 +74,7 @@ For loud places. Choose it in the settings, under Listening, or say "use push to
 
 | | Hands-free, the usual way | Push to talk |
 |---|---|---|
-| Start | Say its name, or press the key | Hold the key, `Control-Option-C` |
+| Start | Say its name, or press the key, `Option-C` | Hold the key, `Option-C` |
 | Send | It notices when you stop | Let go of the key |
 | Interrupt | Its name, or the key | Hold the key |
 | After its answer | Listens for 4 seconds | Does not listen |
@@ -168,7 +168,7 @@ The last column is what Claude calls it. Most have the same name in the file.
 | **General** | | | |
 | Start at login | on, off | on after the setup | `start_at_login` |
 | Tell me about updates | on, off | on | `tells_updates` |
-| Talk, Dismiss, Stop | [a shortcut](#shortcuts), or off | `Control-Option-C`, `Escape`, `Control-C` | `shortcut_talk`, `shortcut_dismiss`, `shortcut_stop` |
+| Talk, Dismiss, Stop | [a shortcut](#shortcuts), or off | `Option-C`, `Escape`, `Control-C` | `shortcut_talk`, `shortcut_dismiss`, `shortcut_stop` |
 | Pause | 1 minute to a day, or until a time | off | `pause` |
 | Apps on another desktop | on, off | on | `switch_desktops` |
 | Your browser | on, off | on after the setup, if you have one of the browsers | `browser` |
@@ -205,7 +205,9 @@ The last column is what Claude calls it. Most have the same name in the file.
 
 ## Shortcuts
 
-Click one in the settings, under General, and press the new one. Delete turns it off.
+**`Option-C` is for talking.** Press it: the same as saying the name. Hold it, talk, and let go: that is sent at once.
+
+To change a shortcut, click it in the settings, under General, and press the new one. Delete turns it off.
 
 - It needs Control, Option or Command, except for Escape and the F keys. Command with just a letter does not work, because it belongs to every app.
 - **Command, Option or Control twice** works too. Hold the second tap to talk. macOS may use the same for Siri or dictation. Turn that off there first.
