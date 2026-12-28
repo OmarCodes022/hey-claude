@@ -50,16 +50,20 @@ extension Model {
     /// Nothing is skipped the first time. Whoever has used the app before is held up by nothing.
     var isFirst: Bool { !settings.isSetUp }
 
+    /// What is not there yet. Whoever has turned the browser off after the setup does not need its extension.
+    var missingNeeds: [Need] {
+        let now = AccessState.shared.now
+        return Need.allCases.filter { need in
+            switch need {
+            case .apps, .files, .screen, .microphone, .sound: !now.isOn(Permit(rawValue: need.rawValue)!)
+            case .browser: now.needsExtension && (isFirst || settings.usesBrowser)
+            case .voice: !canBeCalled
+            }
+        }
+    }
     /// The first page with something on it that it cannot work without.
-    var missingStep: Int? {
-        let now = AccessState.shared.now
-        if now.missing > 0 { return 2 }
-        return lacksAllow ? 3 : canBeCalled ? nil : 4
-    }
-    var lacksAllow: Bool {
-        let now = AccessState.shared.now
-        return !now.isOn(.microphone) || !now.isOn(.sound) || !app.hasBegun || app.session.wasRefused || now.needsExtension
-    }
+    var missingStep: Int? { [missingNeeds.first?.step, lacksAllow ? 3 : nil].compactMap { $0 }.min() }
+    var lacksAllow: Bool { missingNeeds.contains { $0.step == 3 } || !app.hasBegun || app.session.wasRefused }
 
     /// Going on is the yes to working without asking, which stands right above the button. Whoever has used the app before keeps what they had.
     func leaveAccess() {
@@ -146,6 +150,8 @@ extension Model {
         if isFirst, let missingStep { return step = missingStep }  // it was turned off again meanwhile
         settings.set("set_up", true)
         settings.set("setup_step", nil)
+        settings.set("last_version", Updates.version)
+        settings.set("asked_needs", Need.allCases.map(\.rawValue))
         if !app.microphone.hasNet, !settings.isPushToTalk { app.tell("It does not know your voice yet. Learn it in the settings, or press \(settings.talkKey)") }
         app.begin()
         app.appWindow.close()

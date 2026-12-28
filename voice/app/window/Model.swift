@@ -212,7 +212,20 @@ final class Model: ObservableObject {
 
     // Help
 
+    var isUpdating: Bool { switch app.update { case .loading, .ready: true; default: false } }
+    var hasNewer: Bool { if case .newer = Updates.shared.known { !isUpdating && !update.isEmpty } else { false } }
+    var updateText: String {
+        switch app.update {
+        case .no: update
+        case .loading(let done): done > 0 ? "Downloading, \(Int(done * 100))%" : "Looking"
+        case .ready: "Ready. It opens again as soon as Claude is done"
+        case .failed(let why): why
+        }
+    }
+
     func lookForUpdates() {
+        guard !isUpdating else { return }
+        app.update = .no
         update = "Looking"
         Task {
             switch await Updates.shared.look() {

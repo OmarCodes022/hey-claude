@@ -236,7 +236,11 @@ What it heard and did is in `~/Library/Application Support/Claude Voice/log.txt`
 
 ## Updating
 
-Paste the same line as for installing. The version before goes to the Trash, and your settings and your voice stay:
+The app tells you when a new version is there. Press **Update** in the pop-up or in the settings, under Help, or say "update yourself". It downloads the new version,
+checks that it is a real one, waits until Claude is done, and opens again. The version before goes to the Trash. Your settings, your voice and what you allowed
+in macOS stay. If the new version needs something new, it shows you only that.
+
+**Versions before 1.7.1 have no such button.** Paste the same line as for installing, once:
 
 ```bash
 curl -fsSL https://omarcodes022.github.io/hey-claude/install.sh | bash

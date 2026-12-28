@@ -246,10 +246,10 @@ private struct HelpPage: View {
                 Row(title: "Claude\u{2019}s own screen", detail: "The hidden window it works in") { Push(title: "Open") { model.app.window.show() } }
             }
             Card {
-                Row(title: "Version \(Updates.version)", detail: model.update) {
+                Row(title: "Version \(Updates.version)", detail: model.updateText) {
                     HStack {
-                        if model.update.hasSuffix("is there") { Push(title: "Open the page", kind: .main) { NSWorkspace.shared.open(Updates.page) } }
-                        Push(title: "Look for updates") { model.lookForUpdates() }
+                        if model.hasNewer { Push(title: Installer.canUpdate ? "Update" : "Open the page", kind: .main) { model.app.startUpdate() } }
+                        if !model.isUpdating { Push(title: "Look for updates") { model.lookForUpdates() } }
                     }
                 }
             }

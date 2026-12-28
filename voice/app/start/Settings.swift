@@ -115,6 +115,9 @@ final class Settings {
     var isShownByScript: Bool { claude.hasSuffix("claude-shown.sh") }
     /// Somebody has used it before, so the setup need not come up by itself.
     var isSetUp: Bool { flag("set_up") ?? (session != nil || isBroken) }
+    /// The version that ran here last, and what somebody was already asked for.
+    var lastVersion: String? { text("last_version") }
+    var askedNeeds: [String] { (values["asked_needs"] as? [Any] ?? []).compactMap { $0 as? String } }
     /// Where the setup was, for when macOS opens the app again in the middle of it.
     var setupStep: Int { isSetUp ? 0 : Int(number("setup_step") ?? 0) }
     /// Seconds it listens after its name, and after it said something. 0: always say the name.

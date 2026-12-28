@@ -17,6 +17,12 @@ final class AppWindow: NSObject, NSWindowDelegate {
 
     func showMacAccess() { show(MacAccessView(model: model) { [weak self] in self?.showSettings() }.padding(.top, 40).ignoresSafeArea(), "Mac permissions") }
 
+    func showNews(_ needs: [Need], version: String, closed: @escaping () -> Void) {
+        show(NewsView(model: model, needs: needs, version: version) { [weak self] in self?.close() }.padding(.top, 40).ignoresSafeArea(), "Hey Claude \(version)")
+        onClose = closed
+    }
+    private var onClose: (() -> Void)?
+
     func showLearning(long: Bool = false) {
         model.learnsLong = long
         show(LearnView(model: model) { [weak self] in self?.showSettings() }.padding(.top, 40).ignoresSafeArea(), "Your voice")
@@ -45,6 +51,8 @@ final class AppWindow: NSObject, NSWindowDelegate {
 
     func windowWillClose(_: Notification) {
         model.isOpen = false
+        onClose?()
+        onClose = nil
         DispatchQueue.main.async { [self] in if !model.isOpen { window?.contentView = NSView() } }  // or it goes on moving, unseen
     }
 

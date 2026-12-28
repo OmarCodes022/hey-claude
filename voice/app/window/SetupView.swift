@@ -109,7 +109,6 @@ private struct Allow: View {
     @ObservedObject var model: Model
     @ObservedObject private var state = AccessState.shared
     @State private var asksForExtension = false  // once here, a row stays, so that it can turn green
-    @State private var hasOpenedStore = false
 
     var body: some View {
         let session = model.app.session, hasExtension = !state.now.needsExtension, isStuck = model.saidNo || session.hasGivenUp || session.state.needsClick && !model.answersItself
@@ -121,8 +120,7 @@ private struct Allow: View {
                     PermitRow(.sound)
                     if asksForExtension, state.now.hasBrowser {
                         Line()
-                        CheckRow(title: "Your browser", detail: hasExtension ? "Claude can use websites where you are signed in" : hasOpenedStore ? "It turns green once the extension is there. If a company manages this Mac, it may have to allow that first" : "Add Anthropic\u{2019}s Claude extension, so that Claude can use websites where you are signed in",
-                                 state: hasExtension ? .fine : .waiting, button: hasExtension ? "" : "Get it") { hasOpenedStore = true; Reach.getExtension() }
+                        ExtensionRow()
                     }
                     if model.asksForFolder {
                         Line()
