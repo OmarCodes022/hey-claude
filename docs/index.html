@@ -32,7 +32,7 @@
   <nav>
     <a class="home" href="#top"><svg><use href="#chair"/></svg>Hey Claude</a>
     <a href="#install">Install</a>
-    <a href="https://github.com/OmarCodes022/hey-claude">GitHub</a>
+    <a href="https://github.com/OmarCodes022/hey-claude" data-count="github-top">GitHub</a>
   </nav>
   <div class="hero" id="top">
     <h1>Just talk.</h1>
@@ -40,7 +40,7 @@
     <div class="line">
       <svg class="mark" aria-hidden="true"><use href="#chair"/></svg>
       <div><span>Paste this into Terminal</span><code id="line">curl -fsSL <b>https://omarcodes022.github.io/hey-claude/install.sh</b> | bash</code></div>
-      <button type="button" data-copy="line" aria-live="polite"><svg aria-hidden="true"><use href="#copy"/></svg><i>Copy</i></button>
+      <button type="button" data-copy="line" data-count="copy-top" aria-live="polite"><svg aria-hidden="true"><use href="#copy"/></svg><i>Copy</i></button>
     </div>
     <small>It needs an Apple chip, macOS 26 or newer, and <a href="https://code.claude.com">Claude Code</a> with a Claude plan.</small>
   </div>
@@ -50,7 +50,7 @@
       <img src="images/film.webp" width="1088" height="564" alt="Somebody asks from an armchair, and the computer across the room does it: photos, the calendar, a message, the downloads">
     </picture>
     <video src="ad.mp4" preload="none" playsinline aria-label="The film with sound: music, windows, a search and a message, all by voice"></video>
-    <button type="button" id="watch"><svg aria-hidden="true"><use href="#play"/></svg><span>Watch with sound</span></button>
+    <button type="button" id="watch" data-count="film-watch"><svg aria-hidden="true"><use href="#play"/></svg><span>Watch with sound</span></button>
     <button type="button" id="close" aria-label="Close the film"><svg aria-hidden="true"><use href="#cross"/></svg></button>
   </div>
 </header>
@@ -97,7 +97,7 @@
     <div class="line">
       <svg class="mark" aria-hidden="true"><use href="#chair"/></svg>
       <div><span>Paste this into Terminal</span><code id="line2">curl -fsSL <b>https://omarcodes022.github.io/hey-claude/install.sh</b> | bash</code></div>
-      <button type="button" data-copy="line2" aria-live="polite"><svg aria-hidden="true"><use href="#copy"/></svg><i>Copy</i></button>
+      <button type="button" data-copy="line2" data-count="copy-install" aria-live="polite"><svg aria-hidden="true"><use href="#copy"/></svg><i>Copy</i></button>
     </div>
     <ol class="after">
       <li><h3>It installs</h3><p>The line downloads the finished app, checks its signature, and puts it into Applications. <a href="install.sh">Read the script</a></p>
@@ -117,7 +117,7 @@ cd hey-claude
         </div>
         <div>
           <h3>With a DMG</h3>
-          <p>It is in the <a href="https://github.com/OmarCodes022/hey-claude/releases/latest">releases</a>. macOS stops an app from a browser that Apple has not checked, so it takes a few steps more:</p>
+          <p>It is in the <a href="https://github.com/OmarCodes022/hey-claude/releases/latest" data-count="releases-dmg">releases</a>. macOS stops an app from a browser that Apple has not checked, so it takes a few steps more:</p>
           <ol>
             <li>Drag the armchair onto Applications.
             <li>Open Hey Claude there. macOS says “Not Opened”. Press Done.
@@ -138,8 +138,8 @@ cd hey-claude
 <footer>
   <svg><use href="#chair"/></svg>
   <a class="get" href="#install">Install Hey Claude</a>
-  <p><a href="https://github.com/OmarCodes022/hey-claude/blob/main/docs/guide.md">Guide</a> <a href="https://github.com/OmarCodes022/hey-claude/blob/main/docs/how-it-works.md">How it works</a> <a href="https://github.com/OmarCodes022/hey-claude">GitHub</a></p>
-  <small>It uses your apps with <a href="https://github.com/OmarCodes022/mitten">Mitten</a>, our own tool for that.</small>
+  <p><a href="https://github.com/OmarCodes022/hey-claude/blob/main/docs/guide.md" data-count="github-guide">Guide</a> <a href="https://github.com/OmarCodes022/hey-claude/blob/main/docs/how-it-works.md" data-count="github-how-it-works">How it works</a> <a href="https://github.com/OmarCodes022/hey-claude" data-count="github-footer">GitHub</a></p>
+  <small>It uses your apps with <a href="https://github.com/OmarCodes022/mitten" data-count="github-mitten">Mitten</a>, our own tool for that.</small>
   <small><a href="https://github.com/OmarCodes022/hey-claude/blob/main/LICENSE">Open source, AGPL-3.0</a>. Hey Claude is an independent project. It is not made or endorsed by Anthropic.</small>
 </footer>
 
