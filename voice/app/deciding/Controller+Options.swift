@@ -4,9 +4,10 @@ import Foundation
 /// Claude changes the settings itself when you ask for it, with this app run as "--settings". It asks here, and only here is it done.
 extension Controller {
     func option(_ words: [String], answer: @escaping (String) -> Void) {
-        guard words.isEmpty || words.first == "mac_access" else { return take(words, answer) }
+        let name = words.first { $0 != "offer" }
+        guard name == nil || name == "mac_access" || name == "update" else { return take(words, answer) }
         Task {
-            await MacAccess.look()  // what macOS allows may have changed just now
+            if name == "update" { _ = await Updates.shared.look(for: 4) } else { await MacAccess.look() }  // it may have changed just now
             take(words, answer)
         }
     }
@@ -52,7 +53,7 @@ extension Controller {
     }
 
     /// Nobody wants anything, and nothing has to be told.
-    private var isIdle: Bool {
+    var isIdle: Bool {
         !flow.isOpen && !job.isOpen && untold.isEmpty && relayed == nil && laterRelays.isEmpty && permissions.waiting.isEmpty && !restartsSoon && !noteAtWork && pausesSoon == nil && sent == nil
     }
 
@@ -79,9 +80,14 @@ extension Controller {
         }
     }
 
+    /// Nobody talks, works or waits for a word.
+    func isQuiet(_ state: Session.State) -> Bool {
+        !state.isWorking && (state.talk == .off || state.talk == .listening && -callSpokeAt.timeIntervalSinceNow > 3 && -saidAt.timeIntervalSinceNow > 3) && !flow.isOpen && untold.isEmpty && relayed == nil && permissions.waiting.isEmpty
+    }
+
     /// Claude itself asked for it, so not before it has told you.
     func checkSoon(_ state: Session.State) {
-        guard restartsSoon || pausesSoon != nil, !state.isWorking, state.talk == .off || state.talk == .listening && -callSpokeAt.timeIntervalSinceNow > 3 && -saidAt.timeIntervalSinceNow > 3, !flow.isOpen, untold.isEmpty, relayed == nil, permissions.waiting.isEmpty else { return }
+        guard restartsSoon || pausesSoon != nil, isQuiet(state) else { return }
         if restartsSoon {
             log("starts Claude again with the new settings")
             restartsForYou = true
