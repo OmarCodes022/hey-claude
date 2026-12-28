@@ -1,35 +1,41 @@
 import SwiftUI
 
-/// The one big yes: access to the Mac, and with it Claude works without asking. Whoever does not want that goes on without it, and is asked
-/// before risky things. All of it can be changed in the settings.
+/// Access to the Mac, and with it Claude works without asking. All three switches are needed: without them Claude gets into no app, or macOS stops it
+/// in the middle of the work with a question that only a click can answer.
 struct AccessView: View {
     @ObservedObject var model: Model
     @ObservedObject private var state = AccessState.shared
 
     var body: some View {
         let missing = state.now.missing
-        SetupStep(model: model, title: "Let Claude work on your Mac", text: "Turn on Hey Claude in three lists. Only once.",
-                  next: missing == 0 || model.hasGiven ? "Continue" : "Not now", go: { model.leaveAccess() }, isQuiet: missing > 0 && !model.hasGiven) {
+        SetupStep(model: model, title: "Let Claude work on your Mac", text: "Turn on Hey Claude in these three lists, only once. This is how Claude sees, clicks and types in your apps, and gets to your files.",
+                  isReady: missing == 0 || !model.isFirst, go: { model.leaveAccess() }, isQuiet: missing > 0) {
             VStack(spacing: 11) {
                 Promises()
                 Card { AccessRows(hasButtons: false) }
                 if missing > 0 {
-                    Push(title: model.hasGiven ? "Open the next one" : "Give access", kind: .main) { model.giveAccess() }
-                    Text(model.hasGiven ? "\(MacAccess.confirm)Not in the list? Press + there, and choose Hey Claude in Applications." : MacAccess.confirm)
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.8)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    Push(title: missing < MacAccess.allCases.count || model.hasGiven ? "Open the next one" : "Give access", kind: .main) { model.giveAccess() }
+                    Text(hint).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.8)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 } else { Label("All set. Nothing stops Claude now.", systemImage: "checkmark.circle.fill").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Look.good).padding(.vertical, 6) }
-                Text("With access, Claude changes files, runs commands and sends things without asking first. Have a backup. You can change this in the settings.")
-                    .font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                if model.isFirst {
+                    Text("Claude changes files, runs commands and sends things without asking first. Have a backup. You can change this in the settings.")
+                        .font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(width: 560)
         }
         .task {
-            guard !model.settings.isSetUp, model.settings.hasJustAgreed else { return }
+            guard model.isFirst, model.settings.hasJustAgreed else { return }
             model.hasGiven = true  // before macOS opened the app again
             try? await Task.sleep(for: .seconds(1))  // so that a switch that is on already counts
             if (1..<MacAccess.allCases.count).contains(state.now.missing) { model.openNextByItself() }
         }
         .onChange(of: missing) { old, new in if new < old, new > 0 { model.openNextByItself() } }
+    }
+
+    private var hint: String {
+        guard model.hasGiven else { return MacAccess.confirm }
+        return "\(MacAccess.confirm)Not in the list? Press + there, and choose Hey Claude in Applications. If a company manages this Mac and does not allow it, Hey Claude cannot work here."
     }
 }
 

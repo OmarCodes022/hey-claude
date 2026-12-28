@@ -22,7 +22,7 @@ final class Model: ObservableObject {
     @Published var checks = Checks()
     @Published var isChecking = false
     @Published var isStarting = false
-    @Published var hasAskedForSound = false
+    @Published var asksForFolder = false  // Claude has a question about it that only a person can answer
     @Published var learning = Learning.off
     @Published var words: [[Float]] = []  // the recordings, only here
     @Published var learnHint = ""
