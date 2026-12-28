@@ -24,6 +24,11 @@ struct Relay {
         ask("You finished some work, and I have not heard how it went: \(words.prefix(900)) Tell me just that, in one or two short sentences", "Your photos are sorted. Three of them could not be opened.")
     }
 
+    /// Said while the key was still held.
+    static func again(_ words: String) -> String {
+        ask("I was still talking when you said this, so I did not hear it: \"\(words.prefix(900))\" Tell me just that once more, in the same words", "Yes, I can hear you.")
+    }
+
     private static func ask(_ what: String, _ example: String) -> String {
         "\(mark), which I did not type: \(what), and go on with your work. On the call, say it as yourself, and end there: "
             + "no word of an agent, a reply, a note or a chat, because I cannot see them. For example: \"\(example)\""
