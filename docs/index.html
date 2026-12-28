@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Hey Claude for Mac</title>
-<meta name="claude:search" content="Download page of Hey Claude, a hands-free voice app for the Mac that works through Claude Code. Shows a film of the app, what you can ask, and drawn steps for installing it. An evening sky with an orange armchair. Also: landing page, product website, voice assistant.">
+<meta name="claude:search" content="Download page of Hey Claude, a hands-free voice app for the Mac that works through Claude Code. Shows a film of the app, which also plays with sound, what you can ask, and drawn steps for installing it. An evening sky with an orange armchair. Also: landing page, product website, voice assistant.">
 <meta name="description" content="Just talk. Say &quot;Claude&quot;, ask, and your own Claude Code does it on your Mac.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="images/icon.png">
-<link rel="stylesheet" href="site.css?v=a542acd2">
+<link rel="stylesheet" href="site.css?v=cb7513a2">
 </head>
 <body>
 
@@ -23,6 +23,8 @@
     <rect x="18" y="76" width="64" height="13" rx="6" fill="#c8432f"/>
   </symbol>
   <symbol id="copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M8 5.6v12.8c0 1 1.1 1.6 2 1.1l10-6.4c.8-.5.8-1.7 0-2.2L10 4.5c-.9-.5-2 .1-2 1.1Z" fill="currentColor"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.6 4.6L19 7.5"/></symbol>
 </svg>
 
@@ -42,10 +44,15 @@
     </div>
     <small>It needs an Apple chip, macOS 26 or newer, and <a href="https://code.claude.com">Claude Code</a> with a Claude plan.</small>
   </div>
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="images/film-still.webp">
-    <img src="images/film.webp" width="1088" height="564" alt="Somebody asks from an armchair, and the computer across the room does it: photos, the calendar, a message, the downloads">
-  </picture>
+  <div class="film" id="film">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="images/film-still.webp">
+      <img src="images/film.webp" width="1088" height="564" alt="Somebody asks from an armchair, and the computer across the room does it: photos, the calendar, a message, the downloads">
+    </picture>
+    <video src="ad.mp4" preload="none" playsinline aria-label="The film with sound: music, windows, a search and a message, all by voice"></video>
+    <button type="button" id="watch"><svg aria-hidden="true"><use href="#play"/></svg><span>Watch with sound</span></button>
+    <button type="button" id="close" aria-label="Close the film"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+  </div>
 </header>
 
 <main>
@@ -146,6 +153,25 @@ cd hey-claude
     button.classList.add('did')
     clearTimeout(button.wait); button.wait = setTimeout(() => { show(button, '#copy', 'Copy'); button.classList.remove('did') }, 2200)
   }
+
+  // The film with sound plays in the place of the silent one: the page goes dark around it, and comes back at the end.
+  const film = document.getElementById('film'), video = film.querySelector('video'), watch = document.getElementById('watch'), page = document.documentElement
+  const end = (word) => {
+    if (!page.classList.contains('watching')) return
+    page.classList.remove('watching'); video.pause(); video.controls = false
+    watch.querySelector('span').textContent = word
+    if (document.fullscreenElement) document.exitFullscreen()
+    watch.focus({ preventScroll: true })
+  }
+  watch.onclick = async () => {
+    page.classList.add('watching')
+    film.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    video.currentTime = 0
+    try { await video.play(); video.controls = true } catch { end('Watch with sound') }
+  }
+  video.onended = () => end('Watch again')
+  document.getElementById('close').onclick = () => end('Watch with sound')
+  addEventListener('keydown', event => { if (event.key === 'Escape' && !document.fullscreenElement) end('Watch with sound') })
 }
 </script>
 </body>
