@@ -46,6 +46,7 @@ struct SettingsView: View {
 
 private struct GeneralPage: View {
     @ObservedObject var model: Model
+    @ObservedObject private var access = AccessState.shared
     var body: some View {
         Card {
             Row(title: "Start at login") { LoginFlip(model: model) }
@@ -63,9 +64,10 @@ private struct GeneralPage: View {
         }
         PauseCard(model: model)
         Card {
-            let missing = MacAccess.missing
-            Row(title: "Mac permissions", detail: missing == 0 ? "All allowed" : "\(missing) can still stop Claude with a question of macOS") { Push(title: "Show") { model.app.appWindow.showMacAccess() } }
+            let missing = access.now.missing, isDeaf = access.now.permits[.sound] == .off
+            Row(title: "Mac permissions", detail: isDeaf ? "The sound of other apps is off, and it needs that" : missing == 0 ? "All allowed" : "\(missing) can still stop Claude") { Push(title: "Show") { model.app.appWindow.showMacAccess() } }
         }
+        .task { access.refresh() }
     }
 
     private func key(_ key: HotKeys.Key, _ title: String, _ detail: String) -> some View {
