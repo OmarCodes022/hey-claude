@@ -79,6 +79,7 @@ final class Session {
     /// It usually takes a second or two. A new version may look different, so that the app cannot read it.
     var isSlow: Bool { !state.isReady && startedAt != .distantPast && -startedAt.timeIntervalSinceNow > 25 }
     func start() {
+        wasRefused = false
         terminal.stop()  // never two in the same conversation
         let known = settings.session
         let id = known ?? UUID().uuidString.lowercased()
@@ -91,7 +92,7 @@ final class Session {
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
                      "--disallowedTools", "AskUserQuestion,EnterPlanMode",
                      ] + (knowsSnapshot ? ["--system-prompt-snapshot", "off"] : []) + [  // or an old conversation keeps its old instructions
-                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language, barred: Hands.barred(asksNever: settings.hasFullAccess)), "--append-system-prompt", Briefing.session(settings.call, key: settings.isPushToTalk ? settings.talkKey : nil, apps: settings.apps, ways: Ways.all, asksNever: settings.hasFullAccess, hasHands: Hands.isThere, used: Used.apps(), learned: Ways.learned)]
+                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language, barred: Hands.barred(asksNever: settings.hasFullAccess)), "--append-system-prompt", Briefing.session(settings.call, key: settings.isPushToTalk ? settings.talkKey : nil, apps: settings.apps, ways: Ways.all, asksNever: settings.hasFullAccess, hasHands: Hands.isThere, used: Used.apps(), learned: Ways.learned, lacks: Permit.allCases.filter { $0.state == .off }.map(\.rawValue), plainBrowser: settings.usesBrowser && Reach.hasExtension == true ? nil : Reach.plainBrowser)]
             + Hands.arguments(asksNever: settings.hasFullAccess)
             + [settings.usesBrowser && Reach.hasExtension == true ? "--chrome" : "--no-chrome"]  // without the extension it would only ask about it
             + (settings.showsSession && !settings.isShownByScript ? ["--remote-control", "Voice (hidden session)"] : [])
