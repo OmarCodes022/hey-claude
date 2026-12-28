@@ -27,8 +27,9 @@ final class Playback {
     init(of sources: @escaping () -> [AudioObjectID] = OtherApps.playing, removes: Bool = false) { (self.sources, self.removes) = (sources, removes) }
 
     /// Listens to this app's own silence for a moment, because that is when macOS asks if it may.
-    static func ask() {
+    static func ask(heard: @escaping () -> Void = {}) {
         let one = Playback(of: { OtherApps.own().map { [$0] } ?? [] })
+        one.onSound = { if vDSP.maximumMagnitude(UnsafeBufferPointer(start: $0.floatChannelData![0], count: Int($0.frameLength))) > 0.001 { heard() } }
         one.follow()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { one.stop() }
     }
@@ -42,6 +43,9 @@ final class Playback {
         (apps, self.speaker, hasFailed, triedAt) = (playing, speaker, false, .now)
         if !playing.isEmpty, !speaker.isEmpty, !start() { stop(); hasFailed = true }  // tried again a bit later
     }
+
+    /// What began while macOS did not allow it stays silent for good, so it has to begin again.
+    func beginAgain() { stop(); (apps, speaker) = ([], "") }
 
     /// The last part of it, or nothing while it is quiet.
     func latest(_ count: Int) -> [Float]? {
