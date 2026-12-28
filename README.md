@@ -71,7 +71,7 @@ Paste this into Terminal:
 curl -fsSL https://omarcodes022.github.io/hey-claude/install.sh | bash
 ```
 
-It downloads the finished app, checks its signature, puts it into Applications and opens it. Then the setup shows you the rest. The same line updates it later.
+It downloads the finished app, checks its signature, puts it into Applications and opens it. Then the setup shows you the rest. Later it updates itself, when you press Update.
 You can [read the script](docs/install.sh) first: it is short.
 
 You need a Mac with an Apple chip, macOS 26 or newer, and [Claude Code](https://code.claude.com) with its voice call, signed in with a Claude plan.
