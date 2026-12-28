@@ -15,11 +15,11 @@ It opens by itself the first time, and takes a few minutes. When macOS wants to 
 |---|---|
 | Just talk | What it is |
 | Checking your Mac | Looks for Claude Code, your sign-in and the voice call. You choose the language |
-| Let Claude work on your Mac | Three switches in System Settings: clicking, all your files, seeing the screen. With "Give access", Claude [does not ask](#how-much-it-asks) any more. With "Not now", it asks before risky things |
-| A few things to allow | The microphone, the sound of other apps, and a folder in which Claude works: `Hey Claude` in your home folder. macOS can also ask for contacts, calendar, photos and more now instead of later. [Your browser and other desktops](#apps-and-browser) are on after this page |
-| Say "Claude" | Ten times. It learns your voice on your Mac, in about half a minute. The recordings are not kept |
+| Let Claude work on your Mac | Three switches in System Settings: your apps, all your files, seeing the screen. From here on Claude [does not ask](#how-much-it-asks) before it does something. You can change that in the settings |
+| A few things to allow | The microphone, the sound of other apps, and the Claude extension, if your usual browser is one that it exists for. The folder in which Claude works comes by itself: `Hey Claude` in your home folder. Optional: contacts, calendar, photos and more, asked now instead of later. [Your browser and other desktops](#apps-and-browser) are on after this page |
+| Say "Claude" | Ten times. It learns your voice on your Mac, in about half a minute. The recordings are not kept. When it is hard to hear you, you can hold a key to talk instead |
 | Now for real | One real request |
-| It is ready | Start at login is on. You can turn it off here |
+| It is ready | How to interrupt it and how to stop it. It starts when you log in, which you can turn off in the settings |
 
 "Check everything again" in the settings, under Help, runs it once more.
 
@@ -91,8 +91,8 @@ In the settings, under Claude, "Ask for my permission". Or say it: "never ask me
 
 | | When Claude asks | What a yes covers |
 |---|---|---|
-| **Never** | It does not. "Give access" in the setup turns this on | |
-| **If risky** | When it thinks that something is risky. You get this with "Not now" | More of the same until that job is done: the same program, the same tool, or other files. Deleting, paying, pushing and publishing are asked each time |
+| **Never** | It does not. This is on from the setup | |
+| **If risky** | When it thinks that something is risky | More of the same until that job is done: the same program, the same tool, or other files. Deleting, paying, pushing and publishing are asked each time |
 | **Always** | Before every change | Only that. Not asked twice: exactly the same, commands that only look, and files in the same folder |
 
 **How to answer.** Questions that come together are asked as one. You have a minute to say yes or no. Or use the buttons, or `Control-Option-Y` and
@@ -111,12 +111,27 @@ like "only the first one". Claude gets your words, and they never count as a yes
 
 - **Apps on another desktop.** Without this, Claude cannot reach an app while another one is in full screen. It is a setting of macOS, so it
   counts for everything you do.
-- **Your browser.** Claude can use pages where you are signed in. It needs Chrome, Arc, Brave, Edge or Vivaldi, with the Claude extension of Anthropic.
-- **Mac permissions**, in the settings under General, shows what macOS allows. With all three switches on, macOS asks much less in the middle of the work.
+- **Your browser.** Claude can use pages where you are signed in. In Chrome, Arc, Brave, Edge and Vivaldi it does so with the Claude extension of Anthropic. Safari and others it uses like any other app.
+- **Mac permissions**, in the settings under General, shows [what macOS allows](#what-macos-allows).
 - **The next three need "Never"** under [how much it asks](#how-much-it-asks), because they belong to the app's own tool.
 - **In the background.** Say "do it in the background", and go on working. Claude says so when something needs the app in front.
 - **Passwords.** When Claude needs a login, it opens your password app, and you confirm with your finger. It has to be turned on in System Settings, General, AutoFill & Passwords.
 - **Quicker the second time.** What worked twice in an app is kept on your Mac. Ask "what ways do you know?", or say "forget the way for Notes".
+
+## What macOS allows
+
+| | Needed? | Without it |
+|---|---|---|
+| Microphone | Yes | It hears nothing |
+| Sound of other apps | Yes | A video or its own voice could call it |
+| System & App Protection Override (Accessibility before macOS 27.3) | Yes | Claude cannot use your apps |
+| Full Disk Access | Yes | Some files stay closed, and macOS can stop the work with a question |
+| Screen & System Audio Recording | Yes | No pictures of the screen, for games and drawings |
+| Contacts, calendar, reminders, photos, camera, location, Bluetooth | Optional | Only that one thing |
+
+The setup only ends when the needed ones are on. **To turn one on later:** in the settings, General, Mac permissions. Or just say it: "give yourself access to my files". Claude also asks you when a request needs
+one that is off, and tells you what is off when you want to know. It opens the right place, and you turn it on there: macOS lets no app do that by itself.
+When the sound of other apps or the use of your apps is turned off later, the app says so.
 
 ## While the Mac is locked
 
@@ -171,7 +186,7 @@ The last column is what Claude calls it. Most have the same name in the file.
 | Screen | one of yours, or where the mouse is | where the mouse is | `popup_screen` |
 | Live words, while Claude talks | on, off | on | `live_words` |
 | **Claude** | | | |
-| Ask for my permission | Never, If risky, Always | [depends on the setup](#how-much-it-asks) | `permissions`: `never`, `auto`, `manual` |
+| Ask for my permission | Never, If risky, Always | [Never](#how-much-it-asks) | `permissions`: `never`, `auto`, `manual` |
 | Your usual apps | up to 12 that are asked for together | none | `apps` |
 | Work while the Mac is locked | on, off | on | `while_locked` |
 | Which Claude | Sonnet, Opus, Haiku | Sonnet | `model` |
