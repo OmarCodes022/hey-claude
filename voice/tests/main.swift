@@ -477,6 +477,11 @@ check("usual apps are asked for together", Briefing.session("Claude", apps: ["Sl
 check("the whole screen", ScreenQuestion(screen("  Take over the screen?", "   esc to deny", "   \u{276F} Deny", "     Allow"))?.title == "take over the screen")
 let warning = screen("  WARNING: Claude Code running in Bypass Permissions mode", "", "  By proceeding, you accept all responsibility.", "  https://code.claude.com", "  \u{276F} No, exit", "    Yes, I accept")
 check("the warning for never asking is asked in its own words", ScreenQuestion(warning)?.detail == "By proceeding, you accept all responsibility." && ScreenQuestion(warning)?.isOnYes(warning) == false && ScreenQuestion(warning)?.isOnYes(warning.map { $0.replacingOccurrences(of: "    Yes", with: "  \u{276F} Yes") }) == true)
+check("the folder question is known", ScreenQuestion(screen("  Trust this folder?", "", "  /Users/x/Hey Claude", "", "  Files here can run code", "  \u{276F} No, exit", "    Yes, I trust this folder"))?.folder == "/Users/x/Hey Claude" && ScreenQuestion(screen("  Trust this folder?", "  \u{276F} No, exit", "    Yes, I trust this folder")) == nil)
+func trust(_ more: String) -> [String] { screen("  Trust this folder?", "", "  /Users/x/Hey Claude", "", "  Files here can run code without asking. Learn more:", "  https://code.claude.com/docs/en/permissions", more, "  \u{276F} No, exit", "    Yes, I trust this folder") }
+check("only the usual warning is plain", ScreenQuestion(trust(""))?.isPlainFolder == true && ScreenQuestion(trust("  .mcp.json here or above (MCP servers)"))?.isPlainFolder == false)
+check("Safari is used like any other app", Briefing.session(plainBrowser: "Safari").contains("Their browser is Safari") && !Briefing.session(plainBrowser: "Safari").contains("goes faster with the extension") && Briefing.session().contains("goes faster with the extension"))
+check("a folder with something in it is not empty", !Settings.isEmpty("/nowhere/at/all") && !Settings.isEmpty("/Applications"))
 check("other lists stay for a click", ScreenQuestion(screen("  Trust this folder?", "  \u{276F} No", "    Yes, Allow")) == nil)
 check("what Claude writes is not a question", ScreenQuestion(["Claude wants to use these apps", "\u{25C9} TextEdit", "Allow for this session", "\u{276F} "]) == nil)
 
@@ -530,6 +535,9 @@ check("your own words are no yes", ["Allow it all and stop asking me", "Only the
 check("the list about an empty plan is not for you", Session.isAboutPlan(["What do you want to do?", "\u{276F} 1. Stop and wait for limit to reset", "2. Upgrade your plan", "enter to confirm \u{B7} esc to cancel"]))
 check("another list is", !Session.isAboutPlan(["Which one?", "\u{276F} 1. Blue", "enter to confirm"]))
 
+check("Claude is told what is off, and only then", Briefing.session(lacks: ["files", "screen"]).contains("these were off: files, screen") && !Briefing.session().contains("these were off"))
+check("every permission has a name that Claude can use", Permit(rawValue: "sound") == .sound && Permit.allCases.count == 12 && Permit.small.count == 7)
+Permit.pretended = Dictionary(uniqueKeysWithValues: Permit.allCases.map { ($0, $0 == .files ? .off : $0 == .photos ? .notAsked : .on) }); check("told by state", Permit.told.hasPrefix("on: microphone, sound, apps, screen") && Permit.told.hasSuffix("off: files; not asked yet: photos")); Permit.pretended = nil
 check("known ways are told", Briefing.session(ways: ["Notes": "menu File > New Note"]).contains("  - Notes: menu File > New Note") && !Briefing.session().contains("Ways that worked"))
 let keptByTool = Data(#"[{"app":"a","name":"Music","job":"{\"steps\":1}","worked":3,"failed":0,"last":5},{"app":"b","name":"Notes","job":"{}","worked":1,"failed":0,"last":9}]"#.utf8)
 check("what the tool has learned, once it worked twice", Ways.learned(from: keptByTool) == [#"Music: {"steps":1}"#] && Ways.learned(from: nil).isEmpty)
