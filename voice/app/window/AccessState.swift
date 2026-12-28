@@ -7,15 +7,20 @@ final class AccessState: ObservableObject {
     static let shared = AccessState()
 
     struct Now: Equatable {
-        var on: Set<MacAccess> = [], hasAskedTheRest = false, switchesDesktops = false, hasExtension = false
+        var permits: [Permit: Permit.State] = [:], switchesDesktops = false, hasBrowser = false, hasExtension: Bool?, isInUsual: Bool?
+        func isOn(_ one: Permit) -> Bool { permits[one] == .on }
+        /// The big ones in System Settings.
+        var on: Set<MacAccess> { Set(MacAccess.allCases.filter { isOn($0.permit) }) }
         var missing: Int { MacAccess.allCases.count - on.count }
+        /// Everybody who has such a browser needs the extension for it. When macOS does not let the app look, nobody is held up by it.
+        var needsExtension: Bool { hasBrowser && isInUsual == false }
     }
     @Published private(set) var now = Now()
 
     private init() { refresh() }
 
     func refresh() {
-        let new = Now(on: Set(MacAccess.allCases.filter(\.isAllowed)), hasAskedTheRest: MacAccess.hasAskedTheRest, switchesDesktops: Reach.switchesDesktops, hasExtension: Reach.hasExtension == true)
+        let new = Now(permits: Dictionary(uniqueKeysWithValues: Permit.allCases.map { ($0, $0.state) }), switchesDesktops: Reach.switchesDesktops, hasBrowser: Reach.browser != nil, hasExtension: Reach.hasExtension, isInUsual: Reach.isInUsual)
         if new != now { now = new }
     }
 
@@ -25,7 +30,7 @@ final class AccessState: ObservableObject {
             refresh()
             await MacAccess.look()
             refresh()
-            try? await Task.sleep(for: .seconds(0.7))
+            try? await Task.sleep(for: .seconds(now.missing == 0 && now.isOn(.sound) && !now.needsExtension ? 4 : 0.7))  // all there, so only for the one who turns something off
         }
     }
 }

@@ -6,7 +6,7 @@ enum Main {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--hook") { return HookServer.ask() }
         if let at = CommandLine.arguments.firstIndex(of: "--settings") { return HookServer.option(Array(CommandLine.arguments[(at + 1)...])) }
-        if CommandLine.arguments.contains("--allowed") { return print(MacAccess.allCases.filter(\.isOn).map(\.rawValue).joined(separator: " ")) }
+        if CommandLine.arguments.contains("--allowed") { return print(MacAccess.answer) }
         if CommandLine.arguments.contains("--would-ask") {  // before a command of Claude, see Hands.noDetour
             let event = (try? JSONSerialization.jsonObject(with: FileHandle.standardInput.readDataToEndOfFile())) as? [String: Any]
             guard let app = Automation.unknown(in: (event?["tool_input"] as? [String: Any])?["command"] as? String ?? "") else { return }
