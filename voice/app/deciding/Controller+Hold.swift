@@ -12,14 +12,14 @@ extension Controller {
 
     func talkReleased() {
         guard talkKey.isDown else { return }
-        checkHold()  // it can have become long since the last look
+        takeHold()  // it can have become long since the last look
         let isMeant = !talkKey.isSpent && (flow.isPush || talkKey.isLong(at: now))
         talkKey.release()
         keys.holdsTalk(false)
         if flow.isHeld {
             let wasCutting = flow.isSilent
             act(flow.letGo(at: now, wasHeard: hold.wasHeard))
-            if hold.wasHeard { log("let go"); sent = (now, hold.hasVoice) } else if !wasCutting { letGoTooEarly() }
+            if hold.wasHeard { log("let go"); unheard.letGoAt = now; (sent, awaitsSince) = ((now, hold.hasVoice), hold.hasVoice ? now : nil) } else if !wasCutting { letGoTooEarly() }
         } else if isMeant, callsAgainUntil > now {  // Claude was only starting
             callsAgainUntil = 0
             letGoTooEarly()
@@ -42,11 +42,16 @@ extension Controller {
     func checkHold() {
         guard talkKey.isDown else { return }
         if talkKey.isLost(isPressed: keys.isTalkPressed) { log("its end got lost"); return talkReleased() }
+        takeHold()
+    }
+
+    /// Apart from the look at the keyboard: letting go comes here too, and would otherwise find that the key is up, and let go again without end.
+    private func takeHold() {
         if talkKey.isHolding, !flow.isHeld { talkKey.spend(); keys.holdsTalk(false) }  // dismissed, or something else came first
         guard !talkKey.isSpent, flow.isOpen, !flow.isHeld, flow.isPush || talkKey.isLong(at: now) else { return }
         flow.hold(at: now)
         talkKey.hold()
-        hold = (false, false)
+        (hold, unheard) = ((false, false), (-1, "", 0, 0))
         keys.holdsTalk(true)
     }
 
@@ -57,6 +62,30 @@ extension Controller {
         if isOver || job.isOpen && jobAt > sent.at || flow.isOpen && !flow.isByHand || flow.isHeld { self.sent = nil }
     }
     static let patienceForSent = 4.0
+
+    /// Until you hear an answer, the pop-up says that it is coming: whatever the call does meanwhile, and however long it takes.
+    func checkAwaited(_ state: Session.State) {
+        guard let since = awaitsSince else { return }
+        let isAnswered = state.talk == .speaking && !flow.isSilent && !silencer.isOn
+        if isAnswered || dismissedAt > since || stoppingSince != nil || now < stoppedUntil || flow.isOpen && !flow.isByHand || flow.isHeld { return awaitsSince = nil }
+        guard now - since > Self.patienceForAnswer, !state.isWorking, !job.isOpen, relayed == nil, laterRelays.isEmpty else { return }
+        awaitsSince = nil
+        let end = now + 6
+        tell("No answer came. Hold \(keys.shortcuts[.talk]?.label ?? "the key") and try again", until: { [weak self] in self.map { $0.now > end } ?? true })
+    }
+    static let patienceForAnswer = 20.0
+
+    /// The call decides by itself when you are done, and answered in a pause. If nothing new comes after you let go, it says that once more.
+    func checkUnheard(_ state: Session.State) {
+        guard !unheard.words.isEmpty, unheard.letGoAt > 0, !flow.isByHand else { return }
+        if startedTalking > unheard.letGoAt || dismissedAt > unheard.letGoAt || job.isOpen || flow.isOpen { return unheard = (-1, "", 0, 0) }
+        guard state.talk == .listening else { return }  // it still says it, to nobody
+        let hasGoneOn = unheard.voiceAt > unheard.since + 1  // then it answers that by itself
+        guard now - max(unheard.letGoAt, talkedAt) > (hasGoneOn ? 4 : 1) else { return }
+        log("says again what nobody heard")
+        relay(unheard.words, note: Relay.again(unheard.words))
+        (sent, unheard) = (nil, (-1, "", 0, 0))
+    }
     var isYourTurn: Bool { flow.isOpen || sent != nil }
 
     func letGoTooEarly() {

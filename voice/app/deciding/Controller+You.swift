@@ -76,7 +76,7 @@ extension Controller {
         if isTelling { listener.stop(); dropRelay() }
         // It may still say something about what came before. But not to hear a result would be as if the work had stopped.
         act(flow.dismiss(at: now, for: untold.isEmpty && (isTelling || spoken || isYourTurn || session.state.isWorking) ? (isTelling ? 12 : 4) : 0))
-        (dismissedAt, sent) = (now, nil)
+        (dismissedAt, sent, awaitsSince) = (now, nil, nil)
         popup.dismiss()
     }
 
@@ -84,7 +84,7 @@ extension Controller {
     func stopEverything() {
         listener.stop()
         stopsUntil = session.state.isWorking ? 0 : now + 10
-        sent = nil
+        (sent, awaitsSince) = (nil, nil)
         (note, report, untold, finished, callsAgainUntil) = (nil, "", "", [], 0)
         if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
         dropRelay()
