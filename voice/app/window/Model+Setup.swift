@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import ServiceManagement
 
 /// What the setup does.
@@ -8,7 +7,7 @@ extension Model {
     func applyReach() {
         guard !settings.isSetUp else { return }
         Reach.switchesDesktops = true
-        if Reach.browser != nil { set("browser", true, restart: Reach.hasExtension == true) }
+        if Reach.anyBrowser != nil { set("browser", true, restart: Reach.hasExtension == true) }
     }
 
     func check() {
@@ -38,8 +37,7 @@ extension Model {
     /// The button is the yes, also to the warning of Claude Code, which stands right below it.
     func giveAccess() {
         hasGiven = true
-        settings.hasFullAccess = true
-        settings.agreedAt = .now
+        if isFirst { (settings.hasFullAccess, settings.agreedAt) = (true, .now) }  // the others only want the switch
         MacAccess.allCases.first { !$0.isAllowed }?.ask()
     }
 
@@ -49,27 +47,37 @@ extension Model {
         next.ask()
     }
 
-    /// Without access, Claude asks before risky things. Whoever has used the app before keeps what they had.
+    /// Nothing is skipped the first time. Whoever has used the app before is held up by nothing.
+    var isFirst: Bool { !settings.isSetUp }
+
+    /// The first page with something on it that it cannot work without.
+    var missingStep: Int? {
+        let now = AccessState.shared.now
+        if now.missing > 0 { return 2 }
+        return lacksAllow ? 3 : canBeCalled ? nil : 4
+    }
+    var lacksAllow: Bool {
+        let now = AccessState.shared.now
+        return !now.isOn(.microphone) || !now.isOn(.sound) || !app.hasBegun || app.session.wasRefused || now.needsExtension
+    }
+
+    /// Going on is the yes to working without asking, which stands right above the button. Whoever has used the app before keeps what they had.
     func leaveAccess() {
-        if !settings.isSetUp {
-            if MacAccess.missing == 0 { (settings.hasFullAccess, settings.agreedAt) = (true, .now) } else if !hasGiven, !settings.hasJustAgreed { settings.set("permissions", "auto") }
-        }
+        if isFirst { (settings.hasFullAccess, settings.agreedAt) = (true, .now) }
+        goOn()
+    }
+
+    func leaveAllow() {
+        applyReach()
+        app.checkAccess()
+        Task { await app.microphone.start() }  // it may have been refused when Claude began
+        goOn()
+    }
+
+    /// macOS only tells an app about some switches when it starts. It comes back at this step.
+    private func goOn() {
         step += 1
-        if MacAccess.needsNewStart { Moving.openAgain() }  // it comes back at this step, and knows the switches
-    }
-
-    func allowMicrophone() {
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined else {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
-            return
-        }
-        Task { _ = await AVCaptureDevice.requestAccess(for: .audio); objectWillChange.send() }
-    }
-
-    /// There is no way to ask for it, only to begin. Then macOS asks.
-    func allowSound() {
-        hasAskedForSound = true
-        Playback.ask()
+        if isFirst, MacAccess.needsNewStart { Moving.openAgain() }
     }
 
     /// Where Claude works, for somebody new. Whoever still has the one with the old name keeps it, with everything in it.
@@ -78,11 +86,27 @@ extension Model {
         return FileManager.default.fileExists(atPath: old) ? old : NSHomeDirectory() + "/Hey Claude"
     }
 
-    /// Starts Claude in its folder. The window in which it asks opens by itself.
+    /// Nobody has to press anything for the folder. But one thing after the other: starting Claude also asks for the microphone.
+    func trustByItself() {
+        guard isFirst, !isStarting, !isTrusted, Permit.microphone.state == .on, Permit.sound.state == .on else { return }
+        trustFolder()
+    }
+
+    /// The question on the screen is one that the app answers: about its own empty folder, or the one that was agreed to before.
+    var answersItself: Bool {
+        if app.now - app.clickAnsweredAt < 5 { return true }  // it takes a moment until it is gone
+        guard let question = ScreenQuestion(app.session.lines) else { return false }
+        return question.isWarning || question.isPlainFolder && settings.isOwnEmptyFolder(question.folder!)
+    }
+
+    /// Starts Claude in its folder. When it has a question that is up to you, its window opens by itself.
     func trustFolder() {
         // Never asking is what is chosen at first, so here somebody has to say yes to it. That also answers the warning of Claude Code.
         if settings.hasFullAccess, !app.hasBegun, !settings.hasJustAgreed, !agreesFull(settings) { settings.set("permissions", "auto") }
-        if settings.isWithoutFolder { settings.set("folder", Self.newFolder) }
+        if settings.isWithoutFolder {
+            settings.set("folder", Self.newFolder)
+            if (try? FileManager.default.attributesOfItem(atPath: settings.folder)) == nil { settings.set("made_folder", settings.folder) }  // there was none, not even a link to one
+        }
         try? FileManager.default.createDirectory(atPath: settings.folder, withIntermediateDirectories: true)
         isStarting = true
         if !settings.isSetUp {
@@ -118,10 +142,13 @@ extension Model {
     }
 
     func finishSetup() {
+        AccessState.shared.refresh()
+        if isFirst, let missingStep { return step = missingStep }  // it was turned off again meanwhile
         settings.set("set_up", true)
         settings.set("setup_step", nil)
         if !app.microphone.hasNet, !settings.isPushToTalk { app.tell("It does not know your voice yet. Learn it in the settings, or press \(settings.talkKey)") }
         app.begin()
         app.appWindow.close()
+        if MacAccess.needsNewStart, !app.session.state.isWorking, !app.job.isOpen { Moving.openAgain() }  // work goes first
     }
 }

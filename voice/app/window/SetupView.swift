@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import SwiftUI
 
 /// The first minutes: what it is, what it needs, what to allow, and one real request.
@@ -79,7 +78,7 @@ private struct Needs: View {
     @ObservedObject var model: Model
     var body: some View {
         let checks = model.checks
-        SetupStep(model: model, title: "Checking your Mac", text: "It needs Claude Code, signed in with a Claude plan.", isReady: checks.isFine) {
+        SetupStep(model: model, title: "Checking your Mac", text: "It needs Claude Code, signed in with a Claude plan.", isReady: checks.isFine || !model.isFirst) {
             VStack(spacing: 14) {
                 Card {
                     CheckRow(title: "Your Mac", detail: checks.mac.detail, state: checks.mac.state)
@@ -104,33 +103,49 @@ private struct Needs: View {
     }
 }
 
+/// What needs a click of theirs. The extension is only here when it is missing. The folder comes by itself, so it is only here when Claude has a
+/// question about it.
 private struct Allow: View {
     @ObservedObject var model: Model
     @ObservedObject private var state = AccessState.shared
+    @State private var asksForExtension = false  // once here, a row stays, so that it can turn green
+    @State private var hasOpenedStore = false
+
     var body: some View {
-        let isAsked = state.now.hasAskedTheRest, microphone = AVCaptureDevice.authorizationStatus(for: .audio)
-        SetupStep(model: model, title: "A few things to allow", text: "You are asked for each one. You can change them later in System Settings.", isReady: microphone == .authorized && model.isTrusted, go: { model.applyReach(); model.step += 1 }) {
+        let session = model.app.session, hasExtension = !state.now.needsExtension, isStuck = model.saidNo || session.hasGivenUp || session.state.needsClick && !model.answersItself
+        SetupStep(model: model, title: "A few things to allow", text: "It needs these to hear you and to work.", isReady: !model.isFirst || model.isTrusted && !model.lacksAllow, go: { model.leaveAllow() }) {
             VStack(spacing: 16) {
                 Card {
-                    CheckRow(title: "Microphone", detail: microphone == .denied ? "It was refused. Turn it on in System Settings" : "To hear its name, and you", state: microphone == .authorized ? .fine : microphone == .denied ? .missing : .waiting,
-                             button: microphone == .authorized ? "" : microphone == .denied ? "Open" : "Allow") { model.allowMicrophone() }
+                    PermitRow(.microphone)
                     Line()
-                    CheckRow(title: "Sound of other apps", detail: model.hasAskedForSound ? "macOS asked you. It does not tell the app what you chose" : "So that a video cannot call it, and to show what Claude says",
-                             state: model.hasAskedForSound ? .fine : .waiting, button: model.hasAskedForSound ? "" : "Allow") { model.allowSound() }
-                    Line()
-                    CheckRow(title: "A folder for Claude", detail: model.isTrusted ? "Claude works in \(model.settings.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~"))" : model.isStarting ? (model.saidNo ? "You chose no. Press Trust to be asked again" : "In Claude\u{2019}s window, press the down arrow and then Return for yes") : "\((Model.newFolder as NSString).lastPathComponent), in your home folder. Claude works there",
-                             state: model.isTrusted ? .fine : .waiting, button: model.isTrusted ? "" : "Trust") { model.trustFolder() }
-                    Line()
-                    CheckRow(title: "Contacts, calendar, photos and more", detail: isAsked ? "macOS has asked you for all of them" : "Eight short questions of macOS. Now, instead of in the middle of the work", state: isAsked ? .fine : .waiting, button: isAsked ? "" : "Ask me") {
-                        Task { await MacAccess.askTheRest() }
+                    PermitRow(.sound)
+                    if asksForExtension, state.now.hasBrowser {
+                        Line()
+                        CheckRow(title: "Your browser", detail: hasExtension ? "Claude can use websites where you are signed in" : hasOpenedStore ? "It turns green once the extension is there. If a company manages this Mac, it may have to allow that first" : "Add Anthropic\u{2019}s Claude extension, so that Claude can use websites where you are signed in",
+                                 state: hasExtension ? .fine : .waiting, button: hasExtension ? "" : "Get it") { hasOpenedStore = true; Reach.getExtension() }
+                    }
+                    if model.asksForFolder {
+                        Line()
+                        CheckRow(title: "The folder \((model.settings.folder as NSString).lastPathComponent)", detail: model.isTrusted ? "Claude works there" : model.saidNo ? "You chose no. Press Trust to be asked again" : session.hasGivenUp ? "Claude Code keeps stopping there" : "Claude asks about it in its window. Press the down arrow and then Return for yes",
+                                 state: model.isTrusted ? .fine : .waiting, button: model.saidNo ? "Trust" : session.hasGivenUp ? "Try again" : "") { model.trustFolder() }
                     }
                 }
-                Text("Claude can also use your browser and apps on other desktops. You can change that in the settings.")
-                    .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
+                Card { SmallRow() }
             }
             .frame(width: 510)
         }
-        .task { await state.watch() }
+        .task {
+            await MacAccess.look()
+            state.refresh()
+            if model.isFirst, state.now.missing > 0 { return model.step = 2 }  // from a setup that began before it was needed, or turned off meanwhile
+            await state.watch()
+        }
+        .onChange(of: state.now, initial: true) { model.trustByItself() }
+        .onChange(of: hasExtension, initial: true) { if !hasExtension { asksForExtension = true } }
+        .task(id: isStuck) {
+            try? await Task.sleep(for: .seconds(1.5))  // until the app has answered what it can
+            if isStuck, !Task.isCancelled { model.asksForFolder = true }
+        }
     }
 }
 
@@ -173,8 +188,6 @@ private struct Done: View {
     var body: some View {
         SetupStep(model: model, title: "It is ready", text: "It lives in the menu bar. Click the burst to talk, right-click it for the settings.", next: "Finish", go: { model.finishSetup() }) {
             Card {
-                Row(title: "Start at login", detail: "So that it is always there") { LoginFlip(model: model) }
-                Line()
                 if model.settings.whileLocked { LockedRow(model: model); Line() }
                 Row(title: "To interrupt it", detail: "A cough or a friend does not stop it") { Text(model.settings.howToCall).modifier(Hint()) }
                 Line()

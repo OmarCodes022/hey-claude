@@ -58,6 +58,7 @@ extension Controller {
     /// until: when it is not true any more. Then it goes by itself.
     func tell(_ text: String, more: Popup.Button? = nil, until isOver: (() -> Bool)? = nil) {
         log(text)
+        if let lacks, note == Self.lacking(lacks), text != note { self.lacks = nil }  // nobody may have seen it yet, so it comes again
         (note, popup.more) = (text, more)
         noteEnds = isOver.map { (text, $0) }
         if NSWorkspace.shared.isVoiceOverEnabled { NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue]) }

@@ -192,7 +192,7 @@ private struct PillButton: View {
 
     private var color: Color {
         switch kind {
-        case .yes, .show, .signIn: orange
+        case .yes, .show, .signIn, .open: orange
         case .stop: Color(red: 0.86, green: 0.25, blue: 0.22).opacity(isHovered ? 1 : 0.55)
         default: .white.opacity(isHovered ? 0.26 : 0.13)
         }

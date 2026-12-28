@@ -97,7 +97,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
 
     func start() async -> Bool {
         guard await AVCaptureDevice.requestAccess(for: .audio) else { return false }
-        await MainActor.run { mayListen = true; listen() }
+        await MainActor.run { if !mayListen { mayListen = true; listen() } }
         return true
     }
 

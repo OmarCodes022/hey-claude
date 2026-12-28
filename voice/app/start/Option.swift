@@ -9,6 +9,7 @@ struct Option {
     let change: (String) -> String?
     var restarts = false  // Claude only reads it when it starts
     var warning: ((String) -> Step?)?  // you have to say yes to it yourself
+    var answer: ((String) -> String)?  // instead of "Done", when the rest is up to the user
 
     static func isOn(_ text: String) -> Bool? { ["on": true, "yes": true, "true": true, "off": false, "no": false, "false": false][text.lowercased()] }
     static func text(_ isOn: Bool) -> String { isOn ? "on" : "off" }
@@ -118,6 +119,18 @@ extension Controller {
             self?.startsFresh = true
             return nil
         }, restarts: true))
+        all.append(Option(name: "mac_access", about: "what macOS allows you here; one of the names opens the right switch or question on their screen, and only they can turn it on; apps is seeing, clicking and typing in apps, files is all their files, sound is the sound of other apps", values: Permit.allCases.map(\.rawValue).joined(separator: ", "), now: { Permit.told }, change: { [weak self] name in
+            guard let permit = Permit(rawValue: name) else { return "one of: \(Permit.allCases.map(\.rawValue).joined(separator: ", "))" }
+            guard permit.state != .on else { return "one that is off, and \(name) is on already" }
+            guard !Lock.isOn else { return "done while the Mac is unlocked" }
+            Task { await permit.ask() }
+            self?.lookOften()
+            return nil
+        }, answer: { name in
+            Permit(rawValue: name).map { $0.state == .notAsked && !MacAccess.allCases.map(\.permit).contains($0) } == true
+                ? "macOS asks them on the screen now. Nothing is allowed until they answer, so tell them in one sentence to choose Allow there."
+                : "The right list is open on their screen. Nothing is allowed yet, and only they can do it: tell them in one sentence to turn on Hey Claude there."
+        }))
         all.append(Option(name: "open", about: "opens a window: the settings, where it learns the voice, what macOS allows it, the setup once more, or your own hidden screen", values: "settings, learn_voice, learn_hey_claude, mac_permissions, setup, claude_screen", now: { "" }, change: { [weak self] in
             switch $0 {
             case "settings": self?.appWindow.showSettings()

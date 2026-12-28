@@ -18,6 +18,7 @@ enum Reach {
             NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.terminate()  // it reads that when it starts, and macOS starts it again at once
         }
     }
+    nonisolated(unsafe) static var pretendedExtension: Bool?
     nonisolated(unsafe) static var pretended: Bool?  // in tests, so that they leave your Mac alone
     private static let key = "AppleSpacesSwitchOnActivate" as CFString
 
@@ -28,8 +29,15 @@ enum Reach {
     private static let browsers = [("com.google.Chrome", "Google/Chrome"), ("company.thebrowser.Browser", "Arc/User Data"), ("com.brave.Browser", "BraveSoftware/Brave-Browser"),
                                    ("com.microsoft.edgemac", "Microsoft Edge"), ("com.vivaldi.Vivaldi", "Vivaldi")]
 
-    /// The first one that is on this Mac.
-    static var browser: URL? { browsers.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.0) }.first }
+    /// The one that opens their links. Nobody needs an extension in a browser that they do not use.
+    static var usual: URL? { pretendedBrowser ?? NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!) }
+    nonisolated(unsafe) static var pretendedBrowser: URL?
+    /// The usual one, if the extension exists for it. There is none for Safari and Firefox: Claude uses those like any other app.
+    static var browser: URL? { usual.flatMap { url in Bundle(url: url)?.bundleIdentifier.flatMap { id in browsers.contains { $0.0 == id } ? url : nil } } }
+    /// Any on this Mac that the extension exists for.
+    static var anyBrowser: URL? { browser ?? browsers.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.0) }.first }
+    /// The name of the usual one when there is no extension for it.
+    static var plainBrowser: String? { browser == nil ? usual?.deletingPathExtension().lastPathComponent : nil }
 
     /// What Claude Code has written down about it. Read again after some seconds, because the page looks each second.
     private static var known: [String: Any] {
@@ -43,21 +51,32 @@ enum Reach {
     /// You have already told Claude Code to always use it.
     static var isUsual: Bool { known["claudeInChromeDefaultEnabled"] as? Bool ?? false }
 
-    /// Nothing when macOS does not let the app look there.
+    /// In any of them, because then Claude can use it. Nothing when macOS does not let the app look there.
     static var hasExtension: Bool? {
-        if known["cachedChromeExtensionInstalled"] as? Bool == true { return true }
+        if let pretendedExtension { return pretendedExtension }
+        return known["cachedChromeExtensionInstalled"] as? Bool == true ? true : isExtension(in: browsers.map(\.1))
+    }
+    /// In the one they really use, where they are signed in.
+    static var isInUsual: Bool? {
+        if let pretendedExtension { return pretendedExtension }
+        let id = browser.flatMap { Bundle(url: $0)?.bundleIdentifier }
+        return isExtension(in: browsers.filter { $0.0 == id }.map(\.1))
+    }
+    private static func isExtension(in folders: [String]) -> Bool? {
         let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support"), files = FileManager.default
-        var canLook = false
-        for (_, folder) in browsers {
-            guard let profiles = try? files.contentsOfDirectory(at: support.appendingPathComponent(folder), includingPropertiesForKeys: nil) else { continue }
-            canLook = true
+        var isHidden = false
+        for folder in folders.map(support.appendingPathComponent) {
+            guard let profiles = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else {
+                if files.fileExists(atPath: folder.path) { isHidden = true }  // else it was never opened, so it has none
+                continue
+            }
             if profiles.contains(where: { files.fileExists(atPath: $0.appendingPathComponent("Extensions/\(extensionID)").path) }) { return true }
         }
-        return canLook ? false : nil
+        return isHidden ? nil : false
     }
 
     static func getExtension() {
-        guard let browser else { return }
+        guard let browser = anyBrowser else { return }
         NSWorkspace.shared.open([extensionPage], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
     }
 }

@@ -34,6 +34,18 @@ final class Settings {
     /// Where Claude works. Claude Code has to trust this folder.
     var folder: String { (text("folder") ?? "~" as String).replacingOccurrences(of: "~", with: NSHomeDirectory(), options: .anchored) }
     var isWithoutFolder: Bool { text("folder") == nil }
+    /// A new folder that this app has made for Claude, with nothing in it. Then its question whether you trust it needs no answer of yours: what it warns
+    /// of are files in there. Anything else in it, or another folder, and it is up to you.
+    func isOwnEmptyFolder(_ path: String) -> Bool {
+        let real = { (path: String) in URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
+        var above = URL(fileURLWithPath: folder)
+        while above.path != "/" {  // servers of a folder above count in it too
+            if FileManager.default.fileExists(atPath: above.appendingPathComponent(".mcp.json").path) { return false }
+            above.deleteLastPathComponent()
+        }
+        return text("made_folder") == folder && real(path) == real(folder) && Self.isEmpty(folder)
+    }
+    static func isEmpty(_ path: String) -> Bool { (try? FileManager.default.contentsOfDirectory(atPath: path))?.allSatisfy { $0 == ".DS_Store" } ?? false }
     var claude: String { text("claude") ?? "claude" }
     var model: String { text("model") ?? "sonnet" }
     /// How long it thinks. Quick answers matter most here, and background agents do the hard work.
@@ -173,5 +185,5 @@ final class Settings {
     private func text(_ key: String) -> String? { values[key] as? String }
     private func flag(_ key: String) -> Bool? { values[key] as? Bool }
     /// Without the paths and the conversation, for a report.
-    var harmless: [String: Any] { values.filter { !["claude", "folder", "session", "popup_screen"].contains($0.key) } }
+    var harmless: [String: Any] { values.filter { !["claude", "folder", "made_folder", "session", "popup_screen"].contains($0.key) } }
 }

@@ -87,6 +87,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let playing = OtherApps.media()
         return self?.newSounds.has(among: playing, at: ProcessInfo.processInfo.systemUptime) == true
     }
+    var lacks: Permit?, lacksSound = false  // see checkAccess
     var signIns = 0  // each press of the button, and each end of one
     var noteEnds: (text: String, isOver: () -> Bool)?  // when a note is not true any more
 
@@ -206,6 +207,8 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         startDictations()
         checkUpdates()
+        checkAccess()
+        repeating(60) { $0.checkAccess() }
     }
 
     /// Opened once more, for example from the Applications folder.

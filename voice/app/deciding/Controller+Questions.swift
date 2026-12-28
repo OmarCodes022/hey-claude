@@ -116,7 +116,16 @@ extension Controller {
 
     /// Whether it may use an app only stands on Claude's screen. You are asked like for everything else, and your answer is typed there.
     func checkScreenQuestion(_ state: Session.State) {
-        let new = state.needsClick ? ScreenQuestion(session.lines) : nil
+        var new = state.needsClick ? ScreenQuestion(session.lines) : nil
+        if let question = new, let folder = question.folder {
+            new = nil  // it is not asked out loud, and stays for a click unless there is nothing to decide
+            if !settings.isSetUp, question.isPlainFolder, settings.isOwnEmptyFolder(folder) {
+                log("its own new folder, so nothing to ask")
+                settings.set("made_folder", nil)  // only once
+                clickAnsweredAt = now
+                session.answer(question, true)
+            }
+        }
         guard new != screenQuestion?.question else { return }
         if let old = screenQuestion { screenQuestion = nil; permissions.drop(old.id) }
         guard let new else { return }
