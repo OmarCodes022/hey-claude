@@ -9,7 +9,7 @@ struct LearnView: View {
     var body: some View {
         let isDone = model.learning == .done, isBusy = model.learning == .working
         SetupStep(model: model, title: "Say \u{201C}\(model.learnsName)\u{201D}", text: "Ten times, the way you would call it, with a short pause after each\(model.learnsLong ? ", and none between the two words" : ""). The recordings stay on this Mac, and are not kept.",
-                  next: isDone ? (close == nil ? "Continue" : "Done") : close == nil ? "Skip" : "Cancel", isReady: !isBusy, go: close, isAlone: close != nil) {
+                  next: close == nil ? "Continue" : isDone ? "Done" : "Cancel", isReady: !isBusy && (close != nil || !model.isFirst || model.canBeCalled), go: close, isAlone: close != nil) {
             VStack(spacing: 4) {
                 if let burst { burst } else {
                     LivingBurst(level: isBusy || isDone ? 0 : model.level, tries: isDone ? Model.names + 1 : isBusy ? Model.names : model.words.count, isWorking: isBusy)
@@ -23,7 +23,10 @@ struct LearnView: View {
                 }
                 .accessibilityElement().accessibilityLabel(isDone || isBusy ? "All recorded" : "\(model.words.count) of \(Model.names)")
                 Text(model.app.microphone.isPaused ? "Another app uses the microphone" : model.learnHint).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.75)).padding(.top, 18)
-                if model.learning == .failed { Push(title: "Try again") { model.beginLearning() } }
+                HStack(spacing: 10) {
+                    if model.learning == .failed { Push(title: "Try again") { model.beginLearning() } }
+                    if close == nil, model.isHardToLearn, !isDone, !isBusy { Push(title: "Hold a key instead") { model.holdKeyInstead() } }
+                }
             }
         }
         .task { model.beginLearning() }

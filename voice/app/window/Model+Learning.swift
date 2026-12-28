@@ -7,8 +7,8 @@ extension Model {
 
     func beginLearning() {
         guard learning != .listening, learning != .working else { return }
-        (learning, words, learnHint, heardWordAt, refusals) = (.listening, [], "Say it now", app.now, 0)
-        if !app.hasBegun { Task { await app.microphone.start() } }  // before the setup is done, nothing else did
+        (learning, words, learnHint, heardWordAt) = (.listening, [], "Say it now", app.now)
+        Task { await app.microphone.start() }  // before the setup is done, nothing else did, or it was still refused then
         let recorder = Recorder(net: Learner.everybody, isLong: learnsLong) { [weak self] answer, word in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.said(answer, word) } }
         }
@@ -18,14 +18,23 @@ extension Model {
     /// In a loud room no word stands out, and then nothing would happen without a reason.
     func watchLearning() {
         guard learning == .listening, app.now - heardWordAt > 12 else { return }
-        (heardWordAt, learnHint) = (app.now, "I hear no single word. Come closer, or try it where it is quieter")
+        (heardWordAt, learnHint, refusals) = (app.now, "I hear no single word. Come closer, or try it where it is quieter", refusals + 2)
+    }
+
+    /// Not every voice and every room works. Then there is another way, so that nobody is stuck in the setup.
+    var isHardToLearn: Bool { refusals >= 4 || learning == .failed }
+    var canBeCalled: Bool { app.microphone.hasNet || settings.isPushToTalk }
+    func holdKeyInstead() {
+        endLearning()
+        talk("push_to_talk")
+        step += 1
     }
 
     /// Forgets the recordings. They were never written to the disk.
     func endLearning() {
         guard learning != .off else { return }
         app.microphone.onLearn = nil
-        words = []
+        (words, refusals) = ([], 0)
         learnRun += 1  // what is still being learned is not wanted any more
         learning = .off
     }
@@ -35,9 +44,8 @@ extension Model {
         if answer != .tooShort { heardWordAt = app.now }
         switch answer {
         case .tooShort: return  // a click, or a key
-        case .tooLong: learnHint = "I heard more than \u{201C}\(learnsName)\u{201D}. Say only that, then wait a moment"
-        case .other where refusals >= 4: learnHint = "Hard to hear today? You can skip this and press \(settings.talkKey) to talk"
-        case .other: refusals += 1; learnHint = learnsLong ? "Both words, please: \u{201C}Hey Claude\u{201D}. Once more" : "That did not sound like \u{201C}Claude\u{201D}. Once more"
+        case .tooLong: refusals += 1; learnHint = "I heard more than \u{201C}\(learnsName)\u{201D}. Say only that, then wait a moment"
+        case .other: refusals += 1; learnHint = isHardToLearn ? "Hard to hear today. Come closer, or try it where it is quieter" : learnsLong ? "Both words, please: \u{201C}Hey Claude\u{201D}. Once more" : "That did not sound like \u{201C}Claude\u{201D}. Once more"
         case .good:
             words.append(word)
             let left = Self.names - words.count
