@@ -1,11 +1,14 @@
 import Foundation
 
-/// Three questions of Claude Code only stand on its own screen: whether it may use some apps, whether it may take over the screen, and
-/// once, whether you accept that it never asks.
+/// Four questions of Claude Code only stand on its own screen: whether it may use some apps, whether it may take over the screen, and
+/// once, whether you accept that it never asks, and whether you trust its folder.
 /// They are read there, so that you can answer them with a yes or no like all others. Any other list is still yours to click.
 struct ScreenQuestion: Equatable {
     let title: String, detail: String
     private(set) var names: [String] = []  // of the apps
+    private(set) var folder: String?  // that it wants to be trusted
+    /// It warns of nothing but files in that folder. It can also name servers and settings, and then a person has to read it.
+    private(set) var isPlainFolder = false
     private let yes: String  // how the line for it begins
     /// The one about never asking.
     var isWarning: Bool { yes == "Yes, I accept" }
@@ -25,6 +28,11 @@ struct ScreenQuestion: Equatable {
             // In its own words, because you accept it and nobody else.
             let warning = part.dropFirst().prefix { !$0.hasPrefix("https:") && !$0.contains("No, exit") }.joined(separator: " ")
             (self.title, detail, yes) = ("never ask you again. Claude Code warns that this can be dangerous, and that you take the responsibility", warning, "Yes, I accept")
+        } else if title == "Trust this folder?", part.contains(where: { $0.hasSuffix("Yes, I trust this folder") }), let folder = part.first(where: { $0.hasPrefix("/") }) {
+            self.folder = folder
+            let rest = part.filter { $0 != title && $0 != folder && !$0.hasSuffix("No, exit") && !$0.hasSuffix("Yes, I trust this folder") }.joined(separator: " ")
+            isPlainFolder = rest.range(of: #"^Files here can run code without asking\. Learn more: \S+( \S+)?$"#, options: .regularExpression) != nil
+            (self.title, detail, yes) = ("trust its folder", folder, "Yes, I trust this folder")
         } else { return nil }
     }
 
