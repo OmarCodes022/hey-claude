@@ -99,15 +99,25 @@ enum MacAccess: String, CaseIterable {
     static var missing: Int { allCases.filter { !$0.isAllowed }.count }
 }
 
+struct AccessRow: View {
+    @ObservedObject private var state = AccessState.shared
+    private let one: MacAccess, hasButton: Bool
+    init(_ one: MacAccess, hasButton: Bool = true) { (self.one, self.hasButton) = (one, hasButton) }
+    var body: some View {
+        let isOn = state.now.on.contains(one)
+        CheckRow(title: one.title, detail: one.detail, state: isOn ? .fine : .waiting, button: isOn || !hasButton ? "" : "Open") { one.ask() }
+    }
+}
+
 /// The big ones, each with its state.
 struct AccessRows: View {
     @ObservedObject private var state = AccessState.shared
     var hasButtons = true
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(MacAccess.allCases.map { ($0, state.now.on.contains($0)) }, id: \.0) { one, isOn in
+            ForEach(MacAccess.allCases, id: \.self) { one in
                 if one != MacAccess.allCases[0] { Line() }
-                CheckRow(title: one.title, detail: one.detail, state: isOn ? .fine : .waiting, button: isOn || !hasButtons ? "" : "Open") { one.ask() }
+                AccessRow(one, hasButton: hasButtons)
             }
         }
         .animation(.spring(duration: 0.35), value: state.now.on)
