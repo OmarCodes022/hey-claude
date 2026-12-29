@@ -44,7 +44,7 @@ extension Controller {
             choice("language", "the one language you both speak, also for yes and no, stop and dismiss", Words.all.map(\.code), restarts: true) { settings.language },
             flip("popup_at_top", "the pop-up is at the top and not at the bottom", { settings.isPopupAtTop }) { settings.set("popup_at_top", $0) },
             choice("popup_screen", "where the pop-up is; mouse is the screen with the mouse", ["mouse"] + NSScreen.screens.map(\.localizedName)) { settings.popupScreen ?? "mouse" },
-            flip("browser", "you can use their browser (Chrome, Arc, Brave, Edge), with the accounts they are signed in to there; needs the Claude extension", { settings.usesBrowser }, restarts: true) { settings.set("browser", $0) },
+            flip("browser", "you can use their browser (Chrome, Arc, Brave, Edge, Vivaldi), with the accounts they are signed in to there; needs the Claude extension", { settings.usesBrowser }, restarts: true) { settings.set("browser", $0) },
             flip("switch_desktops", "a setting of macOS: opening an app goes to the desktop where its window is; without it you cannot reach an app behind one in full screen", { Reach.switchesDesktops }) { Reach.switchesDesktops = $0 },
             flip("live_words", "shows the words while Claude talks", { settings.hasLiveWords }) { settings.set("live_words", $0) },
             flip("acts_itself", "does the simplest things at once on the Mac, without you: pause, play, next, volume, open an app; never with permissions manual", { settings.actsItself }) { settings.set("acts_itself", $0) },
