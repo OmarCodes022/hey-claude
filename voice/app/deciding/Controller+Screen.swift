@@ -43,7 +43,7 @@ extension Controller {
         popup.show(.speaking, spoken)
     }
 
-    func gotJob() {
+    func gotJob(_ text: String) {
         log("got a job")
         popup.doing = ""
         if now < stopsUntil { stopsUntil = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.stopEverything() } }
@@ -51,6 +51,8 @@ extension Controller {
         if hasTurned, !report.isEmpty, !noteAtWork, !session.state.hasAgents { finished.append(report); report = "" }  // that was the result of the one before
         hasTurned = false
         (jobAt, hidesWork, hasCalledBack) = (now, false, false)
+        lastJob = text
+        if timerWish?.isIn(text) == true { (timerWish, lastJob) = (nil, "") }
         job.start(at: now)
     }
 

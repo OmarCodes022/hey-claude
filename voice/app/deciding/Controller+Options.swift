@@ -5,6 +5,7 @@ import Foundation
 extension Controller {
     func option(_ words: [String], answer: @escaping (String) -> Void) {
         let name = words.first { $0 != "offer" }
+        if name == "timer" { usesTimers() }
         guard name == nil || name == "mac_access" || name == "update" else { return take(words, answer) }
         Task {
             if name == "update" { _ = await Updates.shared.look(for: 4) } else { await MacAccess.look() }  // it may have changed just now

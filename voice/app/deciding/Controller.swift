@@ -39,6 +39,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     var dictationRound = 0  // grows with each language
     var restartsForYou = false  // you changed something, so you know why
     var idleSince: Double?, openedAt = -Double.infinity, reopens = false  // of the call that is open in advance
+    let alarms = Alarms()
+    var sleepsUntil = 0.0, awake: NSObjectProtocol?, timerWish: TimerWish?, lastJob = ""  // for timers
     var saidLimitAt = -Double.infinity
     var asksAgain = false, offeredAt: Double?, turnEndedAt = -Double.infinity, clickAnsweredAt = -Double.infinity  // a question of the app that Claude asks you
     var freeUntil = -Double.infinity  // until then you can answer a question with anything, not only yes or no
@@ -164,7 +166,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         session.onDoing = { [weak self] in if self?.popup.doing != $0 { self?.popup.doing = $0 } }
         session.onEcho = { [weak self] in self?.gotEcho() }
         session.onOwnTurn = { [weak self] in self?.noteAtWork = true }
-        session.onJob = { [weak self] in MainActor.assumeIsolated { self?.gotJob() } }
+        session.onJob = { [weak self] text in MainActor.assumeIsolated { self?.gotJob(text) } }
         session.onTurn = { [weak self] in MainActor.assumeIsolated { self?.hasTurned = true } }
         session.onCut = { [weak self] in MainActor.assumeIsolated { self?.wasCut() } }
         session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text, more: .show) } }
@@ -185,6 +187,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     func begin() {
         guard !hasBegun else { return }
         hasBegun = true
+        settings.news = settings.news ?? alarms.news
         session.start()
         menuBar.isPaused = false
         menuBar.switches = [pauseSwitch, Login.toggle { [weak self] in self?.tell($0) }] + Access.switches(settings) { [weak self] in self?.accessChanged() }
@@ -209,6 +212,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             controller.checkSpeaker()
             controller.checkPower()
             controller.checkSystemQuestion()
+            controller.checkAlarms()
         }
         Task {
             if await !microphone.start() { tell("Turn on the microphone for Hey Claude in System Settings") }
@@ -288,6 +292,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         checkLater(state)
         checkUnheard(state)
         checkRelay(state)
+        checkTimerWish(state)
         checkScreenQuestion(state)
         checkClick(state)
         checkSoon(state)
@@ -339,7 +344,14 @@ final class Controller: NSObject, NSApplicationDelegate {
             if flow.isByHand { hold.hasVoice = true }
             overheard.saidAt = .now
             if Wish(text) == nil, !["claude", "hey claude"].contains(Wish.plain(text)) { saidMoreAt = now; flow.unhush() }
-            if let command = Command(text) { overheard.begin(); return obey(command) }
+            if let command = Command(text) {
+                overheard.begin()
+                if TimerWish.isTakenBack(text), timerWish?.handedAt == nil { timerWish = nil }
+                return obey(command)
+            }
+            if TimerWish.isMeant(text) {  // its line can come long after its job. Each job stands for one sentence, or a second equal wish would be lost
+                if now - jobAt < 60, TimerWish(text, at: now).isIn(lastJob) { lastJob = "" } else { timerWish = TimerWish(text, at: now, after: timerWish) }
+            }
             if Overheard.isDoubtful(text) {
                 Task { if let command = await overheard.command() { log("it was: \(command)"); obey(command) } }
             } else { overheard.begin() }

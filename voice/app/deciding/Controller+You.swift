@@ -69,6 +69,7 @@ extension Controller {
 
     /// Leave me alone: ends the talking, the listening or the message, until you call again. Work goes on, and its result is still said.
     func dismiss() {
+        endRing()
         if popup.state == .note, job.isOpen, session.state.talk != .speaking { return note = nil }  // only the note, the work is still there
         if let offer, note == offer.text { answerOffer(.later) }
         note = nil
@@ -85,6 +86,8 @@ extension Controller {
 
     /// Ends the work, the talking and the questions.
     func stopEverything() {
+        endRing()
+        timerWish = nil
         listener.stop()
         stopsUntil = session.state.isWorking ? 0 : now + 10
         (sent, awaitsSince) = (nil, nil)
@@ -102,6 +105,7 @@ extension Controller {
     /// Claude is gone, because of a new setting or by itself. What it was doing did not get done, so nothing it wrote is a result.
     func wasCut() {
         let hadJob = job.isOpen || session.state.isWorking && !noteAtWork
+        timerWish?.again(at: now)
         if flow.isOpen { callsAgainUntil = now + 20 }
         (report, finished, noteAtWork, stoppingSince, waitsForYou, waitedAt) = ("", [], false, nil, false, -.infinity)
         job.drop()
