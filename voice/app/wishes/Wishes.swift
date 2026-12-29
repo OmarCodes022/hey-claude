@@ -36,8 +36,11 @@ struct Wishes {
         for open in opens where text.hasPrefix(open + " ") {
             var name = String(text.dropFirst(open.count + 1)), isApp = true
             if let article = articles.first(where: { !$0.isEmpty && name.hasPrefix($0 + " ") }) { name = String(name.dropFirst(article.count + 1)); isApp = plain.contains(name) || name.hasSuffix(" app") }
+            guard isApp else { continue }
+            let names = apps()
+            if let app = Programs.find(name, in: names) { return .open(app) }  // "Whats App" ends like "the Notes app"
             if name.hasSuffix(" app") { name = String(name.dropLast(4)) }
-            if isApp, let app = apps()[name] { return .open(app) }
+            if let app = Programs.find(name, in: names) { return .open(app) }
         }
         return nil
     }
