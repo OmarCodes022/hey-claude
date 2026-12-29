@@ -18,7 +18,12 @@ extension Controller {
             return job.drop()
         }
         if !report.isEmpty { finished.append(report) }
-        if !finished.isEmpty { untold = finished.joined(separator: " "); job.done(at: reportedAt); flow.expectResult() }
+        if !finished.isEmpty {
+            untold = finished.joined(separator: " ")
+            job.done(at: reportedAt)
+            // He can begin to tell it before the work looks finished. You had dismissed him before that, so it is for you.
+            if flow.isSilentUntilCalled, startedTalking > max(reportedAt, dismissedAt) { flow.speakUp(); wasSilent = false } else { flow.expectResult() }
+        }
         (report, finished) = ("", [])
     }
 
@@ -26,7 +31,8 @@ extension Controller {
     func checkUntold(_ state: Session.State) {
         guard !untold.isEmpty, !microphone.isPaused, state.talk != .speaking else { return }
         if Job.isTold(reportedAt, startedTalking, talkedAt) {
-            if wasSilent, startedTalking > dismissedAt {  // told while it was still silent for something else, so at least show it
+            // Told while it was still silent for something else, or in the same breath in which you dismissed him: at least show it.
+            if wasSilent && startedTalking > dismissedAt || startedTalking < min(reportedAt, dismissedAt) {
                 (note, popup.more) = (untold, .show)
                 Chime.play()
                 log("its result was not heard")
@@ -55,7 +61,7 @@ extension Controller {
         guard let relay = relayed else { return }
         guard !microphone.isPaused else { return relayed!.wait(at: now) }
         if relay.isTold(startedTalking, talkedAt) { return (relayed, relaySpeech) = (nil, startedTalking) }
-        let isTaken = state.talk == .speaking || isYourTurn || microphone.isTalking || listener.isAsking || listener.isSpeaking || askedAt != nil
+        let isTaken = state.talk == .speaking || isYourTurn || now - (laterSince ?? -.infinity) < 20 || microphone.isTalking || listener.isAsking || listener.isSpeaking || askedAt != nil
         if relay.isLate(at: now) || state.needsClick {  // a list on its screen would take the note for an answer
             guard !isTaken else { return }
             session.forget(relay.note)
@@ -79,7 +85,7 @@ extension Controller {
             (callsForRelayAt, isLate, noteAtWork) = (nil, false, !state.isWorking && !job.isOpen)
             log("asks Claude to say: \(relay.words)")
             relayed!.sent(at: now)
-            flow.unhush()
+            flow.speakUp()
             session.note(relay.note)
         }
     }
