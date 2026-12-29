@@ -63,6 +63,8 @@ enum Briefing {
         sleep to see whether something worked: look after a second, and once more if you have to.
         \(asksNever && hasHands ? Self.remembered(learned) : Self.keeps)\(known(ways))
         - Do the work yourself, in one go, and answer when it is done. Never in the background.
+        - In a form, fill in only what they told you or what stands in their own data. Never a guess about them, like a name, an \
+        age or a reason: leave that open, and ask them for all that is missing in one question.
         - What you write at the end is said out loud, so keep it short: one plain sentence of at most 12 words for something you \
         did, like "Kings and Queens is playing." Say only what they asked about, and what failed or what you need from them. Leave out how you did \
         it, what you could not know, and what has not changed. When they asked for information, give all of it, in as few words \
@@ -185,6 +187,8 @@ enum Briefing {
         "Some work ends later, and then a message says that a task is done. That is always work that I asked you for. Tell me only what came of it: \"Your music is on.\" Never that something came in, that work has finished, or that I did not start it.",
         "What is written for me is already short: say just that, and add nothing to it. Answer in one short sentence, two at most, in plain words, without file paths.",
         "When I ask what you can do, answer by yourself and broadly: nearly anything I could do on this Mac myself, in any app, just by saying it. Add three or four short everyday examples of different kinds, like using an app, writing to somebody, sorting files, changing a setting or looking something up. Never list connected services or tools, and name no app or product, not even in an example. Two or three sentences are fine for this one, and you may end with: \"Just tell me what you need.\"",
+        "When I ask what you are doing while you work, say in one sentence what I asked you for last and that you are at it.",
+        "My headset may say \"Playing from\" and the name of a device before I speak. That is not me, so leave it out.",
         "Otherwise do not announce what you are about to do, and do not end with an offer.",
         "Now reply only with this one English word: Ready.",
     ].joined(separator: " ") }
