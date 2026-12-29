@@ -153,11 +153,12 @@ install_app() {
 first_start() {
     title "The setup opens now"
     [ -e "$data/claude.bin" ] || info "It checks everything, learns to hear its name from your voice, and lets you try it."
-    printf '  %s\n' "Three questions come up:"
-    printf '  %s\n' "1. Microphone: to hear its name, and you." \
-        "2. Sound of other apps: so that a video cannot call it, and to show what Claude says." \
-        "3. Claude Code asks if you trust the folder it works in. Its window opens by itself."
-    info "Only you can answer them. The second one can come later, when something plays."
+    printf '  %s\n' "It asks for these, if they are not allowed yet:"
+    printf '  %s\n' "1. Three switches in System Settings: your apps, your files, and seeing the screen." \
+        "2. Microphone: to hear its name, and you." \
+        "3. Sound of other apps: so that a video cannot call it, and to show what Claude says." \
+        "4. Claude Code may ask if you trust the folder it works in. Its window opens by itself."
+    info "Only you can answer them."
     if [ "${CLAUDE_VOICE_OPEN:-yes}" = yes ]; then
         [ -t 0 ] && read -r -p "  Press Enter to open Hey Claude. " _
         quit_others
