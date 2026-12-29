@@ -51,7 +51,7 @@ private struct GeneralPage: View {
         Card {
             Row(title: "Start at login") { LoginFlip(model: model) }
             Line()
-            Row(title: "Tell me about updates", detail: "It asks GitHub once a day. You decide when to install") {
+            Row(title: "Tell me about updates", detail: "Looks on GitHub once a day. You choose: now, later, or not this one") {
                 Flip(isOn: model.settings.tellsUpdates) { model.set("tells_updates", !model.settings.tellsUpdates) }
             }
         }
