@@ -205,6 +205,10 @@ private struct ClaudePage: View {
                 Row(title: "Your usual apps", detail: model.settings.apps.joined(separator: ", ") + ". Asked for together, so one yes lasts for the day") { Push(title: "Forget") { model.set("apps", nil, restart: true) } }
                 Line()
             }
+            Row(title: "Do simple things at once", detail: model.settings.permissions == "manual" ? "Off, because you want to be asked every time" : "New, try it: pause, play, the next song, the volume, opening an app") {
+                Flip(isOn: model.settings.actsItself) { if model.settings.permissions != "manual" { model.set("acts_itself", !model.settings.actsItself) } }
+            }
+            Line()
             Row(title: "Work while the Mac is locked", detail: "Anyone near your Mac could give it work") { Flip(isOn: model.settings.whileLocked) { model.work(whileLocked: !model.settings.whileLocked) } }
             if model.settings.whileLocked { Line(); LockedRow(model: model, title: "The same switch in Claude Code") }
         }
