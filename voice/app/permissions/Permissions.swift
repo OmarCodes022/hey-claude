@@ -16,6 +16,8 @@ final class Permissions {
     /// The Mac is locked, and you do not want it to work then. Anybody could say yes.
     var isLocked: () -> Bool = { false }
     var onLocked: () -> Void = {}
+    /// What goes to Claude. Gives back what he has to know with it.
+    var onPrompt: (String) async -> String? = { _ in nil }
     private var timer: Timer?, firstAt = Date.distantPast
     private let server = HookServer()
     /// There is something to ask, or nothing anymore.
@@ -25,6 +27,7 @@ final class Permissions {
     nonisolated static func hook(whileLocked: Bool, language: String = "en", barred: String? = nil) -> String {
         let command: [String: Any] = ["type": "command", "command": "'\(Bundle.main.executablePath!)' --hook", "timeout": 3_600]
         var hooks = ["PermissionRequest": [["matcher": "*", "hooks": [command]] as [String: Any]]]
+        hooks["UserPromptSubmit"] = [["hooks": [["type": "command", "command": "'\(Bundle.main.executablePath!)' --hook", "timeout": 30] as [String: Any]]]]
         if let barred { hooks["PreToolUse"] = [["matcher": "Bash", "hooks": [["type": "command", "command": barred, "timeout": 5] as [String: Any]]]] }
         var settings: [String: Any] = ["hooks": hooks,
                                        "remoteControlAtStartup": false]  // or it shows up as one more session in the Claude app
@@ -107,6 +110,10 @@ final class Permissions {
             asking = id
             onOption(words) { [weak self] in self?.server.answer(id, $0) }
             return asking = nil
+        }
+        if let text = event["prompt"] as? String {
+            Task { [server] in server.answer(id, await onPrompt(text) ?? "") }
+            return
         }
         if event["tool_name"] as? String == "Bash", let input = event["tool_input"] as? [String: Any], Self.isOption(input["command"] as? String ?? "") { return server.answer(id, true) }
         let step = Step(tool: event["tool_name"] as? String ?? "", input: event["tool_input"] as? [String: Any] ?? [:])

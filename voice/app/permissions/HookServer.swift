@@ -85,6 +85,11 @@ final class HookServer {
         try? line.write(contentsOf: data + [10])
         guard let said = try? line.readToEnd(), !said.isEmpty else { return }
         let text = String(decoding: said, as: UTF8.self)
+        if (event as? [String: Any])?["prompt"] != nil {
+            let more = ["hookSpecificOutput": ["hookEventName": "UserPromptSubmit", "additionalContext": text]]
+            try? FileHandle.standardOutput.write(contentsOf: JSONSerialization.data(withJSONObject: more))
+            return
+        }
         let decision: [String: Any] = said == Data("yes".utf8) ? ["behavior": "allow"] : ["behavior": "deny", "message": said == Data(locked.utf8) ? whyLocked : text.hasPrefix(words) ? inWords(String(text.dropFirst(words.count))) : "The user said no."]
         let answer = ["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision] as [String: Any]]
         try? FileHandle.standardOutput.write(contentsOf: JSONSerialization.data(withJSONObject: answer))
