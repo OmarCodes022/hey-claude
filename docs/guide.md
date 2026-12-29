@@ -34,7 +34,7 @@ There is one rule: **it listens for 4 seconds after its name, and for 4 seconds 
 | It works | Only to its name. You can ask for more |
 | It talks | Only to its name, which interrupts it |
 | It has answered | Yes, for 4 seconds. You can go on, but need not. Not while music plays: say its name then |
-| It has done a simple thing, with "Do simple things at once" on | After pausing the music or opening an app: yes, for 4 seconds. After starting music, the next song or the volume: no, so that you hear it at once. The pop-up shows that it is done |
+| It has done a simple thing, with "Do simple things at once" on | Say its name first. Now and then it still listens for a few seconds: then the edge glows orange. The pop-up shows that it is done |
 | Nobody says anything for ten minutes | The call ends. Its name starts a new one |
 
 Claude remembers earlier talks. When they get long, it sums them up in a quiet moment, so that answers stay quick.
