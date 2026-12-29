@@ -12,23 +12,23 @@ struct Checks: Equatable {
         var all = Checks()
         let system = ProcessInfo.processInfo.operatingSystemVersion
         all.mac = Item(state: .fine, detail: "macOS \(system.majorVersion).\(system.minorVersion), Apple chip")
-        guard let path = await shell("command -v claude").split(separator: "\n").last(where: { $0.hasPrefix("/") }).map(String.init) else {
+        guard let path = await shell(Terminal.inPlaces("command -v claude")).split(separator: "\n").last(where: { $0.hasPrefix("/") }).map(String.init) else {
             all.claude = Item(state: .missing, detail: "Not found. Install it, and open it once")
             (all.login.detail, all.call.detail) = ("Checked when Claude Code is there", "Checked when you are signed in")
             return all
         }
         all.claude = Item(state: .fine, detail: "Version \(await claudeVersion() ?? "unknown")")
-        all.login = login(await shell("claude auth status"))
+        all.login = login(await shell(Terminal.inPlaces("claude auth status")))
         guard all.login.state == .fine else { all.call.detail = "Checked when you are signed in"; return all }
         let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
         all.call = await Task.detached { knowsCall(file) }.value ? Item(state: .fine, detail: "This version of Claude Code has it")
-            : Item(state: .missing, detail: "This version of Claude Code does not have it. Update it, and check again")
+            : Item(state: .missing, detail: "This version of Claude Code does not have it yet. Type claude update in Terminal, or brew upgrade claude-code if it came with Homebrew. Then check again")
         return all
     }
 
     /// Opens Anthropic's own sign-in in the browser, and waits for it. Another one in tests.
     nonisolated(unsafe) static var signIn: () async -> Bool = {
-        login(await shell("claude auth login && claude auth status", seconds: 300)).state == .fine  // a page that was closed is no sign-in
+        login(await shell(Terminal.inPlaces("claude auth login && claude auth status"), seconds: 300)).state == .fine  // a page that was closed is no sign-in
     }
 
     /// From what "claude auth status" says.
@@ -41,7 +41,7 @@ struct Checks: Equatable {
     }
 
     static func claudeVersion() async -> String? {
-        let answer = await shell("claude --version")
+        let answer = await shell(Terminal.inPlaces("claude --version"))
         return answer.range(of: #"\d+\.\d+\.\d+"#, options: .regularExpression).map { String(answer[$0]) }
     }
 

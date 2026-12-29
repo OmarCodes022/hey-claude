@@ -111,7 +111,7 @@ private struct Allow: View {
     @State private var asksForExtension = false  // once here, a row stays, so that it can turn green
 
     var body: some View {
-        let session = model.app.session, hasExtension = !state.now.needsExtension, isStuck = model.saidNo || session.hasGivenUp || session.state.needsClick && !model.answersItself
+        let session = model.app.session, hasExtension = !state.now.needsExtension, isStuck = model.saidNo || session.hasGivenUp || session.state.needsClick && !model.answersItself || model.app.hasBegun && session.isSlow
         SetupStep(model: model, title: "A few things to allow", text: "It needs these to hear you and to work.", isReady: !model.isFirst || model.isTrusted && !model.lacksAllow, go: { model.leaveAllow() }) {
             VStack(spacing: 16) {
                 Card {
@@ -124,8 +124,10 @@ private struct Allow: View {
                     }
                     if model.asksForFolder {
                         Line()
-                        CheckRow(title: "The folder \((model.settings.folder as NSString).lastPathComponent)", detail: model.isTrusted ? "Claude works there" : model.saidNo ? "You chose no. Press Trust to be asked again" : session.hasGivenUp ? "Claude Code keeps stopping there" : "Claude asks about it in its window. Press the down arrow and then Return for yes",
-                                 state: model.isTrusted ? .fine : .waiting, button: model.saidNo ? "Trust" : session.hasGivenUp ? "Try again" : "") { model.trustFolder() }
+                        CheckRow(title: "The folder \((model.settings.folder as NSString).lastPathComponent)", detail: model.isTrusted ? "Claude works there" : model.saidNo ? "You chose no. Press Trust to be asked again" : session.hasGivenUp ? "Claude Code keeps stopping there"
+                                     : ScreenQuestion(session.lines)?.folder != nil ? "Claude asks about it in its window. Press the down arrow and then Return for yes"
+                                     : session.state.needsClick ? "Claude asks something in its window first. Answer it there with the arrow keys and Return" : "Claude does not get ready. Its window shows why",
+                                 state: model.isTrusted ? .fine : .waiting, button: model.saidNo ? "Trust" : session.hasGivenUp ? "Try again" : model.isTrusted ? "" : "Show") { model.saidNo || session.hasGivenUp ? model.trustFolder() : model.app.window.show() }
                     }
                 }
                 Card { SmallRow() }

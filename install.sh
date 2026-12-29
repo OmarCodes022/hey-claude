@@ -88,7 +88,7 @@ check_claude() {
     ok "Signed in${plan:+, with the $plan plan}"
     path="$(/usr/bin/readlink -f "$path")"  # a small one only starts the real one
     if [ "$(stat -f %z "$path")" -lt 1000000 ] || LC_ALL=C /usr/bin/grep -qa "Started a call with Claude" "$path"; then ok "This version of Claude Code knows the voice call"
-    else bad "This version of Claude Code has no voice call" "Run: claude update. If it stays like this, the app cannot work here yet."; fi
+    else bad "This version of Claude Code has no voice call" "Run: claude update, or with Homebrew: brew upgrade claude-code. If it stays like this, the app cannot work here yet."; fi
 }
 
 # Installing
