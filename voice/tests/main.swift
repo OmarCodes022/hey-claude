@@ -198,6 +198,26 @@ for line in ["  /voice needs a Claude subscription. Run /login to sign in with o
     check("signed out: \(line)", Session.read(["❯ /voice call", line, "❯ "]).needsLogin)
     check("not any more, after the next call", !Session.read(["❯ /voice call", line, "❯ /voice call", "❯ "]).needsLogin)
 }
+for line in ["Call ended. This network blocks the call's audio. Try another network.", "The voice service is busy. Try again shortly.", "Voice mode is turned off by enterprise managed settings. Ask your admin to change this.", "Couldn't start the call. Check your connection, or run /login.", "No microphone found. Connect one, then run /voice call."] {
+    for start in ["  ", "  \u{23BF}  "] { let state = Session.read(["\u{276F} /voice call", start + line, "\u{276F} "]); check("says why there is no call: \(line)", state.refusal.map { line.hasSuffix($0) } == true && !state.needsLogin) }
+}
+check("an old sign-in", Session.read(["\u{276F} /voice call", "  Call ended. Your login has expired. Run /login.", "\u{276F} "]).needsLogin)
+for line in ["\u{23FA} The page says: Your login has expired.", "\u{23FA} I think no microphone found means that it is off."] { let state = Session.read([line, "\u{276F} "]); check("what he writes is no reason: \(line)", !state.needsLogin && state.refusal == nil) }
+do {  // Claude Code is found in the shells of others, and the one that somebody uses stays the one
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("home-\(getpid())").path; defer { try? FileManager.default.removeItem(atPath: home) }
+    func program(_ folder: String) { try! FileManager.default.createDirectory(atPath: home + "/" + folder, withIntermediateDirectories: true); try! "#!/bin/sh\necho \(folder) \"$@\"\n".write(toFile: home + "/\(folder)/claude", atomically: true, encoding: .utf8); try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home + "/\(folder)/claude") }
+    func says(_ shell: String, _ set: String, _ command: String) -> String {
+        [".zshrc", ".bash_profile"].forEach { try! (set + "\n").write(toFile: home + "/" + $0, atomically: true, encoding: .utf8) }
+        let p = Process(), o = Pipe(); p.executableURL = URL(fileURLWithPath: shell); p.arguments = ["-lic", command]; p.environment = ["HOME": home, "PATH": "/usr/bin:/bin"]; p.standardOutput = o; p.standardError = FileHandle.nullDevice; p.standardInput = FileHandle.nullDevice
+        try! p.run(); let data = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    program(".local/bin"); program("own")
+    let start = "exec \(Terminal.inPlaces(#"exec "$0" "$@""#)) 'claude' 'it'\\''s me' '--x'", look = Terminal.inPlaces("command -v claude"), guarded = #"case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac"#
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for set in ["", "alias claude='claude --dangerously-skip-permissions'", "claude() { echo no; }", guarded] { check("found and started in \(shell): \(set)", says(shell, set, look).hasSuffix("/.local/bin/claude") && says(shell, set, start) == ".local/bin it's me --x") }
+        check("the one of their own comes first in \(shell)", says(shell, #"export PATH="$HOME/own:$PATH""#, start).hasPrefix("own ") && says(shell, #"export PATH="$HOME/own:$PATH"; "# + guarded, start).hasPrefix(".local/bin "))
+    }
+}
 check("another reason is no sign-out", !Session.read(["❯ /voice call", "  Couldn't reach the voice service", "❯ "]).needsLogin && !Session.read(["Run /login when you like", "❯ "]).needsLogin)
 check("busy", Session.read(["  auto mode on (shift+tab to cycle) · esc to interrupt"]).isBusy)
 check("a background agent", Session.read(["  ◯ general-purpose  Run tick loop command             9s · ↓ 42.1k tokens"]).isWorking)
@@ -240,6 +260,7 @@ hover.update(CGPoint(x: 60, y: 150), on: small); check("and does not flicker whe
 hover.update(CGPoint(x: 20, y: 150), on: small); check("until you really leave", !hover.isOn)
 check("captions show the last words", Captions.end(of: "one two three four", longest: 11) == "\u{2026} three four" && Captions.end(of: "short") == "short")
 check("the briefing is one line", !Briefing.voice("English").contains("\n"))
+check("the first pages of Claude Code need a key", Session.read([" Security notes:", " Press Enter to continue\u{2026}", ""]).needsClick && !Session.read(["\u{276F} ", " Press Enter to continue"]).needsClick && !Session.read([" Press Enter to continue", " and so on"]).needsClick)
 check("needs a key", Session.read(["  enter to confirm · esc to cancel"]).needsClick)
 
 var grid = Grid(rows: 3, columns: 10)

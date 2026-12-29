@@ -303,6 +303,11 @@ final class Session {
     /// What Claude writes can have the same words. So only the end of the screen counts, and only in the form that Claude Code has.
     private static let list = #"(^|· |\()(esc to cancel|enter to (confirm|select|continue))($|[ ,)])"#, busy = #"(· |\()esc to interrupt"#, bottom = 24
 
+    /// Why there is no call, in the words of Claude Code. With the first, signing in again helps. They begin their line, so that it is not something he wrote.
+    private static let begin = #"^[\s\x{23BF}]*(Call ended\. )?"#
+    private static let noLogin = begin + #"(Your login has expired|Voice calls need a (login|Claude\.ai account)|Voice mode needs a claude)"#
+    private static let noCall = begin + #"(Voice calls couldn.t|Voice mode (is|are|needs?)|Couldn.t (start the call|add voice calls|renew your login|save your renewed login|open the microphone)|The voice service is busy|This network blocks|Update Claude Code to make voice calls|No (microphone|speaker) found|Claude Code can.t use (the|a) microphone)"#
+
     static func read(_ all: [String]) -> State {
         var state = State()
         let last = all.lastIndex { $0.contains { $0 != " " } } ?? 0
@@ -319,9 +324,12 @@ final class Session {
             if plain.range(of: list, options: .regularExpression) != nil, !plain.hasSuffix(".") { state.needsClick = true }
             if line.hasPrefix("❯") { state.isReady = true }
             if plain.hasPrefix("❯ /voice call") { (state.refusal, state.needsLogin) = (nil, false) }  // what stands above is about the call before
-            if line.range(of: "/voice needs a Claude subscription|connect the call with your login", options: .regularExpression) != nil { state.needsLogin = true }
-            if let start = line.range(of: "Voice calls (are|need)|Couldn.t reach the voice service", options: .regularExpression) { state.refusal = line[start.lowerBound...].trimmingCharacters(in: .whitespaces) }
+            if line.range(of: "/voice needs a Claude subscription|connect the call with your login", options: .regularExpression) != nil || line.range(of: noLogin, options: .regularExpression) != nil { state.needsLogin = true }
+            if let start = line.range(of: "Voice calls (are|need)|Couldn.t reach the voice service", options: .regularExpression)?.lowerBound
+                ?? line.range(of: noCall, options: .regularExpression).flatMap({ _ in line.range(of: begin, options: .regularExpression)?.upperBound }) { state.refusal = line[start...].trimmingCharacters(in: .whitespaces) }
         }
+        // The first time Claude Code runs, it shows some pages before its prompt. The last of them only wants Return, and that is its last line.
+        if !state.isReady, all.last(where: { $0.contains { $0 != " " } })?.trimmingCharacters(in: CharacterSet(charactersIn: " .\u{2026}")).lowercased() == "press enter to continue" { state.needsClick = true }
         if state.needsClick { state.isReady = false }  // a list to choose from has the same mark
         return state
     }
@@ -364,7 +372,7 @@ final class Session {
     /// It failed three times. If Claude Code itself works, the old conversation is damaged, and a new one begins. If not, it is kept.
     private func checkConversation() {
         Task { @MainActor [weak self] in
-            let works = await Checks.shell("claude --version", seconds: 10).contains("Claude Code")
+            let works = await Checks.shell(Terminal.inPlaces("claude --version"), seconds: 10).contains("Claude Code")
             guard let self, failures == 3 else { return }
             if works { settings.session = nil }
             start(in: 1)
