@@ -32,8 +32,8 @@ flowchart TD
   I -- "you say nothing" --> J["Only hears its name.<br>After ten quiet minutes the call ends"]
 ```
 
-`Flow` decides all of this. It knows nothing of sound or terminals, so every situation has a test. It never guesses whether something was a question, or whether you
-are still there: a simple rule that always holds is easier to live with.
+`Flow` decides all of this. It knows nothing of sound or terminals, so it is tested without them. It does not guess whether something was a question, or whether you
+are still there: a simple rule is easier to live with.
 
 **While you hold the key**, no pause closes its ears. After you let go, the call hears 0.8 seconds more. With that it answers after about 1 second, and without it
 after 3 to 6 (measured in real calls).
@@ -82,7 +82,7 @@ What is said comes from the file in which Claude Code keeps the conversation. Wh
 When Claude Code needs a permission, it runs a hook, and that asks the app. The app collects what comes together, and makes one question of it. It uses what the
 step really does, not what Claude says about it.
 
-Your yes or no is understood on your Mac. Only a plain yes counts: every word has to be part of one. Anything else goes to Claude as a no, together with your words.
+Your yes or no is understood on your Mac. Only a plain yes counts: every word has to be part of one, and a no in the same breath wins. It counts one to two seconds after you have said it. In the first 15 seconds of a question from Claude, other words go to him as a no, together with what you said.
 
 - **What the app never does for you:** answer a question of macOS, or turn on Claude Code's switch for the locked Mac.
 - **Its own settings:** Claude changes them with a command of the app. For how much it asks, work on the locked Mac, and showing it in the Claude app, the app asks you first.
@@ -97,14 +97,14 @@ With "Never", Claude gets a tool of the app, `act`. It comes from [Mitten](https
 - **It types only into a field that it has found by name**, and looks at the focus before every few letters. When something does not fit, it stops and says where.
 - **It sends a message only when the open chat has exactly that name at its top**, right over the field. The same name in the list of chats is no proof.
 - **It sees the whole screen** as text, in about a quarter of a second: the windows of all apps, what can be used in them, what is written, and where. When it looks at one app that tells nothing, like a game, it takes a picture of that window and reads the words in it on your Mac. That needs the switch for seeing the screen.
-- **It can read everything, but it never presses** a button like "Allow" in a question for a permission, nor what decides in Claude's own apps how much Claude may do. In the System Settings it only uses pages that give nobody more access, like Sound or Wi-Fi. The rest is yours. It reads no hidden passwords and types none.
+- **It can read everything, but it never presses** a button like "Allow" in a question for a permission, nor what decides in Claude's own apps how much Claude may do. In the System Settings it only uses pages that give nobody more access, like Sound or Wi-Fi. The rest is yours. It knows these places by their names, in several languages. It reads no hidden passwords and types none.
 - **Passwords come from your password app.** Claude opens its window for the field, you choose the login and confirm it with your finger. Claude only learns that something was filled in.
 - **It can stay in the background,** when you say so. Then the app does not come to the front, and your mouse and keyboard are yours. Keys and clicks with the mouse need the front.
 - **It learns what works.** Steps that have worked twice are kept in a file on your Mac, and Claude is told the ones used most. What was typed is left out. The names of what was pressed, and values like a date, are in it. What sends, buys or deletes is never kept.
 - **Sending, buying and deleting** need a step that says so. But that is Claude's word, not yours: with "Never", nobody asks you.
-- **No question by accident.** macOS asks for each app that a script wants to control. Before Claude runs one, the app looks whether that would happen, and sends Claude to `act` instead.
+- **Fewer questions of macOS.** It asks for each app that a script wants to control. Before Claude runs an AppleScript, the app looks whether that would happen, and sends Claude to `act` first.
 
-With "If risky" and "Always", Claude Code's own app control is used, and it asks you for each app.
+With "If risky" and "Always", Claude Code's own app control is used, and it asks you once for each app.
 
 ## What leaves your Mac
 
