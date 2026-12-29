@@ -8,6 +8,7 @@ extension Controller {
     func startUpdate(shows: Bool = false) {
         switch update { case .loading, .ready: return; default: break }
         guard Installer.canUpdate, hasBegun else { NSWorkspace.shared.open(Updates.page); return }
+        remind(in: Self.offerAgain)  // when it does not work, it is not offered again at once
         update = .loading(0)
         Task {
             guard case .newer(let version) = await Updates.shared.look() else { return failed("GitHub did not answer. Try it again later") }
@@ -27,7 +28,7 @@ extension Controller {
     }
 
     /// Nobody talks or works, nothing waits to be said or answered, and no question is open. The app is gone for some seconds.
-    private func canLeave(_ state: Session.State) -> Bool {
+    func canLeave(_ state: Session.State) -> Bool {
         isQuiet(state) && isIdle && laterSince == nil && !state.needsClick && !waitsForYou && askedAt == nil && !listener.isSpeaking && !listener.isAsking
             && ![.listening, .working].contains(appWindow.model.learning)
     }

@@ -145,7 +145,7 @@ struct Pill: View {
         case .working: [.dismiss, .stop]
         case .following: popup.isExpanded ? popup.hasWork ? [.dismiss, .stop] : [.dismiss] : []
         case .asking: [.no, .yes]
-        case .note: [popup.more, .dismiss].compactMap { $0 }
+        case .note: popup.more == .update ? [.skip, .later, .update] : [popup.more, .dismiss].compactMap { $0 }
         default: []
         }
     }

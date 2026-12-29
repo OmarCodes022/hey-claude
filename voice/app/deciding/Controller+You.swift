@@ -62,12 +62,15 @@ extension Controller {
         case .signIn: signIn()
         case .open: openLacking()
         case .update: note = nil; startUpdate(shows: true)
+        case .later: answerOffer(.later)
+        case .skip: answerOffer(.skip)
         }
     }
 
     /// Leave me alone: ends the talking, the listening or the message. Work goes on, and its result is still said.
     func dismiss(spoken: Bool = false) {
         if popup.state == .note, job.isOpen, session.state.talk != .speaking { return note = nil }  // only the note, the work is still there
+        if let offer, note == offer.text { answerOffer(.later) }
         note = nil
         if popup.state == .working || job.isOpen { hidesWork = true }
         if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
