@@ -323,6 +323,10 @@ do {
     check("the first folder counts", paths["Mail"]?.path == folders[0] + "/Mail.app" && names["mail"] == "Mail" && names["earth"] == "Google Earth")
     try? FileManager.default.removeItem(atPath: (folders[0] as NSString).deletingLastPathComponent)
 }
+let apart = ["textedit": "TextEdit", "whatsapp": "WhatsApp", "1password": "1Password", "app store": "App Store", "quicktime player": "QuickTime Player", "arc": "Arc", "one note": "One Note", "onenote": "OneNote", "facetime": "FaceTime"]
+for (said, app) in [("Open text edit.", "TextEdit"), ("Open Whats App", "WhatsApp"), ("Can you open What's App?", "WhatsApp"), ("Open One Password, please", "1Password"), ("Open the AppStore app", "App Store"), ("Open Quick Time Player", "QuickTime Player"), ("Open TextEdit", "TextEdit"), ("Open One Note", "One Note"), ("Open face time", "FaceTime")] { check("written in another way: \(said)", Wish(said, apps: apart) == .open(app)) }
+for said in ["Open a rc", "Open text", "Open text edit and write hello world", "Open the text edit", "Open text editor", "Open edit text", "Don't open text edit"] { check("for Claude: \(said)", Wish(said, apps: apart) == nil) }
+check("two that sound the same are for Claude", Wish("Open note book", apps: ["notebook": "Notebook", "no tebook": "No Tebook"]) == nil)
 /// It listens, and has just been asked something that the app did by itself.
 func hushed(_ then: (inout Flow) -> Void = { _ in }) -> Flow {
     var flow = Flow()
