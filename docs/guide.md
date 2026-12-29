@@ -150,6 +150,7 @@ The Mac has to be awake for it.
 | Its name comes out of a video | It ignores that. So right after something has begun to play, wait two seconds before you call it |
 | Another app uses the microphone, like a meeting, a recording or dictation | It lets go of it, and comes back afterwards. Work goes on |
 | It is between 23:00 and 7:00, and nobody has used the Mac for ten minutes | The sound it makes is much softer |
+| You asked it to watch for something | It speaks when there is news, and stays quiet until then |
 | The Mac runs on battery | The Mac may fall asleep as always. On the charger, listening keeps it awake |
 | Your Claude plan is used up | The Mac's own voice says so, when you want something |
 
