@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-label="Hey Claude. Just talk. Your Mac, hands-free.">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2b3766"/><stop offset=".62" stop-color="#67507f"/><stop offset=".88" stop-color="#a26a7b"/><stop offset="1" stop-color="#b9787a"/></linearGradient>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f58a5b"/><stop offset="1" stop-color="#c8432f"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#f58a5b" stop-opacity=".5"/><stop offset="1" stop-color="#f58a5b" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#sky)"/>
+  <ellipse cx="250" cy="800" rx="620" ry="260" fill="#3b355c"/>
+  <ellipse cx="1010" cy="860" rx="820" ry="300" fill="#1c1a33"/>
+  <g transform="translate(66 62) scale(1.72)">
+    <path d="M27 86v8M73 86v8" stroke="#8d3a29" stroke-width="7" stroke-linecap="round"/>
+    <rect x="21" y="8" width="58" height="66" rx="21" fill="url(#back)"/>
+    <path d="M36 31.2v7.6M43 26.2v17.6M50 22.2v25.6M57 28.2v13.6M64 31.7v6.600" stroke="#fff3ea" stroke-width="4.400" stroke-linecap="round"/>
+    <rect x="24" y="58" width="52" height="22" rx="9" fill="#ffa877"/>
+    <rect x="7" y="46" width="21" height="43" rx="10.500" fill="#e2603d"/>
+    <rect x="72" y="46" width="21" height="43" rx="10.500" fill="#e2603d"/>
+    <rect x="18" y="76" width="64" height="13" rx="6" fill="#c8432f"/>
+  </g>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#fff6ef">
+    <text x="78" y="342" font-size="92" font-weight="700" letter-spacing="-3">Hey Claude</text>
+    <text x="82" y="406" font-size="44" font-weight="700" letter-spacing="-.5" fill="#ffa877">Just talk.</text>
+    <text x="82" y="470" font-size="27" fill="#f0e6f0">Your Mac, hands-free. Ask out loud,</text>
+    <text x="82" y="506" font-size="27" fill="#f0e6f0">and your own Claude Code does it.</text>
+    <text x="958" y="262" font-size="36" font-weight="700" text-anchor="middle">“Claude, play some jazz”</text>
+  </g>
+  <ellipse cx="958" cy="368" rx="330" ry="150" fill="url(#glow)"/>
+  <rect x="704" y="302" width="508" height="132" rx="66" fill="#161413" stroke="#f58a5b" stroke-width="5"/>
+  <g transform="translate(722 326) scale(.84)">
+    <path d="M27 86v8M73 86v8" stroke="#8d3a29" stroke-width="7" stroke-linecap="round"/>
+    <rect x="21" y="8" width="58" height="66" rx="21" fill="url(#back)"/>
+    <rect x="24" y="58" width="52" height="22" rx="9" fill="#ffa877"/>
+    <rect x="7" y="46" width="21" height="43" rx="10.500" fill="#e2603d"/>
+    <rect x="72" y="46" width="21" height="43" rx="10.500" fill="#e2603d"/>
+    <rect x="18" y="76" width="64" height="13" rx="6" fill="#c8432f"/>
+  </g>
+  <text x="826" y="346" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="21" font-weight="700" fill="#fff6ef">I hear you</text>
+  <g fill="#ffd2ba" transform="translate(26 6)"><rect x="800" y="380" width="8" height="8" rx="4"/><rect x="814" y="377" width="8" height="14" rx="4"/><rect x="828" y="374" width="8" height="20" rx="4"/><rect x="842" y="376" width="8" height="16" rx="4"/><rect x="856" y="371" width="8" height="26" rx="4"/><rect x="870" y="373" width="8" height="22" rx="4"/><rect x="884" y="367" width="8" height="34" rx="4"/><rect x="898" y="370" width="8" height="28" rx="4"/><rect x="912" y="363" width="8" height="42" rx="4"/><rect x="926" y="366" width="8" height="36" rx="4"/><rect x="940" y="360" width="8" height="48" rx="4"/><rect x="954" y="364" width="8" height="40" rx="4"/><rect x="968" y="359" width="8" height="50" rx="4"/><rect x="982" y="362" width="8" height="44" rx="4"/><rect x="996" y="365" width="8" height="38" rx="4"/><rect x="1010" y="361" width="8" height="46" rx="4"/><rect x="1024" y="369" width="8" height="30" rx="4"/><rect x="1038" y="366" width="8" height="36" rx="4"/><rect x="1052" y="372" width="8" height="24" rx="4"/><rect x="1066" y="370" width="8" height="28" rx="4"/><rect x="1080" y="375" width="8" height="18" rx="4"/><rect x="1094" y="373" width="8" height="22" rx="4"/><rect x="1108" y="378" width="8" height="12" rx="4"/><rect x="1122" y="380" width="8" height="8" rx="4"/></g>
+</svg>
