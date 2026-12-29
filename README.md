@@ -16,7 +16,7 @@
 
 <br>
 
-Say **"Claude"** from wherever you are, and ask. It works in your apps, your files and your browser, and tells you out loud when it is done.
+Say **"Claude"** from wherever you are, and ask. It works in your apps, your files and your browser, and tells you out loud what came of it.
 It is your own Claude Code, now with ears and a voice.
 
 <div align="center">
@@ -37,7 +37,7 @@ It is your own Claude Code, now with ears and a voice.
 | "What will the weather be like this weekend?" | the web. Nothing opens on your screen |
 | "Fix the failing test in my website" | code and commands |
 
-- **It hears you over music,** and it hears you while it talks. Only its name interrupts it, not a cough and not a friend.
+- **It hears its name over the music your Mac plays,** and while it talks. It listens only for that name then, not for a cough or a friend.
 - **It works while you do something else.** Say "dismiss" to make it quiet, and "stop" to end everything.
 - **You can go on talking.** After an answer it listens for 4 more seconds, without its name.
 
@@ -74,8 +74,8 @@ curl -fsSL https://omarcodes022.github.io/hey-claude/install.sh | bash
 It downloads the finished app, checks its signature, puts it into Applications and opens it. Then the setup shows you the rest. Later it updates itself, when you press Update.
 You can [read the script](docs/install.sh) first: it is short.
 
-You need a Mac with an Apple chip, macOS 26 or newer, and [Claude Code](https://code.claude.com) with its voice call, signed in with a Claude plan.
-An API key is not enough. The setup checks all of it, and says what is missing.
+You need a Mac with an Apple chip, macOS 26 or newer, and [Claude Code](https://code.claude.com) with its voice call, signed in with a Claude plan that has [voice calls](https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call), like Pro, Max, Ultra or Team.
+An API key is not enough. The setup looks for Claude Code, your sign-in and the voice call, and says what is missing.
 
 <details>
 <summary>Other ways to install</summary>

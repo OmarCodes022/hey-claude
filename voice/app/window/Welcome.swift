@@ -15,7 +15,7 @@ struct Welcome: View {
             }
             .foregroundStyle(.white).padding(.leading, 34).padding(.top, 382)
             HStack {
-                HStack(spacing: 6) { Image(systemName: "lock.fill").font(.system(size: 11)); Text("No sound is sent before it hears its name") }
+                HStack(spacing: 6) { Image(systemName: "lock.fill").font(.system(size: 11)); Text("Listening for its name stays on your Mac") }
                     .font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.61))
                 Spacer()
                 Go { model.step += 1 }

@@ -53,7 +53,7 @@ English and French, one at a time, for you and for Claude. The short English com
 
 ![Every state of the pop-up](images/every-state.png)
 
-- **The orange edge** is there exactly while it hears you. It gets shorter while you say nothing.
+- **The orange edge** is there while it hears you. It gets shorter while you say nothing.
 - **The wave** is your voice, as loud as the microphone hears it.
 - **While it works,** it says what it is busy with, like "In Notes" or "Reading a page".
 - **With the mouse on it** you see the whole text and the keys. A click on it is the same as its name.
@@ -89,12 +89,12 @@ For loud places. Choose it in the settings, under Listening, or say "use push to
 
 ## How much it asks
 
-In the settings, under Claude, "Ask for my permission". Or say it: "never ask me again". Claude cannot change this by itself: the app needs your yes.
+In the settings, under Claude, "Ask for my permission". Or say it: "never ask me again". When Claude changes it for you, the app asks for your yes first.
 
 | | When Claude asks | What a yes covers |
 |---|---|---|
 | **Never** | It does not. This is on from the setup | |
-| **If risky** | When it thinks that something is risky | More of the same until that job is done: the same program, the same tool, or other files. Deleting, paying, pushing and publishing are asked each time |
+| **If risky** | When it thinks that something is risky | More of the same until that job is done: the same program, the same tool, or other files. A yes to deleting, paying, pushing or publishing counts only for that one time |
 | **Always** | Before every change | Only that. Not asked twice: exactly the same, commands that only look, and files in the same folder |
 
 **How to answer.** Questions that come together are asked as one. You have a minute to say yes or no. Or use the buttons, or `Control-Option-Y` and
@@ -150,7 +150,7 @@ The Mac has to be awake for it.
 | When | What it does |
 |---|---|
 | The Mac plays music or a video | It hears its name through the sound, once it has listened to it for about 9 seconds. The music is silent while one of you talks |
-| Another device plays music | Hold the key and talk. That works in any noise |
+| Another device plays music | Hold the key and talk. Then it does not have to hear its name |
 | Its name comes out of a video | It ignores that. So right after something has begun to play, wait two seconds before you call it |
 | Another app uses the microphone, like a meeting, a recording or dictation | It lets go of it, and comes back afterwards. Work goes on |
 | It is between 23:00 and 7:00, and nobody has used the Mac for ten minutes | The sound it makes is much softer |
@@ -204,7 +204,8 @@ The last column is what Claude calls it. Most have the same name in the file.
 
 - Giving Claude more freedom, with `permissions`, `while_locked` or `show_in_app`, needs your own yes.
 - **Keep other pings quiet:** some people have a hook that pings when Claude Code is done. Here it would only be in the way. So the app puts a condition in
-  front of such hooks in Claude Code's settings. Everywhere else they go on, and hooks that do more than ping are not touched.
+  front of such hooks in Claude Code's settings. Everywhere else they go on, and hooks that do more than ping are not touched. A copy of those settings as they were
+  stays in the folder of the app, and only you can read it.
 - A new language, name, way of talking or browser setting, and what is under Claude, counts once the work that is running is done. Claude starts again for it.
 - **The file** is `~/Library/Application Support/Claude Voice/settings.json`, in a folder with the old name of the app. There, the shortcuts are one entry, like
   `"shortcuts": {"talk": "f6", "stop": "off"}`, and "never" is `bypassPermissions`. What Claude has to know counts after you start the app again.
