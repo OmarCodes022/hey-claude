@@ -109,6 +109,11 @@ final class Settings {
     /// Claude may use your browser, with the accounts you are signed in to there.
     var usesBrowser: Bool { flag("browser") ?? Reach.isUsual }
     var tellsUpdates: Bool { flag("tells_updates") ?? true }
+    /// The day of the last look at the small file on GitHub, see Updates. Only the date.
+    var fileFetchedOn: String? {
+        get { text("update_file_day") }
+        set { save("update_file_day", newValue) }
+    }
     /// Whether the hidden session also shows in the Claude app.
     var showsSession: Bool { flag("show_in_app") ?? isShownByScript }
     /// Before there was a switch for it, a small script did that. It goes on until the switch is used.
