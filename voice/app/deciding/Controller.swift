@@ -79,6 +79,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var noteAtWork = false  // the session only answers such a note, so what it writes is no result
     var relaySpeech = -1.0, needsOwnVoice = false
     var offer: (version: String, text: String, at: Double, seen: Double)?  // of an update, while it is on the screen
+    var doneWords: (String, at: Double)?, heardHimAt = -Double.infinity, saidMoreAt = -Double.infinity, lookedAt = 0.0  // of simple wishes
     var isLocked = false, lockedOutAt: Double?
     /// The Mac is locked, and you do not want it to work then. Claude Code may have been told otherwise, so the app sees to it itself.
     var isShutOut: Bool { isLocked && !settings.whileLocked }
@@ -149,6 +150,7 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     private func connect() {
         permissions.onChange = { [weak self] in self?.askPermission() }
+        permissions.onPrompt = { [weak self] in await self?.prompted($0) }
         permissions.isLocked = { [weak self] in self?.isShutOut ?? false }
         permissions.onLocked = { [weak self] in self?.lockedOutAt = self?.now; self?.log("the Mac is locked, so nobody can say yes") }
         permissions.isWide = { [weak self] in self?.settings.permissions != "manual" }
@@ -242,13 +244,13 @@ final class Controller: NSObject, NSApplicationDelegate {
         if now < callsAgainUntil, state.isReady { callsAgainUntil = 0; log("it is ready again, so the call comes"); called() }
         checkHold()
         if hasBegun, appWindow.model.learning == .listening, flow.isOpen { act(flow.close()) }  // you talk to the page, and not to Claude
-        if state.talk == .speaking || listener.isSpeaking { spokeAt = .now } else { quietAt = .now }
+        if state.talk == .speaking && !flow.isHushed || listener.isSpeaking { spokeAt = .now } else { quietAt = .now }
         if state.talk == .speaking {
             if -callSpokeAt.timeIntervalSinceNow > 0.3 { startedTalking = tickedAt; log("Claude talks") }
             if -callSpokeAt.timeIntervalSinceNow > 1.2 { isCaptioned = false; if settings.hasLiveWords { captions.begin() } }  // a shorter pause belongs to it
             if -callSpokeAt.timeIntervalSinceNow > 0.5, -saidAt.timeIntervalSinceNow > 1.5 { said = "" }  // the words come a bit later
             callSpokeAt = .now
-            if !flow.isSilent { (popup.isFollowing, popup.hasSpoken) = (true, false) }  // else you called it, and want to talk
+            if !flow.isSilent { (popup.isFollowing, popup.hasSpoken, heardHimAt) = (true, false, now) }  // else you called it, and want to talk
             if settings.hasLiveWords, said.isEmpty, now - startedTalking > 1.8, !captions.text.isEmpty, !isCaptioned {
                 isCaptioned = true  // usually its text is there by then
                 log("captions")
@@ -261,10 +263,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         let isAtWork = isAtWork(state)
         job.update(isWorking: isAtWork, talkStart: startedTalking, talkEnd: talkedAt, at: now)
         if job.isOpen, !state.needsClick, flow.isOpen, !flow.isByHand, calledAt < jobAt, !isVoice, state.talk != .speaking { act(flow.close()) }  // from now on only its name
-        act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, hasJob: job.isOpen && !state.needsClick, isPlaying: microphone.playback.isPlaying && !OtherApps.media().isEmpty && !quieter.isWorking, at: now))
+        act(flow.update(talk, isBusy: state.isWorking, isVoice: isVoice, hasJob: job.isOpen && !state.needsClick, isPlaying: microphone.playback.isPlaying && !OtherApps.media().isEmpty && !quieter.isWorking, isTalking: microphone.quietFor < 0.3, begins: startedTalking == tickedAt, at: now))
         if flow.isByHand, isVoice { hold.hasVoice = true }
         if flow.isByHand, microphone.isTalking { unheard.voiceAt = now }  // it is silent then, so that is you
-        if flow.isHeld, startedTalking == tickedAt { (unheard.since, unheard.words) = (tickedAt, -saidAt.timeIntervalSinceNow < 1 ? said : "") }  // its words can be there first
+        if flow.isHeld, !flow.isHushed, startedTalking == tickedAt { (unheard.since, unheard.words) = (tickedAt, -saidAt.timeIntervalSinceNow < 1 ? said : "") }  // its words can be there first
         checkSent(state)
         checkAwaited(state)
         checkNeeds()
@@ -334,6 +336,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             popup.yours = text
             if flow.isByHand { hold.hasVoice = true }
             overheard.saidAt = .now
+            if Wish(text) == nil, !["claude", "hey claude"].contains(Wish.plain(text)) { saidMoreAt = now; flow.unhush() }
             if let command = Command(text) { overheard.begin(); return obey(command) }
             if Overheard.isDoubtful(text) {
                 Task { if let command = await overheard.command() { log("it was: \(command)"); obey(command) } }
@@ -343,8 +346,8 @@ final class Controller: NSObject, NSApplicationDelegate {
             echoes.count += 1
             return act(flow.dismiss(at: now, for: 4))  // better quiet than in a loop
         }
-        (said, saidAt) = (text, .now)
-        if flow.isHeld || unheard.since == startedTalking { unheard.words = text }
+        if !flow.isHushed { (said, saidAt) = (text, .now) }  // else nobody hears it, so nobody reads it
+        if !flow.isHushed, flow.isHeld || unheard.since == startedTalking { unheard.words = text }
         flow.said(text)
     }
 }

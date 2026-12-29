@@ -59,7 +59,7 @@ extension Controller {
     func checkSent(_ state: Session.State) {
         guard let sent else { return }
         let isOver = ![.listening, .thinking].contains(state.talk) || state.talk == .listening && now - sent.at > Self.patienceForSent
-        if isOver || job.isOpen && jobAt > sent.at || flow.isOpen && !flow.isByHand || flow.isHeld { self.sent = nil }
+        if isOver || flow.isHushed || job.isOpen && jobAt > sent.at || flow.isOpen && !flow.isByHand || flow.isHeld { self.sent = nil }
     }
     static let patienceForSent = 4.0
 
@@ -67,7 +67,7 @@ extension Controller {
     func checkAwaited(_ state: Session.State) {
         guard let since = awaitsSince else { return }
         let isAnswered = state.talk == .speaking && !flow.isSilent && !silencer.isOn
-        if isAnswered || dismissedAt > since || stoppingSince != nil || now < stoppedUntil || flow.isOpen && !flow.isByHand || flow.isHeld { return awaitsSince = nil }
+        if isAnswered || flow.isHushed || dismissedAt > since || stoppingSince != nil || now < stoppedUntil || flow.isOpen && !flow.isByHand || flow.isHeld { return awaitsSince = nil }
         guard now - since > Self.patienceForAnswer, !state.isWorking, !job.isOpen, relayed == nil, laterRelays.isEmpty else { return }
         awaitsSince = nil
         let end = now + 6

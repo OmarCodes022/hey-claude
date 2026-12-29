@@ -13,6 +13,7 @@ extension Controller {
         needsOwnVoice = false
         log("asks: \(permissions.question)")
         act(flow.close())
+        flow.unhush()  // a wish was done just now, but this is for you
         waitsUntil = nil
         (askedAt, hasSpoken) = (now, session.state.talk != .speaking && now - startedTalking < 1.5)
     }

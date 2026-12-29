@@ -41,6 +41,7 @@ The app is in `app/`, one folder for each part. Its tool for other apps is [Mitt
 | `listening/` | Hears the name | `Microphone`, `WakeNet`, `Gain`. `Ear`, `EarOver`, `Under` and `Checker` look again before it counts: a sigh is not one. `EchoRemover`, `EchoFilter` and `Spectrum` take Claude's voice or music out |
 | `teaching/` | Learns a voice | `Recorder` for ten recordings, `Variations` of them, and a few seconds of training: `Learner`, `Trainer`, `Teacher` |
 | `words/` | What you said | `Command`, `Words` and its languages, `Sounds`, `Listener`: dismiss, stop, yes and no. `Dictation`, `Captions` and `Overheard` write speech down |
+| `wishes/` | The simplest things, done by the Mac itself | `Wish` and `Wishes`: what counts as one, with its languages. `Doer` does it and looks whether it came true, `Programs` are the apps by their names |
 | `sound/` | What else plays | `Playback`, `OtherApps`, `Speaker`, `Silencer`, and the `Chime` |
 | `popup/` | What you see | `Popup`, `Pill`, `Wave`, `Burst`, `MenuBar`, and the armchair: `Logo` |
 | `keys/` | Shortcuts | `HotKeys`, `Shortcut`, `DoubleTap`, and `TalkKey` for a held key |

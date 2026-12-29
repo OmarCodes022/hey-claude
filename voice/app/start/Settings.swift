@@ -120,6 +120,8 @@ final class Settings {
     var isShownByScript: Bool { claude.hasSuffix("claude-shown.sh") }
     /// Somebody has used it before, so the setup need not come up by itself.
     var isSetUp: Bool { flag("set_up") ?? (session != nil || isBroken) }
+    /// Simple wishes are done by the Mac itself, once you have turned it on: it is new. Not for somebody who wants to be asked before every change.
+    var actsItself: Bool { permissions != "manual" && flag("acts_itself") ?? false }
     /// The version that ran here last, and what somebody was already asked for.
     var lastVersion: String? { text("last_version") }
     /// Of an update: the version you do not want, and when to tell you again.

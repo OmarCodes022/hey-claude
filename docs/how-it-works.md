@@ -72,6 +72,9 @@ What is said comes from the file in which Claude Code keeps the conversation. Wh
 - **Two parts of Claude:** one is the voice of the call, one does the work. Both get instructions from the app (`Briefing`), so that to you they are one.
 - **When the app has something to say**, it writes a note into the chat, and Claude says it in his voice. If nothing comes for 30 seconds, the Mac's own voice says it.
 - **A result you did not hear** is told in a new call.
+- **The simplest things need not wait for Claude's thinking,** if you turn on "Do simple things at once". When the call hands over a sentence like "stop the music", "volume 40" or "open Notes", a hook asks the app
+  first. It does it at once, looks whether it came true, and Claude only learns that it is done. Only "next song" cannot be looked at: it is sent to whatever plays.
+  Every word of the sentence has to fit. Anything else, and anything that did not work, is for Claude as always.
 - **Long conversations** are summed up after two quiet minutes. That keeps the first answer after a break quick: about 1.5 seconds.
 
 ## Questions

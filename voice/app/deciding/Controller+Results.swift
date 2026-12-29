@@ -4,6 +4,7 @@ import Foundation
 extension Controller {
     func wrote(_ text: String) {
         guard stoppingSince == nil else { return }  // it was on its way when you stopped it
+        guard !isAboutWish(text) else { return }
         (report, reportedAt) = (text, now)
     }
 
@@ -78,6 +79,7 @@ extension Controller {
             (callsForRelayAt, isLate, noteAtWork) = (nil, false, !state.isWorking && !job.isOpen)
             log("asks Claude to say: \(relay.words)")
             relayed!.sent(at: now)
+            flow.unhush()
             session.note(relay.note)
         }
     }

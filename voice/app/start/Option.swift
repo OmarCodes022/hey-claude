@@ -47,6 +47,7 @@ extension Controller {
             flip("browser", "you can use their browser (Chrome, Arc, Brave, Edge), with the accounts they are signed in to there; needs the Claude extension", { settings.usesBrowser }, restarts: true) { settings.set("browser", $0) },
             flip("switch_desktops", "a setting of macOS: opening an app goes to the desktop where its window is; without it you cannot reach an app behind one in full screen", { Reach.switchesDesktops }) { Reach.switchesDesktops = $0 },
             flip("live_words", "shows the words while Claude talks", { settings.hasLiveWords }) { settings.set("live_words", $0) },
+            flip("acts_itself", "does the simplest things at once on the Mac, without you: pause, play, next, volume, open an app; never with permissions manual", { settings.actsItself }) { settings.set("acts_itself", $0) },
             flip("tells_updates", "asks GitHub once a day for a new version", { settings.tellsUpdates }) { [weak self] in settings.set("tells_updates", $0); self?.checkUpdates() },
             flip("quiet_others", "hooks of other tools that ping when Claude Code is done stay quiet in this app; elsewhere they go on", { settings.quietsOthers }, restarts: true) { settings.set("quiet_others", $0) },
             choice("model", "which Claude works", Model.models.map(\.value), restarts: true) { model.model },
