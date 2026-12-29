@@ -6,6 +6,16 @@ enum Programs {
     private static let folders = ["/Applications", "/System/Applications", "/System/Applications/Utilities", NSHomeDirectory() + "/Applications"]
     nonisolated(unsafe) private static var last: (at: Date, names: [String: String], paths: [String: URL]) = (.distantPast, [:], [:])
     static var names: [String: String] { look().names }
+    /// The call writes a name as it sounds: "text edit", "Whats App", "one password". Only when no app has just that name.
+    static func find(_ said: String, in names: [String: String]) -> String? {
+        if let exact = names[said] { return exact }
+        let short = joined(said)
+        guard short.count > 3 else { return nil }
+        let fits = Set(names.filter { joined($0.key) == short }.values)
+        return fits.count == 1 ? fits.first : nil  // two apps that sound the same: Claude asks
+    }
+    private static let digits = ["one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9"]
+    private static func joined(_ name: String) -> String { name.split(separator: " ").map { digits[String($0)] ?? String($0) }.joined() }
     static func url(_ name: String) -> URL? { look().paths[name] }
 
     /// Looked up again when it is older than ten minutes: it takes some milliseconds.
