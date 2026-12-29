@@ -20,6 +20,8 @@ struct Flow {
     /// Seconds after you let go. The call has to hear that you are done: measured, it answers in about 1 second with this, and in 3 to 6
     /// when it is cut off at the last word.
     static let tail = 0.8
+    static let ending = 0.9  // isVoice stays on for 0.7 seconds after the last word
+    static let late = 6.0  // seconds after a wish. Measured in 30, the last he says about it begins by then
     static let longestHold = 300.0  // then the key must have got lost
 
     /// Seconds to start talking. With 0 it stops listening as soon as it stops talking, and you always say the name.
@@ -49,6 +51,9 @@ struct Flow {
     /// What it says now is not wanted: do not let it be heard.
     private var isDismissed = false
     private var quietUntil = 0.0
+    private(set) var isHushed = false  // the same, but you can go on talking
+    private var hushedAt = 0.0, askedAt = 0.0  // the wish was done; you called, or said the wish
+    private var sparesUntil = 0.0, hasSpoken = false  // until then what he says is maybe still about the wish, and closes no ears; you, since askedAt
     private var isCut = false  // you called while it was talking
     var isSilent: Bool { isDismissed || isCut && talk == .speaking }
     private var lastWords: [String] = []
@@ -56,13 +61,16 @@ struct Flow {
     /// You said its name, or pressed the key.
     mutating func called(at now: Double) -> [Action] {
         (leavesAt, hasComeBack, wasHeld) = (nil, false, false)
+        let wasHushed = isHushed
+        goOn()
+        (askedAt, hasSpoken) = (now, false)
         if isOpen, talk == .listening { return openAfterName(at: now) }  // it already listens, so no sound
         var actions: [Action] = []
         if talk == .off, !(isOpen && chimeDue) { actions.append(.startCall) }  // it was not asked to start already
         if talk == .off { chimeDue = true }
         if talk == .connecting { chimeDue = true }
         if !chimeDue { actions.append(.chime) }
-        (isDismissed, isCut) = (false, talk == .speaking)
+        (isDismissed, isCut, isHushed) = (false, talk == .speaking && !wasHushed, false)
         return actions + openAfterName(at: now)
     }
 
@@ -89,12 +97,27 @@ struct Flow {
     /// Closes its ears, and keeps it silent for what it was about to say. seconds: at least that long, because an answer to
     /// your last words may still come.
     mutating func dismiss(at now: Double, for seconds: Double = 0) -> [Action] {
-        if talk == .speaking || talk == .thinking || seconds > 0 { (isDismissed, quietUntil) = (true, now + seconds) }
+        if talk == .speaking || talk == .thinking || seconds > 0 { (isDismissed, quietUntil, isHushed) = (true, now + seconds, false) }
         return close()
     }
 
+    /// Nobody needs its answer to what you have just said, because the app has done it. The ears stay as they are, for as long as after any pause.
+    /// since: when you said it.
+    mutating func hush(at now: Double, for seconds: Double, since: Double? = nil) {
+        guard talk != .off, talk != .connecting else { return }  // it has not heard you
+        (isDismissed, quietUntil, isHushed) = (true, max(quietUntil, now + seconds), true)
+        (hushedAt, askedAt, sparesUntil, hasSpoken) = (now, since ?? now, 0, false)
+        if isOpen, closesAt == nil, !isByHand { closesAt = now + (wait > 0 ? wait : Self.usual) }  // it was thinking already
+    }
+    /// You went on with something else, and that needs an answer.
+    mutating func unhush() { sparesUntil = 0; if isHushed { (isDismissed, isHushed) = (false, false) } }
+    /// You call again, or go on talking. From now on you hear all he says, so no answer can get lost. But it may still be about the wish.
+    private mutating func goOn() { if isHushed { unhush(); sparesUntil = hushedAt + Self.late } }
+
     /// The work is done, so what it says next is the result. That is for you, even right after you dismissed it.
-    mutating func expectResult() { if talk != .speaking { (isDismissed, quietUntil) = (false, 0) } }
+    mutating func expectResult() {
+        if talk != .speaking { (isDismissed, quietUntil, isHushed) = (false, 0, false) } else if isHushed { quietUntil = 0 }  // he still talks of the wish, and what comes after that is heard
+    }
 
     /// Also for a permission question, or another app that needs the microphone.
     mutating func close() -> [Action] {
@@ -106,18 +129,26 @@ struct Flow {
     }
 
     /// Call this often. isVoice: somebody is talking right now, and it is not Claude.
+    /// isTalking: the same without any delay, and it can be Claude.
+    /// begins: he starts a sentence. On a speaker that plays late, new can miss the breath before it.
     /// hasJob: it still owes you a result, so that its words until then do not open the ears.
     /// isPlaying: music or a video. It would take that for you, answer it, and listen again without end. So then only its name opens them.
-    mutating func update(_ new: Talk, isBusy: Bool, isVoice: Bool, hasJob: Bool = false, isPlaying: Bool = false, at now: Double) -> [Action] {
+    mutating func update(_ new: Talk, isBusy: Bool, isVoice: Bool, hasJob: Bool = false, isPlaying: Bool = false, isTalking: Bool = false, begins: Bool = false, at now: Double) -> [Action] {
         let old = talk
         talk = new
         if isOpen, new == .connecting || new == .off && old == .off, now - openedAt > Self.patience { return close() + [.failed] }
         var actions: [Action] = []
         if isHeld, now - heldAt > Self.longestHold { actions += letGo(at: now) }
         if let leavesAt, now >= leavesAt { actions += leave() }
+        if isOpen, isVoice, now - askedAt > Self.ending { hasSpoken = true; goOn() }
+        if begins, !isHeld {
+            if now < sparesUntil { isCut = false }
+            if isHushed, now >= quietUntil { unhush() }
+        }
+        if hasSpoken, !isTalking, !isVoice, new != .speaking { sparesUntil = 0 }  // you are done, so what he begins now is the answer
         switch new {
         case .off:
-            isDismissed = false
+            (isDismissed, isHushed) = (false, false)
             if old != .off, isOpen, !hasComeBack, old != .connecting || isLeaving {
                 (hasComeBack, isLeaving, chimeDue, closesAt, openedAt) = (true, false, true, nil, now)
                 return actions + [.startCall]
@@ -125,11 +156,11 @@ struct Flow {
             return old == .off ? [] : old == .connecting && isOpen ? close() + [.failed] : close()
         case .connecting: break
         case .thinking:
-            if isOpen { stayOpen(at: now) }
+            if isHushed { actions += checkEnd(isVoice: isVoice, isPlaying: isPlaying, at: now) } else if isOpen { stayOpen(at: now) }
             isCut = false  // what you interrupted is over, and what comes now is a new answer. With open ears it would hear itself
         case .speaking:
             if isHeld { isCut = true }  // you are not done yet
-            if isCut { stayOpen(at: now) } else { actions += close() }
+            if isCut || isOpen && now < sparesUntil { stayOpen(at: now) } else { actions += isHushed ? checkEnd(isVoice: isVoice, isPlaying: isPlaying, at: now) : close() }
         case .listening:
             isLeaving = false
             if chimeDue {
@@ -141,16 +172,19 @@ struct Flow {
                 else if !isDismissed, isCut || !hasJob && !isPlaying && !isPush && !wasHeld || isOpen { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
                 isCut = false
             }
-            if isDismissed, now >= quietUntil { isDismissed = false }
-            if isOpen, let end = closesAt {
-                if !isVoice, !isPlaying { pausedAt = now }  // a song has pauses too
-                if isVoice, now - max(pausedAt, openedAt) < Self.longest { closesAt = max(end, now + (wait > 0 ? wait : Self.usual)) }  // a pause gets all of it
-                if now >= closesAt! { actions += close() }
-            }
+            if isDismissed, now >= quietUntil { (isDismissed, isHushed) = (false, false) }
+            actions += checkEnd(isVoice: isVoice, isPlaying: isPlaying, at: now)
         }
         if isOpen || isBusy || new != .listening || old != .listening { quietSince = now }
         if !isPush, now - quietSince > idle { actions.append(.hangUp); quietSince = now }
         return actions
+    }
+
+    private mutating func checkEnd(isVoice: Bool, isPlaying: Bool, at now: Double) -> [Action] {
+        guard isOpen, let end = closesAt else { return [] }
+        if !isVoice, !isPlaying { pausedAt = now }  // a song has pauses too
+        if isVoice, now - max(pausedAt, openedAt) < Self.longest { closesAt = max(end, now + (wait > 0 ? wait : Self.usual)) }  // a pause gets all of it
+        return now >= closesAt! ? close() : []
     }
 
     private mutating func stayOpen(at now: Double) { (closesAt, openedAt) = (nil, now) }
