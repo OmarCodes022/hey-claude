@@ -122,6 +122,9 @@ final class Settings {
     var isSetUp: Bool { flag("set_up") ?? (session != nil || isBroken) }
     /// The version that ran here last, and what somebody was already asked for.
     var lastVersion: String? { text("last_version") }
+    /// Of an update: the version you do not want, and when to tell you again.
+    var skippedVersion: String? { text("skipped_version") }
+    var offersAgainAt: Double? { number("offers_again_at") }
     var askedNeeds: [String] { (values["asked_needs"] as? [Any] ?? []).compactMap { $0 as? String } }
     /// Where the setup was, for when macOS opens the app again in the middle of it.
     var setupStep: Int { isSetUp ? 0 : Int(number("setup_step") ?? 0) }

@@ -131,15 +131,20 @@ extension Controller {
                 ? "macOS asks them on the screen now. Nothing is allowed until they answer, so tell them in one sentence to choose Allow there."
                 : "The right list is open on their screen. Nothing is allowed yet, and only they can do it: tell them in one sentence to turn on Hey Claude there."
         }))
-        all.append(Option(name: "update", about: "installs a newer version of Hey Claude, only when they ask for it; their settings, voice and permissions stay", values: "now", now: {
+        all.append(Option(name: "update", about: "installs a newer version of Hey Claude, only when they ask for it; their settings, voice and permissions stay", values: "now, later (tells them again tomorrow), skip (not this version)", now: {
             let mine = "version \(Updates.version)"
             return switch Updates.shared.known { case .newest: mine + ", the newest"; case .newer(let new): mine + ", and \(new) is there"; case .unknown: mine + ", and GitHub did not say whether there is a newer one" }
         }, change: { [weak self] in
-            guard $0 == "now" else { return "now" }
-            if case .newer = Updates.shared.known { self?.startUpdate() }
+            switch $0 {
+            case "now": if case .newer = Updates.shared.known { self?.startUpdate() }
+            case "later": self?.answerOffer(.later)
+            case "skip": self?.answerOffer(.skip)
+            default: return "now, later or skip"
+            }
             return nil
-        }, answer: { _ in
-            switch Updates.shared.known {
+        }, answer: {
+            if $0 != "now", case .newer(let version) = Updates.shared.known { return $0 == "skip" ? "Version \(version) is left out. They are told of the one after it." : "They are told of version \(version) again tomorrow." }
+            return switch Updates.shared.known {
             case .newest: "This is the newest version already, so nothing was installed."
             case .unknown: "GitHub did not answer, so nothing was installed. Tell them to try it later."
             case .newer(let version): Installer.canUpdate ? "Version \(version) is being downloaded. Once this talk is over, the app closes and opens again by itself. Tell them that in one sentence." : "This copy cannot update itself. The page with version \(version) is open in their browser. Tell them that."

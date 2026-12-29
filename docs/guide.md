@@ -240,7 +240,8 @@ What it heard and did is in `~/Library/Application Support/Claude Voice/log.txt`
 
 ## Updating
 
-The app tells you when a new version is there. Press **Update** in the pop-up or in the settings, under Help, or say "update yourself". It downloads the new version,
+When a new version is there, a pop-up tells you, once you are at the Mac and nothing else goes on. **Update** installs it, **Remind me later** asks again tomorrow, and
+**Skip this version** keeps quiet until the one after it. Saying it works too: "update yourself", "remind me tomorrow", "skip this version". **Update** is also in the settings, under Help. It downloads the new version,
 checks that it is a real one, waits until Claude is done, and opens again. The version before goes to the Trash. Your settings, your voice and what you allowed
 in macOS stay. If the new version needs something new, it shows you only that.
 

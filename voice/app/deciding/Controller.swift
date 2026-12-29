@@ -78,6 +78,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var relayed: Relay?, callsForRelayAt: Double?, laterRelays: [Relay] = []  // what Claude has to tell you for the app
     var noteAtWork = false  // the session only answers such a note, so what it writes is no result
     var relaySpeech = -1.0, needsOwnVoice = false
+    var offer: (version: String, text: String, at: Double, seen: Double)?  // of an update, while it is on the screen
     var isLocked = false, lockedOutAt: Double?
     /// The Mac is locked, and you do not want it to work then. Claude Code may have been told otherwise, so the app sees to it itself.
     var isShutOut: Bool { isLocked && !settings.whileLocked }
@@ -287,6 +288,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         checkClick(state)
         checkSoon(state)
         checkUpdate(state)
+        checkOffer(state)
         checkTidy(state)
         checkCall(state)
         draw(state)
