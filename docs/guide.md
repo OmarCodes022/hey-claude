@@ -244,6 +244,9 @@ The app tells you when a new version is there. Press **Update** in the pop-up or
 checks that it is a real one, waits until Claude is done, and opens again. The version before goes to the Trash. Your settings, your voice and what you allowed
 in macOS stay. If the new version needs something new, it shows you only that.
 
+To know about a new version, the app fetches one small file from GitHub once a day. GitHub counts how often that file is fetched, and we see that number and nothing
+else. Turn off "Tell me about updates" in the settings, under General, and it stops. "Look for updates" under Help still works when you press it.
+
 **Versions before 1.7.1 have no such button.** Paste the same line as for installing, once:
 
 ```bash

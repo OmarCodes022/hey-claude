@@ -45,7 +45,7 @@ private struct Promises: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             point("bolt.fill", "No interruptions") { Text("Claude just works, without stopping to ask you for permission.") }
-            point("lock.fill", "Your data stays yours") { Text("Nothing is hosted, and we get nothing. Requests go to Claude, through your own Claude Code.") }
+            point("lock.fill", "Your data stays yours") { Text("Nothing is hosted, and nothing about you comes to us. Requests go to Claude, through your own Claude Code.") }
             point("chevron.left.forwardslash.chevron.right", "Open source") {
                 Text("Read all of the code yourself.")
                 Link("See it on GitHub", destination: Self.code).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(orange).padding(.top, 1)

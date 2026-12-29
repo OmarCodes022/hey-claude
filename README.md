@@ -102,7 +102,7 @@ cd hey-claude
 
 - **How much it asks** is up to you: it just works without asking, and the setup says so. You can [change that](docs/guide.md#how-much-it-asks) at any time.
 - **It listens to anybody it hears,** not only to you. Also [while your Mac is locked](docs/guide.md#while-the-mac-is-locked), once you have turned that on in Claude Code.
-- **Listening for its name stays on your Mac.** What you say after it goes to Anthropic, through your own Claude Code. The app has no server, and we get nothing.
+- **Listening for its name stays on your Mac.** What it hears after that, and for 4 seconds after its answers, goes to Anthropic, through your own Claude Code. So does what Claude reads on your Mac for you. The app has no server, and nothing about you comes to us.
   [What leaves your Mac](docs/how-it-works.md#what-leaves-your-mac)
 
 ## Made with Mitten

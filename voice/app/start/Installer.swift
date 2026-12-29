@@ -20,7 +20,7 @@ enum Installer {
     /// Downloads it, and gives back the new app. It is next to the old one, hidden, and has been checked.
     static func get(_ version: String, progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
         let watcher = Watcher(progress), folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(Self.prefix)\(getpid())-\(UUID().uuidString)")
-        guard let (file, response) = try? await URLSession.shared.download(from: source(version), delegate: watcher) else { throw Problem.download }
+        guard let (file, response) = try? await Updates.plain.download(from: source(version), delegate: watcher) else { throw Problem.download }
         defer { try? FileManager.default.removeItem(at: folder); try? FileManager.default.removeItem(at: file) }
         guard response.url?.isFileURL == true || (response as? HTTPURLResponse)?.statusCode == 200 else { throw Problem.download }
         do {

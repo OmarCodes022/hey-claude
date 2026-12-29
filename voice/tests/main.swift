@@ -302,6 +302,18 @@ check("not an older one", update("v1.9") == .newest && update("1.2") == .newest)
 check("no answer is no update", update("v3", 404) == .unknown && Updates.read(Data("<html>".utf8), 200, mine: "1") == .unknown)
 check("a long search stays short", Doing.words("WebSearch", ["query": "how to make a very long and winding road"]).count <= 34)
 for (tool, input, words) in [("mcp__hands__act", ["app": "Notes", "steps": [["press": "A"]]], "In Notes"), ("mcp__hands__act", ["steps": []], "Looking at your screen"), ("mcp__hands__act", ["app": "Notes", "steps": [["press": "A"], ["app": "Mail", "press": "B"]]], "In Mail"), ("Bash", [:], "Running a command"), ("mcp__claude-in-chrome__navigate", [:], "In your browser"), ("mcp__x__odd", [:], "Working")] as [(String, [String: Any], String)] { check("tells what it does: \(words)", Doing.words(tool, input) == words) }
+func file(_ text: String, _ status: Int = 200) -> Updates.Answer? { Updates.readFile(Data(text.utf8), status, mine: "1.9") }
+check("the small file says it too", file("{\"version\": \"1.10\"}") == .newer("1.10") && file("{\"version\": \"1.9\"}\n") == .newest && file("{\"version\": \"1.8.3\"}") == .newest)
+for (text, status) in [("{\"version\": \"2.0\"}", 404), ("<html>", 200), ("", 200), ("[\"2.0\"]", 200), ("{\"version\": 2}", 200), ("{\"version\": \"\"}", 200), ("{\"version\": \"newest\"}", 200), ("{\"tag_name\": \"v2.0\"}", 200)] { check("then GitHub's list is asked: \(status) \(text)", file(text, status) == nil) }
+let paris = TimeZone(identifier: "Europe/Paris")!, night = ISO8601DateFormatter().date(from: "2026-05-04T21:59:00Z")!  // a minute before midnight there
+func isNew(_ last: String?, _ later: Double = 0, _ zone: TimeZone = paris) -> Bool { Updates.isNewDay(last, night + later, in: zone) }
+check("the day is the one where you are", Updates.day(night, in: paris) == "2026-05-04" && Updates.day(night + 60, in: paris) == "2026-05-05")
+check("once a day, and again after midnight", isNew(nil) && !isNew("2026-05-04") && !isNew("2026-05-04", 59) && isNew("2026-05-04", 60) && isNew("2026-04-30"))
+check("a clock set back, or a flight to the west, is no new day", !isNew("2026-05-04", -86_400) && !isNew("2026-05-05", 60, TimeZone(identifier: "America/New_York")!))
+check("a clock that was years ahead does not stop it", isNew("2031-01-01") && isNew("nonsense"))
+func failed(_ code: URLError.Code, at url: URL) -> Bool { Updates.isUnreached(URLError(code, userInfo: [NSURLErrorFailingURLErrorKey: url])) }
+check("without a network the day is not used up", failed(.notConnectedToInternet, at: Updates.file) && failed(.cannotFindHost, at: Updates.file))
+check("once GitHub may have counted, it is", !failed(.timedOut, at: Updates.file) && !failed(.cannotConnectToHost, at: URL(string: "https://elsewhere.test/newest.json")!) && !Updates.isUnreached(URLError(.notConnectedToInternet)))
 let bug = Report.issue(claude: "2.1+x", version: "1.5", mac: "Version 27.3"), bugParts = URLComponents(url: bug, resolvingAgainstBaseURL: false)!
 check("a bug goes to the page for issues", bug.absoluteString.hasPrefix("https://github.com/OmarCodes022/hey-claude/issues/new?") && bug.absoluteString.count < 4_000)
 check("filled in, and nothing private", bugParts.queryItems?.first { $0.name == "body" }?.value.map { $0.contains("### What happened?") && $0.contains("Hey Claude 1.5, macOS Version 27.3, Claude Code 2.1+x") && !$0.contains(NSUserName()) } == true && bug.absoluteString.contains("2.1%2Bx"))
