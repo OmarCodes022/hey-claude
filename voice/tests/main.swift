@@ -116,8 +116,8 @@ for (said, command) in [("Cancel.", Command.dismiss), ("Never mind.", .dismiss),
 for (said, command) in [("كنسل.", .dismiss), ("شات اب.", .dismiss), ("كلود كانسل", .dismiss), ("ستوب", .stop), ("Стоп!", .stop), ("Шат ап", .dismiss),
                         ("キャンセル", .dismiss), ("ストップ", .stop), ("कैंसल", .dismiss), ("ستوب إت", .stop), ("You're dismissed.", .dismiss)] as [(String, Command)] { check("in other letters: \(said)", Command(said) == command) }
 let tool = "'\(Bundle.main.executablePath!)' --settings"
-for command in [tool, tool + " sound 0.4", tool + " shortcut_talk control+option+c", tool + " folder ~/work", tool + " way 'Notes (com.x): menu File > New Note; done'"] { check("allowed by itself: \(command.suffix(20))", Permissions.isOption(command)) }
-for command in [tool + " sound 1; rm -rf ~", tool + " x $(id)", tool + " a && b", tool + " a | b", tool + " a > b", tool + " a\nrm b", tool + "x", tool + " way 'a' ; rm b", tool + " way 'a'$(rm b)", tool + " way \"$(rm b)\"", "rm " + tool, tool + " `id`"] { check("not allowed by itself: \(command.suffix(12))", !Permissions.isOption(command)) }
+for command in [tool, tool + " sound 0.4", tool + " shortcut_talk control+option+c", tool + " folder ~/work", tool + " way 'Notes (com.x): menu File > New Note; done'", tool + " timer '18:00 call mum'", tool + " timer '9:00 Dad'\\''s birthday'", tool + " timer \"5m sors l'eau, vite\""] { check("allowed by itself: \(command.suffix(20))", Permissions.isOption(command)) }
+for command in [tool + " sound 1; rm -rf ~", tool + " x $(id)", tool + " a && b", tool + " a | b", tool + " a > b", tool + " a\nrm b", tool + "x", tool + " way 'a' ; rm b", tool + " way 'a'$(rm b)", tool + " way \"$(rm b)\"", tool + " timer \"5m `rm b`\"", tool + " timer \"5m' ; rm b '", tool + " timer 'a'\\'' ; rm b'c'", tool + " timer 'a'\\; rm b", "rm " + tool, tool + " `id`"] { check("not allowed by itself: \(command.suffix(12))", !Permissions.isOption(command)) }
 check("text that was not sent", Session.isUnsent("/voice call", ["\u{276F}\u{A0}/voice call   "]) && Session.isUnsent(Briefing.voice("English"), ["\u{276F}\u{A0}[Pasted text #1]"]))
 check("text that was sent", !Session.isUnsent("/voice call", ["\u{276F} /voice call", " Started", "\u{276F}\u{A0}Try \"fix it\""]) && !Session.isUnsent("/voice call", []))
 let control = SystemQuestion.read("2026-12-26 18:25:20.032 Df tccd[1001:d1a4ea] [com.apple.TCC:access] Prompting for access to indirect object System Events by Hey Claude")
@@ -555,6 +555,60 @@ check("a held key that repeats is one press", !key.press(at: 10.4) && !key.press
 check("a press after a lost end is a new one", key.press(at: 20) && !key.isLong(at: 20.1))
 check("the keyboard only counts once it has said yes", !key.isLost(isPressed: false) && !key.isLost(isPressed: true) && key.isLost(isPressed: false))
 key.release(); check("let go", !key.isDown && !key.isLong(at: 90) && !key.isLost(isPressed: false))
+
+// Timers
+
+let clock = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 17, minute: 30))!
+func alarm(_ text: String) -> Alarm? { Alarm(text, now: clock) }
+for (text, seconds, name) in [("5m pasta", 300, "pasta"), ("5 minutes pasta", 300, "pasta"), ("1h30m", 5_400, ""), ("1 hour 30 min call mum", 5_400, "call mum"), ("90s", 90, ""), ("5", 300, ""), ("5m 3 minute eggs", 300, "3 minute eggs"), ("10m 5 minute call", 600, "5 minute call"), ("5m finish the friday report", 300, "finish the friday report"), ("2027-01-01 20:00 friday report", 95_400, "friday report"), ("1h30 minutes tea", 5_400, "tea"), ("3h", 10_800, ""), ("7 hours", 25_200, ""), ("7h30m", 27_000, ""), ("15h0m", 54_000, ""), ("07:00", 48_600, ""), ("10 s", 10, ""),
+                              ("18:00 call mum", 1_800, "call mum"), ("6:00", 45_000, ""), ("17:30 tea", 86_400, "tea"), ("2027-01-02 09:05 dentist", 142_500, "dentist"), ("2 min 10:30 is the meeting", 120, "10:30 is the meeting")] as [(String, Double, String)] {
+    check("a timer: \(text)", alarm(text).map { $0.at.timeIntervalSince(clock) == seconds && $0.name == name } == true)
+}
+for text in ["", "pasta", "at six", "0m", "25:00", "18:60", "2026-12-30 09:00 gone", "2027-02-30 09:00 no such day", "2027-13-01 09:00", "5 eggs", "10 sandwiches", "99999h", "-5m", "600000m", "1h30", "1h30 pasta", "5m30", "1 hour and 30 minutes", "1 hour 30", "18h30 appeler maman", "18h appeler maman", "18h", "7h", "7h pilules", "7 h", "\u{E0} 7h", "dans 7h", "13h", "6:00 pm call mum", "7:00 am", "7:00 a.m.", "18:00 tomorrow", "15:00 on friday", "20:00 call mum tomorrow", "5m every day", "5m tous les jours", "2027-01-31 09:00 every day", "18:00 demain"] { check("no timer: \(text)", alarm(text) == nil) }
+check("what you hear", alarm("5m pasta")!.words(at: clock + 300) == "It is time: pasta." && alarm("5m")!.words(at: clock + 301) == "Your timer for 5 minutes is over." && alarm("1h30m")!.title == "timer for 1 hour, 30 minutes")
+check("late, he says so", alarm("5m pasta")!.words(at: clock + 7_200).contains("I can only tell you now") && !alarm("5m pasta")!.words(at: clock + 360).contains("only tell you now"))
+check("and the next day too", alarm("5m pasta")!.words(at: clock + 86_400).contains("yesterday") && Alarm.text(clock + 86_400, now: clock).hasSuffix("tomorrow") && Alarm.text(clock + 3 * 86_400, now: clock).contains("January"))
+for said in ["Can you set a timer in the background for like in 5 minutes?", "Remind me at six to call mum.", "Wake me up at 7", "Tell me in half an hour", "Mets un minuteur de cinq minutes", "Rappelle-moi d'appeler maman", "R\u{E9}veille-moi \u{E0} sept heures", "Dis-moi dans dix minutes"] { check("may be a timer: \(said)", TimerWish.isMeant(said)) }
+for said in ["Stop the music.", "What time is it?", "Dismiss.", "Play Alarma by Rosal\u{ED}a", "Open Slack", "How long is the film?"] { check("no timer: \(said)", !TimerWish.isMeant(said)) }
+func same(_ a: String, _ b: String, after: Double = 20) -> Bool { Alarm(b, now: clock + after)!.isSame(as: alarm(a)!) }
+check("the same wish twice", same("5m pasta", "5m") && same("5m", "5m pasta") && same("5m pasta", "5m for the pasta") && same("18:00 call mum", "18:00 mum") && same("5m", "17:35"))
+check("two different ones", !same("5m pasta", "5m eggs") && !same("5m", "6m") && !same("18:00 call mum", "18:00 take the pills") && !same("18:00", "18:30") && !same("18:00 call mum", "18:00 call dad"))
+do {  // in a file of its own
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("timers-\(getpid()).json"), aside = file.deletingPathExtension().path + "-broken.json"
+    Alarms.now = { clock }; defer { Alarms.now = { .now }; try? FileManager.default.removeItem(at: file); try? FileManager.default.removeItem(atPath: aside) }
+    func ends(_ words: String, of all: [String]) -> [String]? { try? FileManager.default.removeItem(at: file); let alarms = Alarms(file: file); all.forEach { check("set: \($0)", alarms.set($0) == nil) }; return alarms.end(words) == nil ? alarms.ended.map(\.title) : nil }
+    let tea = ["5m tea", "10m steak", "15m team call"], length = ["5m", "15m", "25m"]
+    check("only the one that is named", ends("tea", of: tea) == ["tea"] && ends("the steak", of: tea) == ["steak"] && ends("steak timer", of: tea) == ["steak"] && ends("call", of: tea) == ["team call"])
+    check("only the one that is as long", ends("5 minutes", of: length) == ["timer for 5 minutes"] && ends("5m", of: length) == ["timer for 5 minutes"] && ends("5 minute timer", of: length) == ["timer for 5 minutes"] && ends("1 hour", of: ["1h", "11 hours"]) == ["timer for 1 hour"] && ends("90 minutes", of: ["1h30m"])?.count == 1 && ends("5m tea", of: tea) == ["tea"])
+    check("by its time", ends("9:05", of: ["09:05 pills", "10:05 bus"]) == ["pills"] && ends("18:00", of: ["18:00 mum", "19:00 mum"]) == ["mum"] && ends("mum 19:00", of: ["18:00 mum", "19:00 mum"]) == ["mum"])
+    check("several fit: none ends", ends("mum", of: ["18:00 mum", "19:00 mum"]) == nil && ends("5m", of: ["5m tea", "5m eggs"]) == nil && ends("soup", of: tea) == nil && ends("", of: tea) == nil)
+    check("the same time on two days: none ends, but one with its date", ends("7:00", of: ["07:00", "2027-01-05 07:00"]) == nil && ends("2027-01-05 07:00", of: ["07:00", "2027-01-05 07:00"])?.count == 1)
+    check("two that nobody can tell apart end together", ends("5 minutes", of: ["5m", "20m", "00:10 x"]) == ["timer for 5 minutes"] && { try? FileManager.default.removeItem(at: file); let alarms = Alarms(file: file); _ = alarms.set("5m"); Alarms.now = { clock + 3 }; _ = alarms.set("5m"); _ = alarms.set("20m tea"); Alarms.now = { clock }; return alarms.all.count == 3 && alarms.end("5m") == nil && alarms.all.map(\.name) == ["tea"] }())
+    for (hour, minute) in [(0, 30), (6, 0), (10, 59), (11, 0), (12, 0), (23, 59)] {  // nothing of it may depend on when it is said
+        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: hour, minute: minute))!, at = "at \(hour):\(minute)"; Alarms.now = { now }
+        check("lengths, \(at)", ["5m": 300, "1h": 3_600, "11 hours": 39_600, "23h30m": 84_600].allSatisfy { Alarm($0.key, now: now)?.at == now + $0.value })
+        check("times, \(at)", ["00:30", "7:00", "11:00", "18:00 mum", "23:59"].allSatisfy { let one = Alarm($0, now: now); return one.map { $0.at > now && $0.at <= now + 86_400 } == true && one!.clock == Alarm($0, now: clock)!.clock })
+        check("refused, \(at)", ["7h", "11h", "18h mum", "6:00 pm", "1h30", "18:00 tomorrow"].allSatisfy { Alarm($0, now: now) == nil })
+        check("called off, \(at)", ends("1 hour", of: ["1h", "11 hours"]) == ["timer for 1 hour"] && ends("5 minutes", of: length) == ["timer for 5 minutes"] && ends("9:05", of: ["09:05 pills", "10:05 bus"]) == ["pills"] && ends("tea", of: tea) == ["tea"] && ends("mum", of: ["18:00 mum", "19:00 mum"]) == nil)
+        check("told in time and late, \(at)", Alarm("5m tea", now: now)!.words(at: now + 300) == "It is time: tea." && Alarm("5m tea", now: now)!.words(at: now + 4_000).contains("only tell you now"))
+    }
+    Alarms.now = { clock }
+    check("all, and the only one", ends("all", of: tea)?.count == 3 && ends("", of: ["5m tea"]) == ["tea"])
+    _ = ends("nothing", of: ["5m", "18:00 mum"]); let moved = Alarms(file: file); moved.followClock(1_000, since: 10); moved.followClock(1_001, since: 11); check("the clock goes on", moved.all[0].at == clock + 300)
+    moved.followClock(-2_598, since: 12); moved.keep(); check("set back an hour: five minutes stay five minutes, and six stays six", Alarms(file: file).all.map(\.at) == [clock + 300 - 3_600, clock + 1_800])
+    _ = ends("nothing like that", of: ["5m tea", "18:00 call mum"]); let whole = try! String(contentsOf: file, encoding: .utf8)
+    try! whole.dropLast(20).description.write(to: file, atomically: true, encoding: .utf8); let half = Alarms(file: file); check("half a file: what can be read is kept, and it is told", half.all.count == 1 && half.news != nil && FileManager.default.fileExists(atPath: aside) && Alarms(file: file).news == nil && Alarms(file: file).all.count == 1)
+    try! whole.replacingOccurrences(of: "\"name\":\"tea\"", with: "\"name\":7").write(to: file, atomically: true, encoding: .utf8); check("one bad entry does not take the others", Alarms(file: file).all.map(\.name) == ["call mum"])
+}
+for said in ["Buzz me in 5 min", "Call me at six", "In five min tell me to go", "Remember to call mum at six", "Fais-moi penser \u{E0} appeler maman"] { check("may be a timer: \(said)", TimerWish.isMeant(said)) }
+for said in ["Never mind.", "Cancel.", "Forget it", "Annule", "Laisse tomber."] { check("takes it back: \(said)", TimerWish.isTakenBack(said)) }
+for said in ["Quiet.", "Dismiss.", "That's all."] { check("does not: \(said)", !TimerWish.isTakenBack(said)) }
+var spoken = TimerWish("Set a timer for five minutes.", at: 10); check("the same words have reached Claude", spoken.isIn("set a timer for five minutes") && !spoken.isIn("play some music"))
+spoken = TimerWish("And one for ten minutes.", at: 14, after: spoken); check("two in a row go on together", spoken.text == "Set a timer for five minutes. And one for ten minutes." && spoken.firstAt == 10 && spoken.saidAt == 14 && !spoken.isOne && !spoken.isIn("And one for ten minutes."))
+spoken.handedAt = 25; var cut = spoken; cut.again(at: 40); check("cut off: once more", cut.handedAt == nil && cut.saidAt == 40); cut = spoken; cut.isDone = true; cut.again(at: 40); check("but not when it was done", cut.handedAt == 25)
+check("what was handed on is over", TimerWish("Another one", at: 30, after: spoken).text == "Another one")
+check("what the voice kept is for Claude alone", !Relay.isToSay(Relay.timer("Set a timer")) && Relay.timer("a").hasPrefix(Relay.mark))
+check("kept as it is", try! JSONDecoder().decode([Alarm].self, from: JSONEncoder().encode([alarm("5m l'eau")!, alarm("18:00")!])) == [alarm("5m l'eau")!, alarm("18:00")!])
 
 // Two taps of a modifier
 
