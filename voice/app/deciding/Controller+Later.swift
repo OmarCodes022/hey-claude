@@ -21,7 +21,7 @@ extension Controller {
         if Briefing.isNothing(text) {  // a watch that only goes on. What the voice says to it stays silent too
             log("nothing new, so nobody is told")
             (laterSince, laterText) = (nil, nil)
-            flow.expectResult()
+            if !flow.isSilentUntilCalled { flow.expectResult() }
             act(flow.close())
             return flow.hush(at: now, for: 12)  // not dismissed: what the app has to tell meanwhile is heard
         }

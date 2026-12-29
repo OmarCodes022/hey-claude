@@ -273,7 +273,9 @@ final class Controller: NSObject, NSApplicationDelegate {
         keepQuiet()
         if state.talk == .speaking || flow.isHeld { silencer.follow() }
         // Never two voices. And not one while you hold the key: the call takes each pause for the end, and one would hear how it begins to answer.
-        silencer.isOn = (flow.isSilent || flow.isHeld || listener.isSpeaking) && state.talk != .off
+        // Being silent for good costs nothing while nothing can come: then the tap rests, and is back as soon as he thinks or works.
+        let canRest = flow.isSilentUntilCalled && state.talk == .listening && !state.isWorking && now - max(dismissedAt, laterEndedAt) > 15
+        silencer.isOn = (flow.isSilent && !canRest || flow.isHeld || listener.isSpeaking) && state.talk != .off
         microphone.isTalkedOver = state.talk == .speaking && !silencer.isOn
         if startedTalking == tickedAt { wasSilent = flow.isSilent || flow.isHeld }
         checkPermission(state)
@@ -326,7 +328,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func hears(_ isOn: Bool) { if popup.hears != isOn { popup.hears = isOn } }
 
     private func obey(_ command: Command) {
-        if command == .stop { stopEverything() } else { dismiss(spoken: true) }
+        if command == .stop { stopEverything() } else { dismiss() }
     }
 
     func heard(_ byClaude: Bool, _ text: String) {

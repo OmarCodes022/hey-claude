@@ -67,8 +67,8 @@ extension Controller {
         }
     }
 
-    /// Leave me alone: ends the talking, the listening or the message. Work goes on, and its result is still said.
-    func dismiss(spoken: Bool = false) {
+    /// Leave me alone: ends the talking, the listening or the message, until you call again. Work goes on, and its result is still said.
+    func dismiss() {
         if popup.state == .note, job.isOpen, session.state.talk != .speaking { return note = nil }  // only the note, the work is still there
         if let offer, note == offer.text { answerOffer(.later) }
         note = nil
@@ -77,8 +77,8 @@ extension Controller {
         callsAgainUntil = 0
         let isTelling = listener.isSpeaking && !listener.isAsking || relayed != nil
         if isTelling { listener.stop(); dropRelay() }
-        // It may still say something about what came before. But not to hear a result would be as if the work had stopped.
-        act(flow.dismiss(at: now, for: untold.isEmpty && (isTelling || spoken || isYourTurn || session.state.isWorking) ? (isTelling ? 12 : 4) : 0))
+        // Whatever it still says about what came before. But not to hear a result would be as if the work had stopped.
+        act(flow.dismiss(at: now, for: untold.isEmpty ? Flow.untilCalled : 0))
         (dismissedAt, sent, awaitsSince) = (now, nil, nil)
         popup.dismiss()
     }
