@@ -40,7 +40,7 @@ final class Terminal {
         defer { posix_spawn_file_actions_destroy(&files); posix_spawnattr_destroy(&attributes) }
 
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        let arguments = Self.copies([shell, "-lic", "exec \(command)"]), environment = Self.copies(Self.environment())
+        let arguments = Self.copies([shell, "-lic", "exec \(Self.inPlaces(#"exec "$0" "$@""#)) \(command)"]), environment = Self.copies(Self.environment())
         defer { (arguments + environment).forEach { free($0) } }
         guard posix_spawn(&pid, shell, &files, &attributes, arguments, environment) == 0 else {
             close(main)
@@ -50,6 +50,11 @@ final class Terminal {
         listen()
         return true
     }
+
+    /// Runs a script after the user's own shell has set everything up, and also looks where Claude Code installs itself: not every shell knows those
+    /// places. They come last, so what somebody uses today stays the one. A plain shell in between, because an alias would hide it, and theirs may be
+    /// one with other words. The script may have no single quote.
+    static func inPlaces(_ script: String) -> String { #"/bin/sh -c 'PATH="$PATH:$HOME/.local/bin:$HOME/.claude/local"; \#(script)'"# }
 
     /// Without what another Claude may have left there, if it started this app.
     private static func environment() -> [String] {
