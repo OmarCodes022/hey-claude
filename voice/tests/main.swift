@@ -193,6 +193,8 @@ for line in ["  Esc to cancel · Tab to amend", " Enter to select · \u{2191}/\u
 check("a list to choose from is not ready", !Session.read(["❯ 1. No, exit", "  Enter to confirm · Esc to cancel"]).isReady)
 check("the locked Mac is off until you turn it on", Permissions.hook(whileLocked: false).contains("\"voiceRequestsWhileLocked\":false"))
 check("and on after that", Permissions.hook(whileLocked: true).contains("\"voiceRequestsWhileLocked\":true"))
+check("nothing new is not told", Briefing.isNothing("Nothing new.") && Briefing.isNothing("nothing new") && Briefing.isNothing("Okay: nothing new.") && !Briefing.isNothing("You have a new message.") && !Briefing.isNothing("There is nothing new in your mail.") && !Briefing.isNothing("Nothing new, but the download failed.") && !Briefing.isNothing(""))
+check("he is told both", Briefing.session().contains("\"\(Briefing.nothingNew)\"") && Briefing.session().contains("Never a guess about them") && Briefing.voice("English").contains("Playing from"))
 check("the reply to the briefing", Briefing.isReply("Hello! Ready.") && !Briefing.isReply("The file is ready, and I sent it to them as you asked."))
 steady = Steady(); _ = steady.settle(half, after: talking, at: 20, isCalling: true)
 let unseen = steady.settle(half, after: talking, at: 20.6, isCalling: true)
