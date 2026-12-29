@@ -34,6 +34,7 @@ Once you talk, take the time you need: every pause gets the full 4 seconds again
 | It works | Only to its name. You can ask for more |
 | It talks | Only to its name, which interrupts it |
 | It has answered | Yes, for 4 seconds. You can go on, but need not. Not while music plays: say its name then |
+| It has done a simple thing, with "Do simple things at once" on | After pausing the music or opening an app: yes, for 4 seconds. After starting music, the next song or the volume: no, so that you hear it at once. The pop-up shows that it is done |
 | Nobody says anything for ten minutes | The call ends. Its name starts a new one |
 
 Claude remembers earlier talks. When they get long, it sums them up in a quiet moment, so that answers stay quick.
@@ -103,6 +104,8 @@ like "only the first one". Claude gets your words, and they never count as a yes
 **Good to know**
 
 - With "If risky", Claude decides what is risky. To be asked before every change, choose "Always".
+- The simplest things your Mac can do by itself, at once and without a question: pause, play, the next song, the volume, the sound on and off, and opening an app. This is new and off at
+  first. Turn it on in the settings, under Claude, "Do simple things at once". What does not work that way, Claude does, and with "Always" or on a locked Mac he does all of them.
 - It learned your voice to hear you better, not to keep others out. Anybody it hears can use it.
 - With "If risky" and "Always", Claude Code also asks once for each app that Claude wants to see or click in. The app remembers those apps, and asks for
   all of them together the next time. With "Never", Claude uses [the app's own tool](how-it-works.md#using-your-apps), which asks for nothing.
@@ -196,6 +199,7 @@ The last column is what Claude calls it. Most have the same name in the file.
 | Works in | a folder that Claude Code trusts | `Hey Claude` in your home folder | `folder` |
 | Keep other pings quiet | on, off | on | `quiet_others` |
 | Show in the Claude app | on, off. Whoever is signed in there with your account can follow and steer it | off | `show_in_app` |
+| Do simple things at once | on, off. Off with "Always" | off | `acts_itself` |
 | Start fresh | forgets all earlier talks | | `start_fresh` |
 
 - Giving Claude more freedom, with `permissions`, `while_locked` or `show_in_app`, needs your own yes.
