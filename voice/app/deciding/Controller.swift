@@ -158,6 +158,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         session.onReport = { [weak self] text in MainActor.assumeIsolated { self?.wrote(text) } }
         session.onLimit = { [weak self] in self?.reachedLimit($0) ?? false }
         session.onLater = { [weak self] in self?.endsLater() }
+        session.onDoing = { [weak self] in if self?.popup.doing != $0 { self?.popup.doing = $0 } }
         session.onEcho = { [weak self] in self?.gotEcho() }
         session.onOwnTurn = { [weak self] in self?.noteAtWork = true }
         session.onJob = { [weak self] in MainActor.assumeIsolated { self?.gotJob() } }

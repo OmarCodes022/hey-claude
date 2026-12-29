@@ -45,6 +45,7 @@ extension Controller {
 
     func gotJob() {
         log("got a job")
+        popup.doing = ""
         if now < stopsUntil { stopsUntil = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.stopEverything() } }
         if noteAtWork { (noteAtWork, report) = (false, "") }
         if hasTurned, !report.isEmpty, !noteAtWork, !session.state.hasAgents { finished.append(report); report = "" }  // that was the result of the one before
