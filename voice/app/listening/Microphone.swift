@@ -70,6 +70,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     /// Somebody is talking, or was a moment ago. Also when it cannot know yet, right after the microphone changed.
     var isVoice: Bool { isTalking || heard.withLock(\.isNew) }
     var isTalking: Bool { -heard.withLock(\.loudAt).timeIntervalSinceNow < 0.7 }
+    var quietFor: Double { -heard.withLock(\.loudAt).timeIntervalSinceNow }
     /// Words, and not only a short sound or the end of what Claude said: half of the last 0.8 seconds were loud.
     var isSaying: Bool { heard.withLock(\.isSaying) }
     private var loud: [Bool] = []

@@ -33,6 +33,7 @@ final class Session {
     var onLater: () -> Void = {}
     var onOwnTurn: () -> Void = {}  // it works, but not for you
     var onDoing: (String) -> Void = { _ in }
+    var doneItself: String?  // a simple wish that the app has done, on its way to Claude
     var onEcho: () -> Void = {}  // it got something that was meant for the app
     var onReport: (String) -> Void = { _ in }  // what the session wrote
     var onProblem: (String) -> Void = { _ in }
@@ -57,7 +58,7 @@ final class Session {
             if text.contains(Relay.mark) { return answersNote = Relay.isToSay(text) }
             answersNote = false
             guard told != .asked else { return }
-            if Command(text) != nil { return onEcho() }  // the call hands it on as well, but the app has already done it
+            if Command(text) != nil || text == doneItself { doneItself = nil; return onEcho() }  // the call hands it on as well, but the app has already done it
             if text.hasPrefix("Your claude.ai usage"), !wasCutByLimit { return onOwnTurn() }  // it goes on by itself, but nobody waits for anything
             (hasJob, wasCutByLimit) = (true, false)
             onJob()
