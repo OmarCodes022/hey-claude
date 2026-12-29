@@ -64,7 +64,7 @@ Notes appear here too, for example when macOS asks something. "Show" opens Claud
 
 | | Say, and nothing else | Key | What happens |
 |---|---|---|---|
-| **Dismiss** | "dismiss", "cancel", "never mind", "quiet", "shut up", "that's all" | `Escape` | It is quiet. Work goes on, and you still hear the result |
+| **Dismiss** | "dismiss", "cancel", "never mind", "quiet", "shut up", "that's all" | `Escape` | It is quiet until you call it again. Work goes on, and you still hear its result, a question for a permission, and a timer |
 | **Stop** | "stop", "stop everything", "cancel everything", "abort" | `Control-C` | Everything ends, also the work |
 
 They only count when they are all you say: "stop the music" goes to Claude. While it works or talks, say its name first. In a terminal,
