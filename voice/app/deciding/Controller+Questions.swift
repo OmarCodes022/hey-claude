@@ -13,7 +13,7 @@ extension Controller {
         needsOwnVoice = false
         log("asks: \(permissions.question)")
         act(flow.close())
-        flow.unhush()  // a wish was done just now, but this is for you
+        flow.speakUp()  // a wish was done just now, or you had dismissed him, but this is for you
         waitsUntil = nil
         (askedAt, hasSpoken) = (now, session.state.talk != .speaking && now - startedTalking < 1.5)
     }
@@ -153,7 +153,7 @@ extension Controller {
             return (clickSince, clickShown, clickTold) = (nil, false, false)
         }
         clickGoneAt = nil
-        clickSince = clickSince ?? .now
+        if clickSince == nil { clickSince = .now; flow.speakUp() }  // he tells you of it
         if state.talk == .speaking || !settings.isSetUp { clickTold = true }  // in the setup you are looking at it
         if !clickTold, !canTell, !microphone.isPaused, -clickSince!.timeIntervalSinceNow > Self.patience {
             clickTold = true

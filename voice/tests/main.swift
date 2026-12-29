@@ -83,6 +83,25 @@ s.talk = .thinking; s.run(0.3); s.talk = .speaking; s.run(1); check("its reply t
 s.talk = .listening; s.run(4); check("then it is normal again", !s.flow.isSilent && !s.flow.isOpen)
 s.call(); check("the name always works", s.flow.isOpen && !s.flow.isSilent)
 
+func dismissed(_ then: (inout Story) -> Void = { _ in }) -> Story { var s = Story(); s.call(); s.user(1); s.actions += s.flow.dismiss(at: s.now, for: Flow.untilCalled); then(&s); return s }
+s = dismissed { $0.claude(1); $0.run(5) }; s.talk = .thinking; s.run(0.3); s.talk = .speaking; s.run(1); check("dismissed: a second answer after six seconds is not heard either", s.flow.isSilent && !s.flow.isOpen)
+s.talk = .listening; s.run(400); check("nor anything later, and nothing opens the ears", s.flow.isSilent && s.flow.isSilentUntilCalled && !s.flow.isOpen)
+s.call(); s.user(); s.claude(); check("until you call: then the answer is heard, and it listens", !s.flow.isSilent && s.flow.isOpen)
+s = dismissed { $0.busy = true; $0.run(60); $0.busy = false; $0.flow.expectResult(); $0.talk = .speaking; $0.run(1) }; check("the result of work is told, a minute later too", !s.flow.isSilent)
+s = dismissed { $0.talk = .speaking; $0.run(1); $0.flow.expectResult(); $0.run(1) }; check("work that ends during his goodbye: the goodbye stays silent", s.flow.isSilent)
+s.talk = .listening; s.run(0.1); s.talk = .speaking; s.run(1); check("and the result after it is heard", !s.flow.isSilent)
+s = dismissed { $0.flow.speakUp(); $0.talk = .speaking; $0.run(1) }; check("so is a question for a permission", !s.flow.isSilent)
+s = dismissed { $0.actions += $0.flow.dismiss(at: $0.now, for: 12); $0.run(20) }; check("something shorter does not end it", s.flow.isSilent)
+s = dismissed { $0.flow.hush(at: $0.now, for: 6); $0.flow.unhush() }; check("nor does a wish that the app has done", s.flow.isSilent)
+s = dismissed { $0.talk = .off; $0.run(1); $0.talk = .listening; $0.run(1) }; check("a new call begins without it", !s.flow.isSilent)
+func hushed30(_ then: (inout Story) -> Void) -> Story { var s = Story(); s.flow.hush(at: s.now, for: 30); s.run(5); then(&s); return s }
+s = hushed30 { $0.call(); $0.run(4.6); $0.talk = .thinking; $0.run(0.2); $0.talk = .speaking; $0.run(1) }; check("something handed on, and you call: from then on he is heard", !s.flow.isSilent)
+s = hushed30 { $0.flow.unhush(); $0.flow.hush(at: $0.now, for: 6); $0.run(6.5) }; check("told, and then a wish: silent for the time of the wish only", !s.flow.isSilent)
+s = hushed30 { $0.actions += $0.flow.dismiss(at: $0.now, for: Flow.untilCalled); $0.call(); $0.run(0.1) }; check("then dismissed, and called: nothing stays owed", !s.flow.isSilent && !s.flow.isHushed)
+s = dismissed { $0.talk = .speaking; $0.run(1); $0.flow.expectResult(); _ = $0.flow.update(.speaking, isBusy: false, isVoice: false, begins: true, at: $0.now) }; check("on a speaker that plays late, the result right behind other words is heard", !s.flow.isSilent)
+s = dismissed { $0.talk = .speaking; $0.run(1); _ = $0.flow.update(.speaking, isBusy: false, isVoice: false, begins: true, at: $0.now) }; check("but nothing else is", s.flow.isSilent)
+s = dismissed { $0.call(); $0.flow.hush(at: $0.now, for: 6); $0.run(7) }; check("and a wish after it is silent for its own time only", !s.flow.isSilent)
+
 s = Story(); s.talk = .speaking; s.run(3); s.call(); s.run(1); check("the name cuts it short", s.flow.isSilent && s.flow.isOpen)
 s.talk = .listening; s.run(3.7); check("and you have time to talk", s.flow.isOpen && !s.flow.isSilent)
 
