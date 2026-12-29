@@ -17,7 +17,7 @@ final class Playback {
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: WakeNet.rate, channels: 1, interleaved: false)!
     private let queue = DispatchQueue(label: "playback")
     private let lock = NSLock()
-    private var played: [Float] = []
+    private var played: [Float] = [], playedAt = Date.distantPast
     private let sources: () -> [AudioObjectID]
     var onSound: (AVAudioPCMBuffer) -> Void = { _ in }
     /// Takes it out of what the microphone hears.
@@ -53,6 +53,13 @@ final class Playback {
         defer { lock.unlock() }
         guard played.count >= count, vDSP.maximumMagnitude(played.suffix(count)) > 0.001 else { return nil }
         return Array(played.suffix(count))
+    }
+
+    /// Something is to be heard right now. When an app stops, no more sound comes at all, and the last of it would look as if it went on.
+    var isLoud: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return -playedAt.timeIntervalSinceNow < 0.25 && vDSP.maximumMagnitude(played.suffix(3_200)) > 0.001
     }
 
     /// Whether the name is in what was played in the last seconds. Then it was a song or a video that said it, and not you.
@@ -156,6 +163,7 @@ final class Playback {
         if removes { echo.play(new, side: mix(-1, other).map { Array(UnsafeBufferPointer(start: $0.floatChannelData![0], count: Int($0.frameLength))) }) }
         lock.lock()
         played += new
+        playedAt = .now
         played.removeFirst(max(0, played.count - Int(Self.history * WakeNet.rate)))
         lock.unlock()
     }
