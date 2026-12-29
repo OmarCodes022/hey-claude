@@ -93,7 +93,7 @@ struct Pill: View {
             }
         case .thinking, .working:
             VStack(alignment: .leading, spacing: 2) {
-                Shimmer(text: popup.state == .thinking ? "Thinking" : "Working", time: isCalm ? 0 : time)
+                Shimmer(text: popup.state == .thinking ? "Thinking" : popup.doing.isEmpty ? "Working" : popup.doing, time: isCalm ? 0 : time, widest: popup.state == .working ? 260 : nil)
                 if !popup.yours.isEmpty {
                     Text("\u{201C}\(popup.yours)\u{201D}").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
                         .lineLimit(popup.isExpanded ? 6 : 1).frame(maxWidth: 260, alignment: .leading).fixedSize(horizontal: false, vertical: true)
@@ -159,10 +159,11 @@ struct Pill: View {
 private struct Shimmer: View {
     let text: String
     let time: Double
+    var widest: CGFloat?  // what does not fit ends with dots, and not under the buttons
 
     var body: some View {
         let place = (time / 1.7).truncatingRemainder(dividingBy: 1) * 1.8 - 0.4
-        Text(text).font(.system(size: 15, weight: .medium)).fixedSize().frame(minWidth: 84, alignment: .leading)
+        Text(text).font(.system(size: 15, weight: .medium)).lineLimit(1).fixedSize(horizontal: widest == nil, vertical: true).frame(minWidth: 84, maxWidth: widest, alignment: .leading)
             .foregroundStyle(LinearGradient(stops: [.init(color: .white.opacity(0.5), location: 0), .init(color: .white.opacity(0.5), location: min(1, max(0, place - 0.22))),
                                                     .init(color: .white, location: min(1, max(0, place))), .init(color: .white.opacity(0.5), location: min(1, max(0, place + 0.22)))],
                                             startPoint: .leading, endPoint: .trailing))

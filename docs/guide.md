@@ -54,6 +54,7 @@ English and French, one at a time, for you and for Claude. The short English com
 
 - **The orange edge** is there exactly while it hears you. It gets shorter while you say nothing.
 - **The wave** is your voice, as loud as the microphone hears it.
+- **While it works,** it says what it is busy with, like "In Notes" or "Reading a page".
 - **With the mouse on it** you see the whole text and the keys. A click on it is the same as its name.
 
 Notes appear here too, for example when macOS asks something. "Show" opens Claude's own screen, when that says more.

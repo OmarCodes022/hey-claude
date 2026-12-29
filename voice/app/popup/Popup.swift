@@ -25,6 +25,7 @@ final class Popup: ObservableObject {
     @Published var hint = "Say \u{201C}Claude\u{201D} to interrupt"  // how to interrupt it
     @Published var isHeld = false  // you hold the key, so it listens until you let go
     @Published var hasWork = false  // so there is something to stop
+    @Published var doing = ""  // what it is busy with, while it works
     @Published var more: Button?  // what helps with this note
     private(set) var changedAt = Date.now.timeIntervalSinceReferenceDate  // to the state it is in
     fileprivate var frame = CGRect.zero
