@@ -56,6 +56,7 @@ struct Flow {
     private var sparesUntil = 0.0, hasSpoken = false  // until then what he says is maybe still about the wish, and closes no ears; you, since askedAt
     private var isCut = false  // you called while it was talking
     var isSilent: Bool { isDismissed || isCut && talk == .speaking }
+    var isSilentUntilCalled: Bool { isDismissed && quietUntil == Self.untilCalled }
     private var lastWords: [String] = []
 
     /// You said its name, or pressed the key.
@@ -70,7 +71,7 @@ struct Flow {
         if talk == .off { chimeDue = true }
         if talk == .connecting { chimeDue = true }
         if !chimeDue { actions.append(.chime) }
-        (isDismissed, isCut, isHushed) = (false, talk == .speaking && !wasHushed, false)
+        (isDismissed, quietUntil, isCut, isHushed) = (false, 0, talk == .speaking && !wasHushed, false)
         return actions + openAfterName(at: now)
     }
 
@@ -94,30 +95,36 @@ struct Flow {
     /// What it says now is a new answer, and not the rest of what you interrupted. On a speaker that plays late, both can look like one.
     mutating func hearsNew() { if !isHeld { isCut = false } }
 
+    /// For seconds: until you call it again, or there is something that you wait for. Measured, some answers to a plain "dismiss" come 5 seconds later.
+    static let untilCalled = Double.infinity
     /// Closes its ears, and keeps it silent for what it was about to say. seconds: at least that long, because an answer to
     /// your last words may still come.
     mutating func dismiss(at now: Double, for seconds: Double = 0) -> [Action] {
-        if talk == .speaking || talk == .thinking || seconds > 0 { (isDismissed, quietUntil, isHushed) = (true, now + seconds, false) }
+        if talk == .speaking || talk == .thinking || seconds > 0 {
+            (isDismissed, quietUntil, isHushed) = (true, isSilentUntilCalled ? quietUntil : now + seconds, false)
+        }
         return close()
     }
 
     /// Nobody needs its answer to what you have just said, because the app has done it. The ears stay as they are, for as long as after any pause.
     /// since: when you said it.
     mutating func hush(at now: Double, for seconds: Double, since: Double? = nil) {
-        guard talk != .off, talk != .connecting else { return }  // it has not heard you
-        (isDismissed, quietUntil, isHushed) = (true, max(quietUntil, now + seconds), true)
+        guard talk != .off, talk != .connecting, quietUntil < Self.untilCalled else { return }  // it has not heard you, or is silent anyway
+        (isDismissed, quietUntil, isHushed) = (true, isDismissed ? max(quietUntil, now + seconds) : now + seconds, true)
         (hushedAt, askedAt, sparesUntil, hasSpoken) = (now, since ?? now, 0, false)
         if isOpen, closesAt == nil, !isByHand { closesAt = now + (wait > 0 ? wait : Self.usual) }  // it was thinking already
     }
     /// You went on with something else, and that needs an answer.
-    mutating func unhush() { sparesUntil = 0; if isHushed { (isDismissed, isHushed) = (false, false) } }
+    mutating func unhush() { sparesUntil = 0; if isHushed { speakUp() } }
     /// You call again, or go on talking. From now on you hear all he says, so no answer can get lost. But it may still be about the wish.
     private mutating func goOn() { if isHushed { unhush(); sparesUntil = hushedAt + Self.late } }
 
     /// The work is done, so what it says next is the result. That is for you, even right after you dismissed it.
     mutating func expectResult() {
-        if talk != .speaking { (isDismissed, quietUntil, isHushed) = (false, 0, false) } else if isHushed { quietUntil = 0 }  // he still talks of the wish, and what comes after that is heard
+        if talk != .speaking { speakUp() } else if isHushed || quietUntil == Self.untilCalled { quietUntil = 0 }  // he still talks of something else, and what comes after that is heard
     }
+    /// It asks you for a yes or no, maybe at this very moment.
+    mutating func speakUp() { (isDismissed, quietUntil, isHushed) = (false, 0, false) }
 
     /// Also for a permission question, or another app that needs the microphone.
     mutating func close() -> [Action] {
@@ -143,12 +150,12 @@ struct Flow {
         if isOpen, isVoice, now - askedAt > Self.ending { hasSpoken = true; goOn() }
         if begins, !isHeld {
             if now < sparesUntil { isCut = false }
-            if isHushed, now >= quietUntil { unhush() }
+            if isDismissed, now >= quietUntil { unhush(); speakUp() }  // on a speaker that plays late he never seems to stop between two sentences
         }
         if hasSpoken, !isTalking, !isVoice, new != .speaking { sparesUntil = 0 }  // you are done, so what he begins now is the answer
         switch new {
         case .off:
-            (isDismissed, isHushed) = (false, false)
+            speakUp()
             if old != .off, isOpen, !hasComeBack, old != .connecting || isLeaving {
                 (hasComeBack, isLeaving, chimeDue, closesAt, openedAt) = (true, false, true, nil, now)
                 return actions + [.startCall]
@@ -172,7 +179,7 @@ struct Flow {
                 else if !isDismissed, isCut || !hasJob && !isPlaying && !isPush && !wasHeld || isOpen { actions += isCut ? openAfterName(at: now) : open(at: now, for: wait) }
                 isCut = false
             }
-            if isDismissed, now >= quietUntil { (isDismissed, isHushed) = (false, false) }
+            if isDismissed, now >= quietUntil { speakUp() }
             actions += checkEnd(isVoice: isVoice, isPlaying: isPlaying, at: now)
         }
         if isOpen || isBusy || new != .listening || old != .listening { quietSince = now }
