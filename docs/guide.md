@@ -2,7 +2,7 @@
 
 How to use Hey Claude. That is the name of the app. What you say to call it is "Claude", unless you [choose the longer name](#claude-or-hey-claude).
 
-[The setup](#the-setup) · [Talking](#talking) · [The pop-up](#the-pop-up) · [Dismiss and Stop](#dismiss-and-stop) · [Push to talk](#push-to-talk) ·
+[The setup](#the-setup) · [Talking](#talking) · [The pop-up](#the-pop-up) · [Dismiss and Stop](#dismiss-and-stop) · [Timers](#timers-and-reminders) · [Push to talk](#push-to-talk) ·
 [How much it asks](#how-much-it-asks) · [Apps and browser](#apps-and-browser) · [The locked Mac](#while-the-mac-is-locked) ·
 [Music, meetings and the night](#music-meetings-and-the-night) · [Settings](#settings) · [Shortcuts](#shortcuts) · [The menu](#the-menu) ·
 [When something does not work](#when-something-does-not-work) · [Updating](#updating) · [Removing](#removing)
@@ -69,6 +69,16 @@ Notes appear here too, for example when macOS asks something. "Show" opens Claud
 
 They only count when they are all you say: "stop the music" goes to Claude. While it works or talks, say its name first. In a terminal,
 `Control-C` keeps its own meaning.
+
+## Timers and reminders
+
+"Set a timer for five minutes", "remind me at six to call mum", "what timers do I have", "cancel the pasta timer". Several at once are fine. They ring once: there is no "every day".
+
+- **The app keeps them,** so they ring also when no call is open, and after a restart, as soon as the app is open again. They are kept in a small file on this Mac.
+- When the time is up, it rings, the pop-up says what it was for, and Claude tells you. While another app uses the microphone, he waits with that.
+- A Mac that sleeps cannot ring. It rings when it wakes, and says that it is late. In the last half hour before a timer the Mac does not fall asleep by
+  itself, but closing the lid still sends it to sleep.
+- A timer is as loud at night as by day, unless the Mac is muted, and also rings softly when the sound of the app is off.
 
 ## Push to talk
 
