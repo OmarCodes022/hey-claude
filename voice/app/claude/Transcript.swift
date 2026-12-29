@@ -15,6 +15,7 @@ final class Transcript {
     var onLimit: (String) -> Void = { _ in }  // your plan has nothing left for now, in the words of Claude Code
     var onSize: (Int) -> Void = { _ in }  // of the whole conversation, in tokens
     var onJob: (String) -> Void = { _ in }  // the voice handed something over to the session
+    var onStep: (_ tool: String, _ input: [String: Any]) -> Void = { _, _ in }
 
     /// Only what is new from now on.
     func follow(_ id: String) {
@@ -80,6 +81,7 @@ final class Transcript {
                 if let limit = Self.limit(text) { onLimit(limit) }
                 return
             }
+            for block in blocks where block["type"] as? String == "tool_use" { onStep(block["name"] as? String ?? "", block["input"] as? [String: Any] ?? [:]) }
             if !text.isEmpty { onText(text) }
             if let usage = message["usage"] as? [String: Any] {
                 onSize(["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].reduce(0) { $0 + (usage[$1] as? Int ?? 0) })

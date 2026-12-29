@@ -32,6 +32,7 @@ final class Session {
     var onLimit: (String) -> Bool = { _ in false }  // whether you were waiting for something then
     var onLater: () -> Void = {}
     var onOwnTurn: () -> Void = {}  // it works, but not for you
+    var onDoing: (String) -> Void = { _ in }
     var onEcho: () -> Void = {}  // it got something that was meant for the app
     var onReport: (String) -> Void = { _ in }  // what the session wrote
     var onProblem: (String) -> Void = { _ in }
@@ -50,6 +51,7 @@ final class Session {
         terminal.onChange = { [weak self] in self?.look() }
         terminal.onEnd = { [weak self] in self?.ended() }
         transcript.onTalk = { [weak self] in self?.talks += 1; self?.onSaid($0, $1) }
+        transcript.onStep = { [weak self] in self?.onDoing(Doing.words($0, $1)) }
         transcript.onJob = { [weak self] text in
             guard let self else { return }
             if text.contains(Relay.mark) { return answersNote = Relay.isToSay(text) }
