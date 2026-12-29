@@ -300,8 +300,84 @@ func update(_ tag: String, _ status: Int = 200) -> Updates.Answer { Updates.read
 check("a newer version", update("v1.10") == .newer("1.10") && update("v2.0") == .newer("2.0"))
 check("not an older one", update("v1.9") == .newest && update("1.2") == .newest)
 check("no answer is no update", update("v3", 404) == .unknown && Updates.read(Data("<html>".utf8), 200, mine: "1") == .unknown)
+let some = ["slack": "Slack", "chrome": "Google Chrome", "google chrome": "Google Chrome", "notes": "Notes"]
+func wish(_ text: String) -> Wish? { Wish(text, apps: some) }
+for (said, want) in [("Stop the music.", .pause), ("Can you stop the music please?", .pause), ("Pause.", .pause), ("Play music", .play), ("Um, can you play some music?", .play), ("Change the music.", .next), ("Next song, please.", .next), ("Make it louder.", .louder),
+                     ("Turn the volume down a bit", .quieter), ("Set the volume to 40%", .volume(40)), ("Set the volume to twenty five percent.", .volume(25)), ("Volume 100", .volume(100)), ("Open Slack.", .open("Slack")), ("Could you open up Chrome for me?", .open("Google Chrome")), ("Open the Notes app", .open("Notes")), ("Mute", .mute)] as [(String, Wish)] { check("a simple wish: \(said)", wish(said) == want) }
+for said in ["Don't stop the music", "Stop the music and open Slack", "Play Daft Punk", "Play the next song by Adele", "Is the music paused?", "Open Slack and write to Anna", "Open the door", "That was loud", "Stop", "Cancel", "Play that song again", "Set the volume to 140", "Next Friday", "Open the notes from yesterday", "Change the music to jazz", "Play a cooler remix of that same song", "", "Volume", "What is next?", "Skip the meeting"] { check("for Claude: \(said)", wish(said) == nil) }
+Words.now = .of("fr")
+for (said, want) in [("Arrête la musique.", .pause), ("Tu peux mettre de la musique, s'il te plaît ?", .play), ("Chanson suivante", .next), ("Monte le son un peu", .louder), ("Mets le volume à 30 %", .volume(30)), ("Mets le son à cinquante pour cent", .volume(50)), ("Ouvre Slack", .open("Slack")), ("Stop the music", .pause)] as [(String, Wish)] { check("in French: \(said)", wish(said) == want) }
+for said in ["Arrête la musique et ouvre Slack", "N'arrête pas la musique", "Mets Stromae", "Mets une chanson de Stromae", "Ouvre la porte"] { check("in French for Claude: \(said)", wish(said) == nil) }
+for said in ["Continue la lecture", "Change le titre", "Coupe la chanson en deux", "Mets la chanson", "La semaine suivante"] { check("in French for Claude: \(said)", wish(said) == nil) }
+Words.now = .english
+check("English again", wish("Arrête la musique") == nil)
 check("a long search stays short", Doing.words("WebSearch", ["query": "how to make a very long and winding road"]).count <= 34)
 for (tool, input, words) in [("mcp__hands__act", ["app": "Notes", "steps": [["press": "A"]]], "In Notes"), ("mcp__hands__act", ["steps": []], "Looking at your screen"), ("mcp__hands__act", ["app": "Notes", "steps": [["press": "A"], ["app": "Mail", "press": "B"]]], "In Mail"), ("Bash", [:], "Running a command"), ("mcp__claude-in-chrome__navigate", [:], "In your browser"), ("mcp__x__odd", [:], "Working")] as [(String, [String: Any], String)] { check("tells what it does: \(words)", Doing.words(tool, input) == words) }
+for said in ["Play the song", "Play the track", "Mute the track", "Change the tune", "Open the preview", "Open the documents", "Turn down the offer", "Next week", "Go to Slack", "Hold the line", "Previous song", "Set the volume to one thousand", "Set the volume to 40, 50", "Volume 20 30"] { check("for Claude: \(said)", Wish(said, apps: some.merging(["preview": "Preview", "documents": "Documents"]) { a, _ in a }) == nil) }
+for (said, want) in [("Hold the music for a second", .pause), ("Um, put some music on", .play), ("Softer, please", .quieter), ("Set the volume to a hundred percent", .volume(100)), ("Put the volume all the way up to um 80", .volume(80)), ("Pull up Slack", .open("Slack")), ("Open the Slack app", .open("Slack"))] as [(String, Wish)] { check("a simple wish: \(said)", wish(said) == want) }
+check("what could be about anything", ["Next one.", "Skip this", "Turn it down a bit", "Can you make it louder?"].allSatisfy(Wishes.isUnclear) && !["Next song", "Pause", "Turn the music down", "Volume up"].contains(where: Wishes.isUnclear))
+do {
+    let folders = ["one", "two"].map { FileManager.default.temporaryDirectory.appendingPathComponent("apps-\(getpid())/\($0)").path }
+    for (folder, app) in [(folders[0], "Mail"), (folders[1], "Mail"), (folders[1], "Google Earth")] { try! FileManager.default.createDirectory(atPath: folder + "/\(app).app", withIntermediateDirectories: true) }
+    let (names, paths) = Programs.read(folders)
+    check("the first folder counts", paths["Mail"]?.path == folders[0] + "/Mail.app" && names["mail"] == "Mail" && names["earth"] == "Google Earth")
+    try? FileManager.default.removeItem(atPath: (folders[0] as NSString).deletingLastPathComponent)
+}
+/// It listens, and has just been asked something that the app did by itself.
+func hushed(_ then: (inout Flow) -> Void = { _ in }) -> Flow {
+    var flow = Flow()
+    _ = flow.called(at: 0); _ = flow.update(.connecting, isBusy: false, isVoice: false, at: 0.1); _ = flow.update(.listening, isBusy: false, isVoice: false, at: 1); _ = flow.update(.listening, isBusy: false, isVoice: true, at: 2)
+    flow.hush(at: 2.5, for: 6); then(&flow)
+    return flow
+}
+var after = hushed(); _ = after.update(.thinking, isBusy: false, isVoice: false, at: 3); _ = after.update(.speaking, isBusy: false, isVoice: false, at: 4)
+check("after a wish his answer is silent, and the ears stay open", after.isSilent && after.isOpen)
+_ = after.update(.speaking, isBusy: false, isVoice: true, at: 5.5); _ = after.update(.listening, isBusy: false, isVoice: false, at: 6); check("you can go on after a breath, and hear what he says then", after.isOpen && !after.isSilent)
+_ = after.update(.listening, isBusy: false, isVoice: false, at: 9.9); check("the ears have all of their time again", after.isOpen); _ = after.update(.listening, isBusy: false, isVoice: false, at: 10.1); check("then they close as always", !after.isOpen)
+after = hushed(); _ = after.update(.speaking, isBusy: false, isVoice: false, at: 6.1); check("they close in time while he answers", !after.isOpen && after.isSilent)
+after = hushed { _ = $0.update(.thinking, isBusy: false, isVoice: false, at: 2.6); $0.hush(at: 3, for: 6) }; _ = after.update(.speaking, isBusy: false, isVoice: false, at: 4); check("the same when he was thinking already", after.isOpen); _ = after.update(.listening, isBusy: false, isVoice: false, at: 7.2); check("and they close then too", !after.isOpen)
+after = Flow(); _ = after.called(at: 0); _ = after.update(.connecting, isBusy: false, isVoice: false, at: 0.1); _ = after.update(.listening, isBusy: false, isVoice: false, at: 1); _ = after.update(.thinking, isBusy: false, isVoice: false, at: 2); after.hush(at: 3, for: 6); _ = after.update(.listening, isBusy: false, isVoice: false, at: 7.1); check("no ears that stay open for good", !after.isOpen)
+after = hushed { $0.unhush() }; _ = after.update(.speaking, isBusy: false, isVoice: false, at: 4); check("what you add gets an answer", !after.isSilent && !after.isOpen)
+after = hushed { _ = $0.close(); $0.unhush() }; check("also what is written down late", !after.isSilent)
+after = hushed { _ = $0.dismiss(at: 2.6, for: 4); $0.unhush() }; check("but quiet is quiet", after.isSilent)
+after = hushed { $0.expectResult() }; _ = after.update(.speaking, isBusy: false, isVoice: false, at: 4); check("a result is heard, with closed ears", !after.isSilent && !after.isOpen)
+after = Flow(); _ = after.called(at: 0); after.hush(at: 0.5, for: 6); _ = after.update(.connecting, isBusy: false, isVoice: false, at: 0.6); _ = after.update(.listening, isBusy: false, isVoice: false, at: 2); check("before the call is open there is nothing to silence", after.isOpen && !after.isSilent)
+/// The wish is done at 2.5, and you call again at 2.7. From then on in steps of 0.05: what he does, and when you talk. Voice stays on for 0.7 s, as in the microphone.
+func calledAgain(_ talk: (Double) -> Flow.Talk, you: ClosedRange<Double>?, calls: Bool = true, until end: Double, _ then: (inout Flow, Double) -> Void = { _, _ in }) -> (Flow, silent: [Double], open: [Double]) {
+    var flow = hushed(), silent: [Double] = [], open: [Double] = []; if calls { _ = flow.called(at: 2.7) }
+    for step in 1...Int((end - 2.7) / 0.05) { let now = 2.7 + Double(step) * 0.05, isYou = { (tail: Double) in you.map { $0.lowerBound <= now && now < $0.upperBound + tail } ?? false }; then(&flow, now)
+        _ = flow.update(talk(now), isBusy: false, isVoice: isYou(0.7), isTalking: isYou(0.3), at: now)
+        if flow.isSilent, talk(now) == .speaking { silent.append(now) }; if flow.isOpen { open.append(now) } }
+    return (flow, silent, open)
+}
+func late(_ now: Double) -> Flow.Talk { (4.5..<5.6).contains(now) || now >= 7 ? .speaking : .listening }  // 2 s after the wish he still talks of it, at 7 he answers
+var again = calledAgain(late, you: 4...5.9, until: 7.3)
+check("what he still says of the wish closes no ears while you ask", again.open.filter { $0 > 4 && $0 < 5.9 }.count >= 37)
+check("nothing of the answer is silent, without waiting for the line", again.silent.isEmpty && !again.0.isOpen)
+again = calledAgain({ (3..<3.6).contains($0) || (4.5..<5.6).contains($0) || $0 >= 7 ? .speaking : .listening }, you: 4...5.9, until: 7.3); check("also in two parts", again.open.filter { $0 > 4 && $0 < 5.9 }.count >= 37 && again.silent.isEmpty)
+var breath = hushed(), cuts = false; _ = breath.called(at: 2.7)  // you ask from 3.8 to 4.5 and from 5 to 6, and in the breath between he talks of the wish
+for step in 1...66 { let now = 2.7 + Double(step) * 0.05, last = now < 4.5 ? now : now < 5 ? 4.5 : now
+    _ = breath.update((4.9..<5.8).contains(now) ? .speaking : .listening, isBusy: false, isVoice: now >= 3.8 && now - last < 0.7, isTalking: now >= 3.8 && now - last < 0.3, at: now); if now > 3.8, !breath.isOpen { cuts = true } }
+check("a breath in your question does not count as its end", !cuts)
+again = calledAgain({ $0 < 6.05 ? .listening : .speaking }, you: 4...5.9, until: 6.5); check("he answers at once, 0.15 s after your last word", again.silent.isEmpty)
+again = calledAgain({ $0 < 5 ? .listening : .speaking }, you: 2.8...30, until: 9); check("a television talks on, and no line comes: heard, and the ears close in the end", again.silent.isEmpty && !again.0.isOpen)
+again = calledAgain({ $0 < 5 ? .listening : .speaking }, you: nil, until: 9); check("the app does not hear you at all: the same", again.silent.isEmpty && !again.0.isOpen)
+again = calledAgain({ $0 < 5 ? .listening : .speaking }, you: 4...4.4, calls: false, until: 6); check("you go on without a new call: heard", again.silent.isEmpty)
+again = calledAgain({ $0 < 5 ? .listening : .speaking }, you: nil, calls: false, until: 6); check("you say nothing more: silent", again.0.isSilent)
+again = calledAgain({ $0 < 5 ? .listening : .speaking }, you: nil, calls: false, until: 6) { if abs($1 - 4.5) < 0.01 { $0.expectResult() } }; check("but the result of other work is heard", again.silent.isEmpty)
+again = calledAgain({ (4.5..<5.6).contains($0) || $0 >= 6 ? .speaking : .listening }, you: nil, calls: false, until: 6.3) { if abs($1 - 5) < 0.01 { $0.expectResult() } }; check("also when he was still talking of the wish", again.silent.contains { $0 > 5.4 } && !again.silent.contains { $0 > 5.9 })
+again = calledAgain({ $0 < 5 ? .listening : .speaking }, you: nil, calls: false, until: 6) { if abs($1 - 4.5) < 0.01 { _ = $0.close(); $0.unhush() } }; check("and a question for you", again.silent.isEmpty)
+again = calledAgain({ _ in .listening }, you: nil, until: 7); check("called by accident: the ears close as always", !again.0.isOpen && again.open.contains { $0 > 6.5 })
+var second = hushed(); _ = second.update(.listening, isBusy: false, isVoice: true, isTalking: true, at: 3.6); second.hush(at: 4, for: 12, since: 2.8); _ = second.update(.listening, isBusy: false, isVoice: true, at: 4.05); _ = second.update(.speaking, isBusy: false, isVoice: false, at: 5)
+check("you went on while a second wish was being done: heard", !second.isSilent)
+var loudPlace = hushed(); _ = loudPlace.called(at: 2.7); loudPlace.hold(at: 2.7)
+for step in 0..<60 { _ = loudPlace.update(.listening, isBusy: false, isVoice: true, isTalking: true, at: 2.75 + Double(step) * 0.05) }
+_ = loudPlace.letGo(at: 5.8); _ = loudPlace.update(.listening, isBusy: false, isVoice: true, isTalking: true, at: 6.7); _ = loudPlace.update(.speaking, isBusy: false, isVoice: true, isTalking: true, at: 7)
+check("the key is up in a loud place: he is heard", !loudPlace.isSilent && !loudPlace.isOpen)
+var lateSpeaker = hushed(); _ = lateSpeaker.called(at: 2.7); lateSpeaker.hold(at: 2.7); _ = lateSpeaker.update(.speaking, isBusy: false, isVoice: false, begins: true, at: 3.5); check("with the key held he is silent", lateSpeaker.isSilent)
+_ = lateSpeaker.letGo(at: 4); _ = lateSpeaker.update(.speaking, isBusy: false, isVoice: false, at: 4.5); _ = lateSpeaker.update(.speaking, isBusy: false, isVoice: false, begins: true, at: 5); check("a speaker that plays late shows no breath, and his answer is heard", !lateSpeaker.isSilent)
+lateSpeaker = hushed(); _ = lateSpeaker.update(.speaking, isBusy: false, isVoice: false, begins: true, at: 3); lateSpeaker.expectResult(); _ = lateSpeaker.update(.speaking, isBusy: false, isVoice: false, at: 3.5); check("still about the wish", lateSpeaker.isSilent)
+_ = lateSpeaker.update(.speaking, isBusy: false, isVoice: false, begins: true, at: 4); check("and the result of other work after it is heard", !lateSpeaker.isSilent)
 let noon = 1_800_000_000.0
 func offers(_ version: String, skipped: String? = nil, later: Double? = nil) -> Bool { Controller.mayOffer(version, skipped: skipped, later: later, at: noon) }
 check("a new version is offered", offers("1.8.0") && offers("1.8.1", skipped: "1.8.0") && !offers("1.8.0", skipped: "1.8.0"))
