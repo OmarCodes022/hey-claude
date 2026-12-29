@@ -24,6 +24,13 @@ struct Relay {
         ask("You finished some work, and I have not heard how it went: \(words.prefix(900)) Tell me just that, in one or two short sentences", "Your photos are sorted. Three of them could not be opened.")
     }
 
+    /// What the voice of the call kept for itself.
+    static func timer(_ said: String) -> String {
+        "\(mark), which I did not type: on the call I have just said: \"\(said.prefix(600))\" Each such note is a new wish, also with the same words. If I ask you there for a timer, an alarm or a reminder, to end one, or how long one still runs, "
+            + "do that now with the timer command, and nothing else that I ask for there. Write in one short sentence what came of it, like: \"Your timer for five minutes is set, also when this call ends.\" "
+            + "If I only talk about such a thing, do nothing and write only \"\(Briefing.nothingNew)\" Then go on with your work."
+    }
+
     /// Said while the key was still held.
     static func again(_ words: String) -> String {
         ask("I was still talking when you said this, so I did not hear it: \"\(words.prefix(900))\" Tell me just that once more, in the same words", "Yes, I can hear you.")

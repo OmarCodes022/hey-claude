@@ -37,7 +37,7 @@ final class Session {
     var onEcho: () -> Void = {}  // it got something that was meant for the app
     var onReport: (String) -> Void = { _ in }  // what the session wrote
     var onProblem: (String) -> Void = { _ in }
-    var onJob: () -> Void = {}  // it got something to do
+    var onJob: (String) -> Void = { _ in }  // it got something to do
     var onTurn: () -> Void = {}  // it finished an answer
     var onCut: () -> Void = {}  // it is not there any more, whatever it was doing
     var lines: [String] { terminal.grid.lines }
@@ -61,7 +61,7 @@ final class Session {
             if Command(text) != nil || text == doneItself { doneItself = nil; return onEcho() }  // the call hands it on as well, but the app has already done it
             if text.hasPrefix("Your claude.ai usage"), !wasCutByLimit { return onOwnTurn() }  // it goes on by itself, but nobody waits for anything
             (hasJob, wasCutByLimit) = (true, false)
-            onJob()
+            onJob(text)
         }
         transcript.onLater = { [weak self] in self?.onLater() }
         transcript.onLimit = { [weak self] in

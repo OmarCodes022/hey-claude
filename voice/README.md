@@ -42,6 +42,7 @@ The app is in `app/`, one folder for each part. Its tool for other apps is [Mitt
 | `teaching/` | Learns a voice | `Recorder` for ten recordings, `Variations` of them, and a few seconds of training: `Learner`, `Trainer`, `Teacher` |
 | `words/` | What you said | `Command`, `Words` and its languages, `Sounds`, `Listener`: dismiss, stop, yes and no. `Dictation`, `Captions` and `Overheard` write speech down |
 | `wishes/` | The simplest things, done by the Mac itself | `Wish` and `Wishes`: what counts as one, with its languages. `Doer` does it and looks whether it came true, `Programs` are the apps by their names |
+| `timers/` | Timers and reminders | `Alarm` is one, `Alarms` keeps them in a file. They ring in `Controller+Alarms` |
 | `sound/` | What else plays | `Playback`, `OtherApps`, `Speaker`, `Silencer`, and the `Chime` |
 | `popup/` | What you see | `Popup`, `Pill`, `Wave`, `Burst`, `MenuBar`, and the armchair: `Logo` |
 | `keys/` | Shortcuts | `HotKeys`, `Shortcut`, `DoubleTap`, and `TalkKey` for a held key |

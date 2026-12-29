@@ -165,6 +165,7 @@ extension Controller {
             }
             return nil
         }))
+        all.append(timer)
         return all
     }
 }

@@ -5,6 +5,10 @@ extension Controller {
     func wrote(_ text: String) {
         guard stoppingSince == nil else { return }  // it was on its way when you stopped it
         guard !isAboutWish(text) else { return }
+        if timerWish?.handedAt != nil {
+            if Briefing.isNothing(text) { return timerWish!.isDone = true }
+            if flow.isHushed { flow.unhush() }  // already now: the voice can say it before the work has ended. Not when you have called meanwhile
+        }
         (report, reportedAt) = (text, now)
     }
 

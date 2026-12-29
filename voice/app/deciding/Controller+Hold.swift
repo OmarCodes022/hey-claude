@@ -95,9 +95,12 @@ extension Controller {
     }
 
     func watchForSleep() {
+        let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
-            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.dropHold() } }
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.dropHold() } }
         }
+        center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sleepsUntil = .infinity } }
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { if let self { self.sleepsUntil = self.now + 3 } } }  // the speaker needs a moment
     }
 
     /// In push to talk the microphone is only on for what needs it: a call, your yes or no, and the settings.

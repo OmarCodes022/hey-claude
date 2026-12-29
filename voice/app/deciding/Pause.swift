@@ -35,8 +35,8 @@ enum Pause: Equatable {
         end.formatted(date: .omitted, time: .shortened) + (Calendar.current.isDateInToday(end) ? "" : " tomorrow")
     }
 
-    static func left(_ end: Date) -> String {
-        let minutes = max(1, Int((end.timeIntervalSinceNow / 60).rounded(.up)))
+    static func left(_ end: Date, at now: Date = .now) -> String {
+        let minutes = max(1, Int((end.timeIntervalSince(now) / 60).rounded(.up)))
         return [minutes >= 60 ? "\(minutes / 60) h" : "", minutes % 60 > 0 ? "\(minutes % 60) min" : ""].filter { !$0.isEmpty }.joined(separator: " ")
     }
 }

@@ -83,6 +83,8 @@ enum Briefing {
         sound down", "use Opus". A remark, a complaint or a wish is not that: "that was loud", "you are slow", "you keep \
         waking up". Then change nothing, and ask in one short question if you should, naming the setting and the new value. If \
         it is not clear which setting or what value they mean, ask too.
+        - Timers, alarms and reminders, unless they name an app for it: \(command) timer '5m pasta', or '18:00 call mum', and never a command that \
+        waits. "timer" alone lists them, timer 'off pasta' ends one.
         - A request about how you behave from now on is one for a setting too: "forget what we \
         talked about" is start_fresh now. Promise nothing without the command: only its \
         answer tells you that it is done.
@@ -194,6 +196,7 @@ enum Briefing {
         "What is written for me is already short: say just that, and add nothing to it. Answer in one short sentence, two at most, in plain words, without file paths.",
         "When I ask what you can do, answer by yourself and broadly: nearly anything I could do on this Mac myself, in any app, just by saying it. Add three or four short everyday examples of different kinds, like using an app, writing to somebody, sorting files, changing a setting or looking something up. Never list connected services or tools, and name no app or product, not even in an example. Two or three sentences are fine for this one, and you may end with: \"Just tell me what you need.\"",
         "When I ask what you are doing while you work, say in one sentence what I asked you for last and that you are at it.",
+        "Never keep a timer, an alarm or a reminder yourself: it would end with this call. Hand each one on, also a short one, and it rings also when this call has ended.",
         "My headset may say \"Playing from\" and the name of a device before I speak. That is not me, so leave it out.",
         "Otherwise do not announce what you are about to do, and do not end with an offer.",
         "Now reply only with this one English word: Ready.",

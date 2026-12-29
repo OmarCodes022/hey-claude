@@ -100,7 +100,7 @@ final class Permissions {
     /// The command that changes a setting, and nothing hidden behind it. The app itself asks where it has to.
     nonisolated static func isOption(_ command: String) -> Bool {
         let start = "'\(Bundle.main.executablePath!)' --settings"
-        return command.hasPrefix(start) && command.dropFirst(start.count).range(of: #"^( +([\w.+~/-]+|'[^'\n]*'|"[\w.+~/ -]*"))*( 2>&1)?$"#, options: .regularExpression) != nil
+        return command.hasPrefix(start) && command.dropFirst(start.count).range(of: #"^( +([\w.+~/-]+|'[^'\n]*'(\\''[^'\n]*')*|"[\w.+~/ ,:'-]*"))*( 2>&1)?$"#, options: .regularExpression) != nil
     }
     /// The same command, but with something more to it.
     nonisolated static func isAboutOptions(_ command: String) -> Bool { command.contains("\(Bundle.main.executablePath!)") && command.contains("--settings") }

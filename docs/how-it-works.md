@@ -117,6 +117,7 @@ With "If risky" and "Always", Claude Code's own app control is used, and it asks
 | The log, the settings | The picture of a game that Claude works in. As part of Claude's instructions: the known ways, the names of your browser and of the apps you use, and what macOS does not allow | |
 
 - Your sign-in belongs to Claude Code. The app only asks it whether you are signed in, and with which plan.
+- Your timers are in a file on this Mac, with what each is for, until they have rung. Claude sets them, so he knows of them too.
 - The log holds what was said. When the app starts and it is larger than 5 MB, it begins again. A report for a problem leaves out what was said, and you see it first.
 - macOS gets the files for writing down a language from Apple, once.
 
