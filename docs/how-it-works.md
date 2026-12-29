@@ -107,7 +107,7 @@ With "If risky" and "Always", Claude Code's own app control is used, and it asks
 
 | Stays on your Mac | Goes to Anthropic | Goes to GitHub |
 |---|---|---|
-| Listening for its name | What the call hears while it listens | Once a day, the question whether there is a newer version. Nothing about you is in it. You can turn it off |
+| Listening for its name | What the call hears while it listens: after its name, for 4 seconds after its answers, and while you hold the key. When the app opens a call by itself, like to tell you a result, the microphone is open for a moment, until the app has muted it | Once a day, the question whether there is a newer version. [Nothing about you](#the-look-for-a-new-version) is in it. You can turn it off. And the download of a new version, when you press Update, and a bug report, if you send one |
 | Learning your voice | What Claude reads and does for you, as in any session of Claude Code | |
 | Your yes or no | An answer that is neither yes nor no, as text | |
 | The live words, when the Mac writes them down | | |
@@ -116,6 +116,17 @@ With "If risky" and "Always", Claude Code's own app control is used, and it asks
 - Your sign-in belongs to Claude Code. The app never sees it.
 - The log holds what was said. It begins again when it is larger than 5 MB. A report for a problem leaves out what was said, and you see it first.
 - macOS gets the files for writing down a language from Apple, once.
+
+### The look for a new version
+
+Once a day the app fetches one small file from GitHub, `newest.json`, to learn whether there is a newer version. When it has to look again on the same day, it asks
+GitHub's list of releases instead.
+
+GitHub counts how often each file of a release is fetched: this one, and the app itself when you install or update it. We see those numbers and nothing else, so we
+know about how many apps are in use, and not whose. The request is the same from every Mac: it says nothing of your name, your language, your macOS or the
+version you have, and the app keeps no cookies. GitHub sees the internet address it comes from, as every website does. We do not. On your Mac the app remembers the date, and what you answered to the notice of an update.
+
+Turn off "Tell me about updates" in the settings, under General, and the file is not fetched any more.
 
 ## Good to know
 
