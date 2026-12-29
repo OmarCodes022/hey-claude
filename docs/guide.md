@@ -267,7 +267,7 @@ git pull && ./install.sh
 
 **If you use the DMG:** quit Hey Claude, open the new DMG, and drag the armchair onto Applications again. macOS may want "Open Anyway" once more.
 
-The app can tell you about a new version, but it never installs one. The old address of the project leads to the new one.
+The app never installs a new version by itself. The old address of the project leads to the new one.
 
 **From Claude Voice.** That was the name of the app until 26 December 2026. The first update brings `Hey Claude.app`, and puts `Claude Voice.app` in the Trash. If you
 install from a disk image, quit the old app first. Your settings, your voice, your talks and what you allowed in macOS are meant to stay. For that, the settings folder, the
@@ -275,7 +275,7 @@ certificate and your folder `Claude Voice` keep their old name. Start at login s
 
 ## Removing
 
-Settings, Help, "Remove everything". Or run `./install.sh --remove`, which asks about your settings and voice, and about the certificate. Both use the Trash, and take
+Settings, Help, "Remove everything". Or, if you have the folder with the code, run `./install.sh --remove`, which asks about your settings and voice, and about the certificate. Both use the Trash, and take
 the condition out of your hooks again.
 
 What stays, and you can delete yourself: the folder in which Claude worked, the chats of Claude Code, the certificate "Claude Voice Local Signing" if you did not let the script
