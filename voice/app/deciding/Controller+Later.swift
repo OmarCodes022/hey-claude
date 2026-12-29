@@ -18,6 +18,13 @@ extension Controller {
         let hasTalked = startedTalking > laterEndedAt - 1.5 && now - talkedAt > 0.4
         // talk: a wireless speaker is still playing when the call has ended its sentence
         guard talk != .speaking, state.talk != .speaking, hasTalked || state.talk == .off || now - laterEndedAt > 7 else { return }
+        if Briefing.isNothing(text) {  // a watch that only goes on. What the voice says to it stays silent too
+            log("nothing new, so nobody is told")
+            (laterSince, laterText) = (nil, nil)
+            flow.expectResult()
+            act(flow.close())
+            return flow.hush(at: now, for: 12)  // not dismissed: what the app has to tell meanwhile is heard
+        }
         letLaterGo()
         if !text.isEmpty { relay(text, note: Relay.result(text)) }
     }

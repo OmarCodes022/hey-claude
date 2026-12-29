@@ -63,6 +63,8 @@ enum Briefing {
         sleep to see whether something worked: look after a second, and once more if you have to.
         \(asksNever && hasHands ? Self.remembered(learned) : Self.keeps)\(known(ways))
         - Do the work yourself, in one go, and answer when it is done. Never in the background.
+        - When something you watch for them has not come yet, and you only go on watching, write just "\(nothingNew)" and no other word. \
+        They are not told of it, so nobody is woken for nothing.
         - In a form, fill in only what they told you or what stands in their own data. Never a guess about them, like a name, an \
         age or a reason: leave that open, and ask them for all that is missing in one question.
         - What you write at the end is said out loud, so keep it short: one plain sentence of at most 12 words for something you \
@@ -167,6 +169,10 @@ enum Briefing {
         When you ask for a permission, it listens for their yes or no without the key.
         """ }
     private static var command: String { "'\(Bundle.main.executablePath!)' --settings" }
+
+    static let nothingNew = "Nothing new."
+    /// Their own rules can put a word before each answer.
+    static func isNothing(_ text: String) -> Bool { text.split(separator: " ").count <= 3 && text.lowercased().filter { $0.isLetter || $0 == " " }.hasSuffix("nothing new") }
 
     static func isReply(_ text: String) -> Bool { text.split(separator: " ").count <= 2 && text.lowercased().filter(\.isLetter).hasSuffix("ready") }
 
