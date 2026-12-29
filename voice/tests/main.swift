@@ -300,6 +300,8 @@ func update(_ tag: String, _ status: Int = 200) -> Updates.Answer { Updates.read
 check("a newer version", update("v1.10") == .newer("1.10") && update("v2.0") == .newer("2.0"))
 check("not an older one", update("v1.9") == .newest && update("1.2") == .newest)
 check("no answer is no update", update("v3", 404) == .unknown && Updates.read(Data("<html>".utf8), 200, mine: "1") == .unknown)
+check("a long search stays short", Doing.words("WebSearch", ["query": "how to make a very long and winding road"]).count <= 34)
+for (tool, input, words) in [("mcp__hands__act", ["app": "Notes", "steps": [["press": "A"]]], "In Notes"), ("mcp__hands__act", ["steps": []], "Looking at your screen"), ("mcp__hands__act", ["app": "Notes", "steps": [["press": "A"], ["app": "Mail", "press": "B"]]], "In Mail"), ("Bash", [:], "Running a command"), ("mcp__claude-in-chrome__navigate", [:], "In your browser"), ("mcp__x__odd", [:], "Working")] as [(String, [String: Any], String)] { check("tells what it does: \(words)", Doing.words(tool, input) == words) }
 let bug = Report.issue(claude: "2.1+x", version: "1.5", mac: "Version 27.3"), bugParts = URLComponents(url: bug, resolvingAgainstBaseURL: false)!
 check("a bug goes to the page for issues", bug.absoluteString.hasPrefix("https://github.com/OmarCodes022/hey-claude/issues/new?") && bug.absoluteString.count < 4_000)
 check("filled in, and nothing private", bugParts.queryItems?.first { $0.name == "body" }?.value.map { $0.contains("### What happened?") && $0.contains("Hey Claude 1.5, macOS Version 27.3, Claude Code 2.1+x") && !$0.contains(NSUserName()) } == true && bug.absoluteString.contains("2.1%2Bx"))
