@@ -26,7 +26,7 @@ It opens by itself the first time, and takes a few minutes. When macOS wants to 
 ## Talking
 
 There is one rule: **it listens for 4 seconds after its name, and for 4 seconds after its answer. At any other time, say its name first.**
-Once you talk, take the time you need: every pause gets the full 4 seconds again. You can change the 4 seconds in the settings.
+**Say what you want in one go:** when you pause, it begins to answer. If you like to think while you talk, [hold the key](#push-to-talk). You can change the 4 seconds in the settings.
 
 | Moment | Does it listen? |
 |---|---|
@@ -98,8 +98,8 @@ In the settings, under Claude, "Ask for my permission". Or say it: "never ask me
 | **Always** | Before every change | Only that. Not asked twice: exactly the same, commands that only look, and files in the same folder |
 
 **How to answer.** Questions that come together are asked as one. You have a minute to say yes or no. Or use the buttons, or `Control-Option-Y` and
-`Control-Option-N`. After that minute, say its name first. Any "no" in your answer is a no. In the first 15 seconds you can also say something else,
-like "only the first one". Claude gets your words, and they never count as a yes.
+`Control-Option-N`. After that minute, say its name first. A yes counts one to two seconds after you have said it, so a "no" has to come in the same breath: "yes, actually, no" is a no.
+Later, say its name, and then "stop". In the first 15 seconds of a question from Claude you can also say something else, like "only the first one". Claude gets your words, and they do not count as a yes.
 
 **Good to know**
 
