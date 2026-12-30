@@ -8,6 +8,7 @@ final class HotKeys {
 
         /// As it is called in the settings, and what it is without them.
         var name: String { ["talk", "dismiss", "stop", "yes", "no"][Int(rawValue) - 1] }
+        var words: Phrase { Phrase(key: name) }
         var usual: String { ["option+c", "escape", "control+c", "control+option+y", "control+option+n"][Int(rawValue) - 1] }
     }
 
@@ -80,7 +81,7 @@ final class HotKeys {
     }
 
     /// Takes the shortcuts from the settings. Returns what is wrong with them, in words.
-    func use(_ texts: [String: String]) -> [String] {
+    func use(_ texts: [String: String]) -> [Phrase] {
         let on = wanted, (chosen, problems) = Self.read(texts)
         if isTalkDown, chosen == shortcuts { return problems }  // you hold it, and nothing changed
         loseTalk()
@@ -94,8 +95,8 @@ final class HotKeys {
     }
 
     /// "off" leaves a key out. One that cannot work, or that is there twice, is replaced by the usual one.
-    static func read(_ texts: [String: String]) -> ([Key: Shortcut], [String]) {
-        var chosen: [Key: Shortcut] = [:], problems: [String] = []
+    static func read(_ texts: [String: String]) -> ([Key: Shortcut], [Phrase]) {
+        var chosen: [Key: Shortcut] = [:], problems: [Phrase] = []
         for key in Key.allCases {
             let text = texts[key.name] ?? key.usual
             if text.lowercased() == "off" { continue }
@@ -104,7 +105,8 @@ final class HotKeys {
             } else {
                 let usual = Shortcut(key.usual).flatMap { chosen.values.contains($0) ? nil : $0 }
                 chosen[key] = usual
-                problems.append("The shortcut \u{201C}\(text)\u{201D} for \(key.name) can\u{2019}t be used" + (usual.map { ", so it is \($0.label)" } ?? ""))
+                let instead: Phrase = usual.map { ", so it is \($0.name)" } ?? ""
+                problems.append("The shortcut \u{201C}\(text)\u{201D} for \(key.words) can\u{2019}t be used\(instead)")
             }
         }
         for key in [Key.yes, .no] { chosen[key] = Shortcut(key.usual).flatMap { chosen.values.contains($0) ? nil : $0 } }
