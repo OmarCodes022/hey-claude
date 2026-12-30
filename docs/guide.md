@@ -177,7 +177,7 @@ The Mac has to be awake for it.
 | The Mac plays music or a video | It hears its name through the sound, once it has listened to it for about 9 seconds. The music is silent while one of you talks |
 | Another device plays music | Hold the key and talk. Then it does not have to hear its name |
 | Its name comes out of a video | It ignores that. So right after something has begun to play, wait two seconds before you call it |
-| Another app uses the microphone, like a meeting, a recording or dictation | It lets go of it, and comes back afterwards. Work goes on |
+| Another app uses the microphone, like a meeting, a recording or dictation | It hears only its name then. Call it, and the pop-up says that another app is using the microphone. No call opens, and nothing else you say there counts. Timers and work go on. What is done shows in the pop-up, with a sound, and is told afterwards |
 | It is between 23:00 and 7:00, and nobody has used the Mac for ten minutes | The sound it makes is much softer |
 | You asked it to watch for something | It speaks when there is news, and stays quiet until then |
 | The Mac runs on battery | The Mac may fall asleep as always. On the charger, listening keeps it awake |
@@ -254,7 +254,7 @@ and Work while the Mac is locked. "Show Claude's screen" opens the hidden Claude
 
 | What you see | What to do |
 |---|---|
-| It does not hear its name | Is the burst in the menu bar pale? Then it is paused, another app has the microphone, or no sound comes in. If not, open the settings, Listening, and say its name: green has to pass the dot. Move the dot to the left, or learn your voice again |
+| It does not hear its name | Is the burst in the menu bar pale? Then it is paused, no sound comes in, or another app has the microphone: then it hears its name, but only the pop-up answers. If not, open the settings, Listening, and say its name: green has to pass the dot. Move the dot to the left, or learn your voice again |
 | It wakes up when nobody called | Move that dot to the right, or choose "Hey Claude" |
 | "Wait for the sound" | You talked too early. What you said before the sound is lost |
 | "No sound comes from ..." | The lid is closed, or the microphone is muted. You can choose another one in the settings |
