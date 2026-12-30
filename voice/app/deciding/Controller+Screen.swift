@@ -117,7 +117,7 @@ extension Controller {
     }
 
     var popupQuestion: String {
-        let hint = isTooLate ? "\(settings.howToCall) to answer" : now < unclearUntil ? "Yes or no? For anything else, \(settings.isPushToTalk ? "press No first" : "say its name first")" : ""
+        let hint = microphone.isShared ? "\(Self.shared), so press Yes or No" : isTooLate ? "\(settings.howToCall) to answer" : now < unclearUntil ? "Yes or no? For anything else, \(settings.isPushToTalk ? "press No first" : "say its name first")" : ""
         return permissions.question + (hint.isEmpty ? "" : "\n" + hint) + "\n" + permissions.details
     }
 }
