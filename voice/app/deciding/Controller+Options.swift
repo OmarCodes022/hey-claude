@@ -27,15 +27,15 @@ extension Controller {
             let isTold = canTell && session.state.isWorking  // Claude asks you in his own voice, so he must not wait here for your answer
             permissions.ask(step) { [weak self] yes in
                 guard let self else { return }
-                let tellsYou = { (words: String) in self.relay(words, note: Relay.say(words)) }
+                let tellsYou = { (words: Phrase) in self.relay(words.text, note: Relay.say(words.text)) }
                 guard yes else { return isTold ? tellsYou("You said no, so nothing changed.") : answer("The user said no. \(name) stays \(old).") }
                 if name == "permissions", value == "never" { settings.agreedAt = .now }
-                change(option, to: value, from: old) { isTold ? tellsYou($0.hasPrefix("Done") ? value == "never" ? "Done. I will not ask you for permission any more." : "Done, that is changed." : $0) : answer($0) }
+                change(option, to: value, from: old) { isTold ? tellsYou($0.hasPrefix("Done") ? value == "never" ? "Done. I will not ask you for permission any more." : "Done, that is changed." : Phrase(said: $0, french: shown("That was not accepted, so nothing changed."))) : answer($0) }
             }
             if isTold {
                 offeredAt = now
                 answer("Nothing has changed yet. The app waits for their yes or no, but it does not ask out loud: you do. End your turn now, and write exactly this and nothing else: "
-                    + Step.question(for: [step]) + " Their answer goes to the app, and a note tells you what came of it.")
+                    + Step.question(for: [step]).text + " Their answer goes to the app, and a note tells you what came of it.")
             }
             return
         }

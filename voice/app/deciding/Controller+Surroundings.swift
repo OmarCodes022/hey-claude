@@ -57,22 +57,22 @@ extension Controller {
 
     /// For example with the lid closed, which turns off the Mac's own microphone.
     func checkMicrophone() {
-        let new = (flow.isPush || microphone.isShared ? nil : microphone.dead).map {  // in push to talk only the call has to hear you, and a headset that you mute in a meeting is not broken
-            "No sound comes from \($0). Is the lid closed, or is it muted?" }
+        let new = (flow.isPush || microphone.isShared ? nil : microphone.dead).map { name -> Phrase in  // in push to talk only the call has to hear you, and a headset that you mute in a meeting is not broken
+            "No sound comes from \(Phrase(key: name)). Is the lid closed, or is it muted?" }
         guard (new == nil) != (deafness == nil) else { return }
         if let new { tell(new) } else { log("it hears again"); if note == deafness { note = nil } }
-        deafness = new
+        deafness = new?.english
         menuBar.isPaused = new != nil || microphone.isAway
     }
 
     /// more: a button that helps. Show opens Claude's screen, which says more about it.
     /// until: when it is not true any more. Then it goes by itself.
-    func tell(_ text: String, more: Popup.Button? = nil, until isOver: (() -> Bool)? = nil) {
+    func tell(said text: String, more: Popup.Button? = nil, until isOver: (() -> Bool)? = nil) {
         log(text)
         if let lacks, note == Self.lacking(lacks), text != note { self.lacks = nil }  // nobody may have seen it yet, so it comes again
         (note, popup.more) = (text, more)
         noteEnds = isOver.map { (text, $0) }
-        if NSWorkspace.shared.isVoiceOverEnabled { NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue]) }
+        if NSWorkspace.shared.isVoiceOverEnabled { NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: shownNote ?? text, .priority: NSAccessibilityPriorityLevel.high.rawValue]) }
     }
 
     func log(_ text: String) { print(Self.clock.string(from: .now), text) }

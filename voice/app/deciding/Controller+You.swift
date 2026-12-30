@@ -6,7 +6,7 @@ extension Controller {
         guard hasBegun else { return appWindow.showSetup(at: appWindow.model.step) }
         if let pausedUntil { return tell("Paused until \(Pause.text(pausedUntil))", until: { [weak self] in self?.pausedUntil == nil }) }
         guard !microphone.isShared else { return tellShared() }
-        if let deafness, !flow.isPush { return tell(deafness) }  // the call has the microphone too, and may well hear you
+        if let deafness, !flow.isPush { return tell(told[deafness] ?? Phrase(key: deafness)) }  // the call has the microphone too, and may well hear you
         note = nil
         if askedAt != nil {  // first the question that is waiting
             return nameInQuestion()
@@ -33,7 +33,7 @@ extension Controller {
     func tellShared() {
         if note != Self.shared { covered = popup.more == .update ? nil : note.map { ($0, popup.more, noteEnds) } }
         let end = now + 2.5
-        tell(Self.shared, until: { [weak self] in self.map { $0.now > end || !$0.microphone.isShared } ?? true })
+        tell(Phrase(key: Self.shared), until: { [weak self] in self.map { $0.now > end || !$0.microphone.isShared } ?? true })
     }
 
     private func leaveShared() {
@@ -143,7 +143,7 @@ extension Controller {
             if isSpoken { stopSaidAt = now }
             act(isSpoken ? flow.dismiss(at: now, for: 8) : flow.close()); end([job])
         case .which(let jobs):
-            let words = "Which one should I stop: " + jobs.map { "\u{201C}\($0.title)\u{201D}" }.joined(separator: ", or ") + "?"
+            let words = shown("Which one should I stop: \(jobs.map { "\u{201C}\($0.title)\u{201D}" }.joined(by: ", or "))?")
             relay(words, note: Relay.say(words))
         }
     }
@@ -151,9 +151,9 @@ extension Controller {
     /// Only he can end a call or a command that runs behind, by its id.
     func end(_ jobs: [Behind.Job]) {
         log("ends behind: \(jobs.map(\.title))")
-        let names = jobs.map { "\u{201C}\($0.title)\u{201D}" }.joined(separator: " and ")
+        let names = jobs.map { "\u{201C}\($0.title)\u{201D}" }.joined(by: " and ").text
         for job in jobs { endedAt[job.id] = now }
-        relay("I could not stop \(names).", note: Relay.end(jobs.flatMap(\.steps), names))
+        relay(shown("I could not stop \(names)."), note: Relay.end(jobs.flatMap(\.steps), names))
     }
 
     /// Ends the work, the talking and the questions. all: also what runs behind.
@@ -191,9 +191,9 @@ extension Controller {
         behind.lostAll(at: .now)
         let lost = behind.due(at: .now)
         guard hadJob || lost != nil else { return }
-        let words = [hadJob ? "I had to start again, so what I was working on did not get done." : nil, lost].compactMap { $0 }.joined(separator: " ")
+        let words = [hadJob ? "I had to start again, so what I was working on did not get done." : nil, lost.map { Phrase(said: $0) }].compactMap { $0 }.joined(by: " ")
         tell(words)
-        if !restartsForYou { relay(words, note: Relay.say(words)) }
+        if !restartsForYou { relay(words.text, note: Relay.say(words.text)) }
         restartsForYou = false
     }
 

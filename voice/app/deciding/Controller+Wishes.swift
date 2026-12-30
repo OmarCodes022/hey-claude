@@ -66,6 +66,6 @@ extension Controller {
 
     private func show(_ wish: Wish) {
         let end = now + 2
-        tell(wish.done, until: { [weak self] in self.map { $0.now > end } ?? true })
+        tell(wish.words, until: { [weak self] in self.map { $0.now > end } ?? true })
     }
 }

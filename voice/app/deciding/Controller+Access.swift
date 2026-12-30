@@ -21,7 +21,7 @@ extension Controller {
         // Never over something else. The next look says it then.
         guard new == nil || note == nil && !flow.isOpen && !job.isOpen && askedAt == nil && session.state.talk != .speaking && !listener.isSpeaking else { return lacks = nil }
         lacks = new
-        if let new { tell(Self.lacking(new), more: .open) }
+        if let new { tell(Phrase(key: Self.lacking(new)), more: .open) }
     }
 
     static func lacking(_ permit: Permit) -> String {

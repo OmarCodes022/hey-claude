@@ -42,7 +42,7 @@ extension Controller {
             } else if state.talk == .listening {
                 (callsForRelayAt, asksAgain, offeredAt, isLate) = (nil, true, now, false)
                 log("Claude asks you again")
-                session.note(Relay.question(permissions.question))
+                session.note(Relay.question(permissions.question.text))
             }
         } else if !listener.isAsking, now - since > Self.patience || state.talk == .off {
             if canTell, !permissions.isOwn, !needsOwnVoice {
@@ -51,7 +51,7 @@ extension Controller {
                 return hasSpoken = true
             }
             log("the Mac asks")
-            listener.ask(permissions.question, then: answered)
+            listener.ask(permissions.question.text, then: answered)
         }
     }
 
@@ -107,7 +107,7 @@ extension Controller {
         popup.yours = words
         guard let question = screenQuestion?.question else { return permissions.answer(inWords: words) }
         permissions.answer(false)
-        session.say("You asked: \(question.title). My answer: \(words)")
+        session.say("You asked: \(question.title.text). My answer: \(words)")
     }
 
     func answered(_ yes: Bool) {
@@ -158,7 +158,7 @@ extension Controller {
         if state.talk == .speaking || !settings.isSetUp { clickTold = true }  // in the setup you are looking at it
         if !clickTold, !canTell, !microphone.isAway, -clickSince!.timeIntervalSinceNow > Self.patience {
             clickTold = true
-            macSays("There is a question on the screen that only you can answer.")
+            macSays(shown("There is a question on the screen that only you can answer."))
         }
         guard !clickShown, -clickSince!.timeIntervalSinceNow > 1.5 else { return }
         clickShown = true
@@ -180,8 +180,8 @@ extension Controller {
             Task {
                 guard let words = await SystemQuestion.words(), systemAsks else { return }
                 tell(words)
-                (systemNote, remindsAt) = (words, now + 15)
-                if session.state.isWorking, session.state.talk != .speaking { macSays(words) } else { Chime.play() }
+                (systemNote, remindsAt) = (words.english, now + 15)
+                if session.state.isWorking, session.state.talk != .speaking { macSays(words.text) } else { Chime.play() }
             }
         }
         if let remindsAt, now > remindsAt, session.state.talk != .speaking, !microphone.isTalking {

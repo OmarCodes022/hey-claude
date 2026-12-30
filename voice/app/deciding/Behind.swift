@@ -10,12 +10,15 @@ struct Behind: Codable, Equatable {
 
     /// A few of their own words, to tell it from the others.
     static func title(_ request: String) -> String {
-        let words = request.split(whereSeparator: \.isWhitespace).drop { ["claude", "hey", "okay", "ok", "please", "can", "could", "you", "and", "also", "then"].contains($0.lowercased().filter(\.isLetter)) }
+        let words = request.split(whereSeparator: \.isWhitespace).drop { (Phrase.language == "fr" ? frenchStarts : starts).contains($0.lowercased().filter(\.isLetter)) }
         var title = ""
         for word in words { if title.count + word.count > 40 { break }; title += (title.isEmpty ? "" : " ") + word }
         title = title.trimmingCharacters(in: CharacterSet(charactersIn: " .,?!;:"))
-        return title.isEmpty ? "Your request" : title.prefix(1).uppercased() + title.dropFirst()
+        return title.isEmpty ? shown("Your request") : title.prefix(1).uppercased() + title.dropFirst()
     }
+
+    private static let starts: Set = ["claude", "hey", "okay", "ok", "please", "can", "could", "you", "and", "also", "then"]
+    private static let frenchStarts: Set = ["claude", "hey", "ok", "okay", "alors", "bon", "dis", "euh", "estce", "que", "tu", "peux", "pourrais", "peuxtu", "pourraistu", "vous", "pouvez", "pourriez", "pouvezvous", "pourriezvous", "me", "et", "aussi"]
 
     static let most = 3  // at the same time
     static let long = 240.0  // seconds after which it steps aside in any case. Usually Claude has judged before, see Outlook
@@ -51,10 +54,10 @@ struct Behind: Codable, Equatable {
 
     private static func words(_ title: String, _ end: End) -> String {
         switch end {
-        case .done: "\u{201C}\(title)\u{201D} is done."
-        case .failed: "\u{201C}\(title)\u{201D} did not work."
-        case .stopped: "I stopped \u{201C}\(title)\u{201D}."
-        case .lost: "\u{201C}\(title)\u{201D} was cut off, and I did not finish it."
+        case .done: shown("\u{201C}\(title)\u{201D} is done.")
+        case .failed: shown("\u{201C}\(title)\u{201D} did not work.")
+        case .stopped: shown("I stopped \u{201C}\(title)\u{201D}.")
+        case .lost: shown("\u{201C}\(title)\u{201D} was cut off, and I did not finish it.")
         }
     }
 
@@ -113,7 +116,7 @@ extension Controller {
     func tellLost() {
         guard let words = Behind.left(at: .now) else { return }
         log("told what was lost: \(words)")
-        tell(words)
+        tell(said: words)
         relay(words, note: Relay.say(words))
     }
 
@@ -151,7 +154,7 @@ extension Controller {
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(2))
                 guard let self, now - stoppedAllAt > 10, now - tookBackAt > 15, stoppedIds.isDisjoint(with: job.steps + [id]) else { return }
-                let words = "\u{201C}\(job.title)\u{201D} was stopped, and is not done."
+                let words = shown("\u{201C}\(job.title)\u{201D} was stopped, and is not done.")
                 relay(words, note: Relay.say(words))
             }
         }

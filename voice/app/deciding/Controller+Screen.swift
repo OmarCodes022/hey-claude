@@ -20,7 +20,7 @@ extension Controller {
         if askedAt != nil { popup.show(.asking, popupQuestion) }
         else if stoppingSince != nil { popup.show(.stopping) }
         else if now < stoppedUntil { popup.show(.stopped) }
-        else if let note, note != systemNote || !(flow.isOpen || state.talk == .speaking && !flow.isSilent) { popup.show(.note, note) }  // a window of macOS can stay for long, and you go on talking
+        else if let note, note != systemNote || !(flow.isOpen || state.talk == .speaking && !flow.isSilent) { popup.show(.note, shownNote ?? note) }  // a window of macOS can stay for long, and you go on talking
         else if state.talk == .speaking, !flow.isSilent { drawTalking() }
         else if flow.isOpen, talk == .connecting || talk == .off { drawLoading() }
         else if flow.isOpen, !flow.isHeld, state.talk == .thinking, now - (thinksSince ?? now) > 1 { popup.show(.thinking) }
@@ -83,7 +83,7 @@ extension Controller {
 
     func gotJob(_ text: String) {
         log("got a job")
-        popup.doing = "Got it"  // until he takes the first step
+        popup.doing = shown("Got it")  // until he takes the first step
         if now < stopsUntil { stopsUntil = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.stopEverything() } }
         if noteAtWork { (noteAtWork, report) = (false, "") }
         if hasTurned, !report.isEmpty, !noteAtWork { finished.append(report); report = "" }  // that was the result of the one before
@@ -100,7 +100,7 @@ extension Controller {
         if popup.state != .connecting { (loadingSince, spokeEarly) = (now, false) }
         let seconds = now - loadingSince
         if seconds > 1.6, microphone.isTalking { spokeEarly = true }
-        popup.show(.connecting, spokeEarly || flow.isHeld ? settings.sound > 0 ? "Wait for the sound" : "Not yet" : seconds > 5 ? "Still getting ready" : "")
+        popup.show(.connecting, shown(spokeEarly || flow.isHeld ? settings.sound > 0 ? "Wait for the sound" : "Not yet" : seconds > 5 ? "Still getting ready" : ""))
     }
 
     /// There, Control-C and the like already mean something, so they stay theirs.
@@ -117,7 +117,7 @@ extension Controller {
     }
 
     var popupQuestion: String {
-        let hint = microphone.isShared ? "\(Self.shared), so press Yes or No" : isTooLate ? "\(settings.howToCall) to answer" : now < unclearUntil ? "Yes or no? For anything else, \(settings.isPushToTalk ? "press No first" : "say its name first")" : ""
-        return permissions.question + (hint.isEmpty ? "" : "\n" + hint) + "\n" + permissions.details
+        let hint: Phrase = microphone.isShared ? "\(Phrase(key: Self.shared)), so press Yes or No" : isTooLate ? "\(settings.howToCall) to answer" : now < unclearUntil ? settings.isPushToTalk ? "Yes or no? For anything else, press No first" : "Yes or no? For anything else, say its name first" : ""
+        return permissions.question.text + (hint.isEmpty ? "" : "\n" + hint.text) + "\n" + permissions.details
     }
 }

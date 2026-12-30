@@ -71,7 +71,7 @@ extension Controller {
         guard now - since > Self.patienceForAnswer, !state.isWorking, !job.isOpen, relayed == nil, laterRelays.isEmpty else { return }
         awaitsSince = nil
         let end = now + 6
-        tell("No answer came. Hold \(keys.shortcuts[.talk]?.label ?? "the key") and try again", until: { [weak self] in self.map { $0.now > end } ?? true })
+        tell("No answer came. Hold \(keys.shortcuts[.talk]?.name ?? "the key") and try again", until: { [weak self] in self.map { $0.now > end } ?? true })
     }
     static let patienceForAnswer = 20.0
 
@@ -91,7 +91,7 @@ extension Controller {
     func letGoTooEarly() {
         if session.state.needsLogin { return askToSignIn() }  // holding it longer would not help
         let end = now + 4
-        tell("You let go before it could hear you. Hold \(keys.shortcuts[.talk]?.label ?? "the key") until you are done", until: { [weak self] in self.map { $0.now > end } ?? true })
+        tell("You let go before it could hear you. Hold \(keys.shortcuts[.talk]?.name ?? "the key") until you are done", until: { [weak self] in self.map { $0.now > end } ?? true })
     }
 
     func watchForSleep() {

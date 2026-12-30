@@ -26,6 +26,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var said = ""  // the last thing Claude said
     var saidAt = Date.distantPast
     var report = ""  // the last thing the session wrote
+    var told: [String: Phrase] = [:]  // see tell
     var note: String?, covered: (note: String, more: Popup.Button?, ends: (text: String, isOver: () -> Bool)?)?  // and what the message about a used microphone lies on
     var spokeAt = Date.distantPast
     var quietAt = Date.distantPast  // the last moment nobody spoke
@@ -143,7 +144,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var hasBegun = false
     var pausedUntil: Date?
     var language = "", wake = ""
-    var languageNote: String? { didSet { appWindow.model.objectWillChange.send() } }
+    var languageNote: Phrase? { didSet { appWindow.model.objectWillChange.send() } }
     var hasCaptions = false
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -152,7 +153,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         do { try permissions.start() } catch {
             if case HookServer.Problem.running = error { log("already running") } else {
                 let alert = NSAlert()
-                (alert.messageText, alert.informativeText) = ("Hey Claude cannot start", "It cannot write into its folder: \(Settings.folder.path)")
+                (alert.messageText, alert.informativeText) = (shown("Hey Claude cannot start"), shown("It cannot write into its folder: \(Settings.folder.path)"))
                 NSApp.activate()
                 alert.runModal()
             }
@@ -245,7 +246,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             controller.checkOutlook()
         }
         Task {
-            if await !microphone.start() { tell("Turn on the microphone for Hey Claude in System Settings") }
+            if await !microphone.start() { tell("Turn on the microphone for Hey Claude in \(mac: "System Settings")") }
             if !microphone.hasNet, settings.isSetUp, !settings.isPushToTalk { tell("It does not know your voice yet. Learn it in the settings, or use the shortcut") }
         }
         startDictations()
@@ -343,7 +344,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             case .hangUp: session.hangUp()
             case .chime: Chime.play(); (popup.isFollowing, popup.hasSpoken) = (false, false)
             case .failed where session.state.needsLogin: session.hangUp(); askToSignIn()
-            case .failed: session.hangUp(); tell(session.limit ?? session.state.refusal ?? "The call did not start. \(settings.howToCall) to try again")
+            case .failed: session.hangUp(); tell(session.limit ?? session.state.refusal.map { Phrase(said: $0, french: "Claude Code r\u{E9}pond\u{A0}: \($0)") } ?? "The call did not start. \(settings.howToCall) to try again")
             case .openEars, .closeEars: break  // keepEars does it, and repeats it if a key press got lost
             }
         }
