@@ -82,31 +82,31 @@ struct Pill: View {
         switch popup.state {
         case .connecting, .listening:
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(title == "Listening" || popup.state == .connecting && popup.text.isEmpty ? 0.6 : 0.95))
+                Text(title.text).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(title == "Listening" || popup.state == .connecting && popup.text.isEmpty ? 0.6 : 0.95))
                     .contentTransition(.opacity)
                 Wave(trail: popup.trail, time: isCalm ? 0 : time, ready: progress, flash: popup.state == .listening && !popup.isFollowing ? exp(-age * 2.2) : 0)
             }
         case .following:
             VStack(alignment: .leading, spacing: 3) {
                 if popup.isExpanded, !popup.text.isEmpty { words }
-                Text("Still listening").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+                Text(shown("Still listening")).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
             }
         case .thinking, .working:
             VStack(alignment: .leading, spacing: 2) {
-                Shimmer(text: popup.state == .thinking ? "Thinking" : popup.doing.isEmpty ? "Working" : popup.doing, time: isCalm ? 0 : time, widest: popup.state == .working ? 260 : nil)
+                Shimmer(text: popup.state == .thinking ? shown("Thinking") : popup.doing.isEmpty ? shown("Working") : popup.doing, time: isCalm ? 0 : time, widest: popup.state == .working ? 260 : nil)
                 if !popup.yours.isEmpty {
-                    Text("\u{201C}\(popup.yours)\u{201D}").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+                    Text(shown("\u{201C}\(popup.yours)\u{201D}")).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
                         .lineLimit(popup.isExpanded ? 6 : 1).frame(maxWidth: 260, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(width: popup.state == .thinking ? 318 : 260, alignment: .leading)  // both pills are as wide, so nothing jumps
+            .frame(width: popup.state == .thinking ? Phrase.language == "fr" ? 332 : 318 : 260, alignment: .leading)  // both pills are as wide, so nothing jumps
         case .speaking where popup.text.isEmpty:
             VStack(alignment: .leading, spacing: 2) {
-                Shimmer(text: "Talking", time: isCalm ? 0 : time)
+                Shimmer(text: shown("Talking"), time: isCalm ? 0 : time)
                 hint
             }
-        case .stopping: Shimmer(text: "Stopping", time: isCalm ? 0 : time)
-        case .stopped: Label("Stopped", systemImage: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+        case .stopping: Shimmer(text: shown("Stopping"), time: isCalm ? 0 : time)
+        case .stopped: Label(shown("Stopped"), systemImage: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
         default:
             VStack(alignment: .leading, spacing: 3) {
                 if popup.isExpanded, isLong { ScrollView { words }.defaultScrollAnchor(popup.state == .speaking ? .bottom : .top).frame(height: 400) } else { words.lineLimit(popup.isExpanded ? nil : popup.state == .asking ? 8 : 3) }
@@ -115,8 +115,8 @@ struct Pill: View {
         }
     }
 
-    private var title: String {
-        if popup.state == .connecting { return popup.text.isEmpty ? "Getting ready" : popup.text }
+    private var title: Phrase {
+        if popup.state == .connecting { return popup.text.isEmpty ? "Getting ready" : Phrase(said: popup.text) }
         if popup.isHeld { return popup.hears ? "Listening. Let go to send" : "Not yet" }
         if popup.isTaken { return "Got it" }
         return popup.isVoice || popup.hasSpoken ? "I hear you" : age < 2 && !popup.isFollowing ? "Go ahead" : "Listening"
@@ -202,7 +202,7 @@ private struct PillButton: View {
     var body: some View {
         SwiftUI.Button { press(kind) } label: {
             HStack(spacing: 5) {
-                Text(kind.rawValue)
+                Text(kind.words.text)
                 if let key { Text(key).opacity(0.75) }
             }
             .font(.system(size: 12, weight: .semibold)).fixedSize().foregroundStyle(.white.opacity(0.95))

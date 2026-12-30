@@ -30,11 +30,11 @@ struct SignView: View {
         Turning(isStill: sign.isReady || sign.isCalm()).frame(width: Edge.size, height: Edge.size)
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Claude is working in the background")
+        .accessibilityLabel(shown("Claude is working in the background"))
         .accessibilityValue(sign.rows.map(\.job.title).joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { sign.toggle() }
-        .accessibilityActions { ForEach(sign.rows, id: \.job.id) { row in Button("Stop \(row.job.title)") { sign.end(row.job.id) } } }
+        .accessibilityActions { ForEach(sign.rows, id: \.job.id) { row in Button(shown("Stop \(row.job.title)")) { sign.end(row.job.id) } } }
     }
 
     // The list
@@ -44,7 +44,7 @@ struct SignView: View {
         return VStack(spacing: 0) { ForEach(sign.layout.isUp ? all.reversed() : all, id: \.element.job.id) { line($0.offset, $0.element) } }
             .frame(width: SignLayout.width)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Working in the background")
+            .accessibilityLabel(shown("Working in the background"))
             .accessibilityAction(.escape) { sign.close() }
     }
 
@@ -79,11 +79,11 @@ struct SignView: View {
     @ViewBuilder private func button(_ index: Int, _ row: Sign.Row) -> some View {
         let size = SignLayout.button
         if row.state == .runs {
-            Text("Stop").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.95)).frame(width: size.width, height: size.height)
+            Text(shown("Stop")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.95)).frame(width: size.width, height: size.height)
                 .background(Capsule().fill(Color(red: 0.86, green: 0.25, blue: 0.22).opacity(sign.hovered == index ? 1 : 0.55))).padding(.horizontal, 10)
-                .accessibilityElement(children: .ignore).accessibilityLabel("Stop \(row.job.title)").accessibilityAddTraits(.isButton).accessibilityAction { sign.end(row.job.id) }
+                .accessibilityElement(children: .ignore).accessibilityLabel(shown("Stop \(row.job.title)")).accessibilityAddTraits(.isButton).accessibilityAction { sign.end(row.job.id) }
         } else {
-            Text(row.state == .stopping ? "Stopping" : row.state == .stopped ? "Stopped" : "Ended")
+            Text(shown(row.state == .stopping ? "Stopping" : row.state == .stopped ? "Stopped" : "Ended"))
                 .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6)).frame(width: size.width, height: size.height).padding(.horizontal, 10)
         }
     }
