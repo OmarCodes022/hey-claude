@@ -113,7 +113,7 @@ With "If risky" and "Always", Claude Code's own app control is used, and it asks
 | Listening for its name | What the call hears while it listens: after its name, for 4 seconds after its answers, and while you hold the key. When the app opens a call by itself, like to tell you a result, the microphone is open for a moment, until the app has muted it | Once a day, the question whether there is a newer version. [Nothing about you](#the-look-for-a-new-version) is in it. You can turn it off. And the download of a new version, when you press Update, and a bug report, if you send one |
 | Learning your voice | What Claude reads and does for you, as in any session of Claude Code | |
 | Your yes or no | An answer that is neither yes nor no, as text | |
-| The live words, when the Mac writes them down | | |
+| The live words, when the Mac writes them down | For the short name of a job and whether it will take long: what you asked for, and later the end of Claude's own screen | |
 | The log, the settings | The picture of a game that Claude works in. As part of Claude's instructions: the known ways, the names of your browser and of the apps you use, and what macOS does not allow | |
 
 - Your sign-in belongs to Claude Code. The app only asks it whether you are signed in, and with which plan.
