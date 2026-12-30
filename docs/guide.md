@@ -47,7 +47,7 @@ settings, under Listening, "Its name". You say it ten times, and "Claude" has to
 
 ### Languages
 
-English and French, one at a time, for you and for Claude. The short English commands work in both.
+English and French, one at a time, for you, for Claude, and for what the app shows: the pop-up, the settings and the setup. The short English commands work in both. Names of macOS itself, like Full Disk Access, are shown in the language of your Mac, and Claude's own screen and the log stay English.
 
 ## The pop-up
 
@@ -210,7 +210,7 @@ The last column is what Claude calls it. Most have the same name in the file.
 | Listens for | 0 to 60 seconds. 0: only after its name | 4 | `listen_seconds` |
 | **Sound and language** | | | |
 | Sound when it listens | off, or how loud from 0 to 1 | 1 | `sound` |
-| Language | English, French | the one of your Mac if it is there, else English | `language` |
+| Language | English, French | the one of your Mac if it is there, else English. The screen changes at once | `language` |
 | **Pop-up** | | | |
 | Place | bottom, top | bottom | `popup_at_top` |
 | Screen | one of yours, or where the mouse is | where the mouse is | `popup_screen` |
