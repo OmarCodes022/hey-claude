@@ -1,0 +1,33 @@
+/// The page on which it learns a voice.
+extension French {
+    static let learning: KeyValuePairs = [
+        "Your voice": "Votre voix",
+        "Ten times, the way you would call it, with a short pause after each{}. The recordings stay on this Mac, and are not kept.": "Dix fois, comme pour l'appeler, avec une courte pause à chaque fois{}. Les enregistrements restent sur ce Mac, et ne sont pas gardés.",
+        ", and none between the two words": ", mais aucune entre les deux mots",
+        "Cancel": "Annuler",
+        "All recorded": "Tout est enregistré",
+        "{} of {}": "{} sur {}",
+        "Another app uses the microphone": "Une autre app utilise le micro",
+        "Hold a key instead": "Plutôt maintenir une touche",
+        "Say it now": "Dites-le maintenant",
+        "I hear no single word. Come closer, or try it where it is quieter": "Je n'entends aucun mot isolé. Rapprochez-vous, ou essayez dans un endroit plus calme",
+        "I heard more than \u{201C}{}\u{201D}. Say only that, then wait a moment": "J'ai entendu plus que « {} ». Ne dites que cela, puis attendez un instant",
+        "Hard to hear today. Come closer, or try it where it is quieter": "J'ai du mal à vous entendre. Rapprochez-vous, ou essayez dans un endroit plus calme",
+        "Both words, please: \u{201C}Hey Claude\u{201D}. Once more": "Les deux mots, s'il vous plaît : « Hey Claude ». Encore une fois",
+        "That did not sound like \u{201C}Claude\u{201D}. Once more": "Cela ne ressemblait pas à « Claude ». Encore une fois",
+        "Good. One more": "Bien. Une dernière fois",
+        "Good. Four more, one from further away": "Bien. Encore quatre fois, dont une de plus loin",
+        "Good. Now a bit quieter": "Bien. Maintenant, un peu moins fort",
+        "Good. {} more": "Bien. Encore {} fois",
+        "Learning your voice. It takes about half a minute, so keep this open": "J'apprends votre voix. Cela prend une demi-minute, gardez cette fenêtre ouverte",
+        "That did not work. Try it again": "Cela n'a pas marché. Réessayez",
+        "Now it only answers to \u{201C}Hey Claude\u{201D}": "Il ne répond plus qu'à « Hey Claude »",
+        "It knows your voice now": "Il connaît maintenant votre voix",
+        "Learned on {}, from {} recordings": "Apprise le {}, avec {} enregistrements",
+        "It knows it already": "Il la connaît déjà",
+        "Not learned yet. Until then, use the shortcut": "Pas encore apprise. En attendant, utilisez le raccourci",
+        "Learn": "Apprendre",
+        "Learn it": "Apprendre",
+        "Learn again": "Réapprendre",
+    ]
+}
