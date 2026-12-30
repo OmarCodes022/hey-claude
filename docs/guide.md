@@ -60,12 +60,27 @@ English and French, one at a time, for you and for Claude. The short English com
 
 Notes appear here too, for example when macOS asks something. "Show" opens Claude's own screen, when that says more.
 
-## Dismiss and Stop
+## Several things at once
+
+Ask for something else while Claude still works: say its name, and ask. Both run, and you hear both answers. You can also ask for several things in one sentence.
+
+- **Each job has its own bubble.** The newest one is in the middle. A long job, or one that you leave for something new, closes to a small bubble, moves to
+  the edge of the screen and keeps turning there.
+- **Claude judges what is long,** from your words at first, and again after half a minute.
+- **Point at a small one** to see what it is, since when it runs, and a Stop. You can drag it to any place along the edge of the screen.
+- **When it is done,** it gets a bright ring, comes back to the middle, and Claude tells you the result. If you are talking, it waits.
+- Up to three jobs go on this way. "What are you working on?" tells you which.
+
+For the name and the judgement, Claude gets one or more small questions beside your talk, with your request and later the end of its own screen. They go through your own
+Claude Code, on your own plan.
+
+## Dismiss, take back and Stop
 
 | | Say, and nothing else | Key | What happens |
 |---|---|---|---|
-| **Dismiss** | "dismiss", "cancel", "never mind", "quiet", "shut up", "that's all" | `Escape` | It is quiet until you call it again. Work goes on, and you still hear its result, a question for a permission, and a timer |
-| **Stop** | "stop", "stop everything", "cancel everything", "abort" | `Control-C` | Everything ends, also the work |
+| **Dismiss** | "dismiss", "quiet", "shut up", "that's all" | `Escape` | It is quiet until you call it again. Work goes on, and you still hear its result, a question for a permission, and a timer |
+| **Take back** | "never mind", "cancel", "forget it" | | Your newest request is dropped. Older ones go on |
+| **Stop** | "stop" | `Control-C` | Ends what it does now, or the one job behind. "Stop everything" ends all |
 
 They only count when they are all you say: "stop the music" goes to Claude. While it works or talks, say its name first. In a terminal,
 `Control-C` keeps its own meaning.
