@@ -4,12 +4,12 @@ import Foundation
 /// They are written here the way people write them: `plain` makes both sides comparable.
 struct Words {
     let locale: String
-    let yes: Set<String>, no: Set<String>, dismiss: Set<String>, stop: Set<String>
+    let yes: Set<String>, no: Set<String>, dismiss: Set<String>, takeBack: Set<String>, stop: Set<String>, stopAll: Set<String>
     let polite: Set<String>  // says nothing by itself: it may stand next to anything, and is not counted
-    let fillers: Set<String>  // more of those, but only for dismiss and stop
+    let fillers: Set<String>  // more of those, but only for commands
     let unclear: Set<String>  // all of it would be a yes, but people mean something else
     let expected: [String]  // for the dictation, when it waits for a yes or no
-    private let known: (yes: Set<String>, no: Set<String>, dismiss: Set<String>, stop: Set<String>, polite: Set<String>, fillers: Set<String>, unclear: Set<String>)
+    private let known: (yes: Set<String>, no: Set<String>, dismiss: Set<String>, takeBack: Set<String>, stop: Set<String>, stopAll: Set<String>, polite: Set<String>, fillers: Set<String>, unclear: Set<String>)
 
     nonisolated(unsafe) static var now = english
     static let all: [(code: String, name: String, english: String, words: Words)] = [("en", "English", "English", english), ("fr", "Fran\u{E7}ais", "French", french)]
@@ -18,14 +18,15 @@ struct Words {
     static func of(_ code: String) -> Words { all.first { $0.code == code }?.words ?? english }
 
     /// also: a language that works at the same time.
-    init(locale: String, yes: Set<String>, no: Set<String>, dismiss: Set<String>, stop: Set<String>, polite: Set<String>, fillers: Set<String> = [],
+    init(locale: String, yes: Set<String>, no: Set<String>, dismiss: Set<String>, takeBack: Set<String>, stop: Set<String>, stopAll: Set<String>, polite: Set<String>, fillers: Set<String> = [],
          unclear: Set<String> = [], expected: [String], also other: Words? = nil) {
         func all(_ mine: Set<String>, _ others: Set<String>?) -> Set<String> { mine.union(others ?? []) }
         func plain(_ words: Set<String>) -> Set<String> { Set(words.map(Self.plain)) }
         (self.locale, self.expected, self.unclear) = (locale, expected, unclear)
         (self.yes, self.no, self.polite) = (all(yes, other?.yes), all(no, other?.no), all(polite, other?.polite))
-        (self.dismiss, self.stop, self.fillers) = (all(dismiss, other?.dismiss), all(stop, other?.stop), all(fillers, other?.fillers))
-        known = (plain(self.yes), plain(self.no), plain(self.dismiss), plain(self.stop), plain(self.polite), plain(self.fillers), plain(unclear))
+        (self.dismiss, self.takeBack, self.fillers) = (all(dismiss, other?.dismiss), all(takeBack, other?.takeBack), all(fillers, other?.fillers))
+        (self.stop, self.stopAll) = (all(stop, other?.stop), all(stopAll, other?.stopAll))
+        known = (plain(self.yes), plain(self.no), plain(self.dismiss), plain(self.takeBack), plain(self.stop), plain(self.stopAll), plain(self.polite), plain(self.fillers), plain(unclear))
     }
 
     /// Small letters and single spaces, no apostrophes, hyphens or dots.
@@ -77,8 +78,8 @@ struct Words {
             if let length { words.removeFirst(length) } else { rest.append(words.removeFirst()) }
         }
         let short = rest.joined(separator: " ")
-        if known.stop.contains(whole) || known.stop.contains(short) { return .stop }
-        if known.dismiss.contains(whole) || known.dismiss.contains(short) { return .dismiss }
+        let all: [(Set<String>, Command)] = [(known.stopAll, .stopAll), (known.stop, .stop), (known.takeBack, .takeBack), (known.dismiss, .dismiss)]
+        for (words, command) in all where words.contains(whole) || words.contains(short) { return command }
         return short.isEmpty ? .some(nil) : nil
     }
 }

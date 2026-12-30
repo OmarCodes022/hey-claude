@@ -22,7 +22,7 @@ final class Overheard {
             guard let self, from >= self.from - 0.05 else { return }
             if isFinal { (written, unsure) = (written + words, "") } else { unsure = words }
         }
-        try await dictation.start(expecting: Array(Words.now.dismiss.union(Words.now.stop)))
+        try await dictation.start(expecting: Array(Words.now.dismiss.union(Words.now.takeBack).union(Words.now.stop)))
     }
 
     /// While the call may hear you.
