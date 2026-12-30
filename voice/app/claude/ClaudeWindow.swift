@@ -76,6 +76,8 @@ final class ClaudeWindow: NSObject, NSWindowDelegate {
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.draw() } }
     }
     private var head: NSView?
+    /// In another language.
+    func retitle() { if head?.superview != nil { showHead() } }
     private func showHead() {
         head?.removeFromSuperview()
         let new = NSHostingView(rootView: Head(isQuestion: isForQuestion, isSwitch: onSwitch != nil, isDone: isDone))
@@ -113,8 +115,8 @@ private struct Head: View {
         HStack(spacing: 13) {
             TimelineView(.animation(minimumInterval: 1 / 30, paused: isCalm)) { Logo(time: isCalm ? 0 : $0.date.timeIntervalSinceReferenceDate, size: 34) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(isQuestion ? "Claude needs your answer" : isDone ? "It is on" : isSwitch ? "Turn on \u{201C}\(LockedSwitch.name)\u{201D}" : "Claude\u{2019}s own screen").font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.95))
-                Text(isQuestion ? "Choose with the arrow keys, then press Return. This closes by itself." : isDone ? "Claude also works while your Mac is locked. This closes by itself." : isSwitch ? "Press the arrow down, then the space bar. Then this closes by itself. Anyone near your locked Mac can give Claude work with it." : "The hidden window it works in. The keys you press go to it.")
+                Text(shown(isQuestion ? "Claude needs your answer" : isDone ? "It is on" : isSwitch ? "Turn on \u{201C}\(LockedSwitch.name)\u{201D}" : "Claude\u{2019}s own screen")).font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.95))
+                Text(shown(isQuestion ? "Choose with the arrow keys, then press Return. This closes by itself." : isDone ? "Claude also works while your Mac is locked. This closes by itself." : isSwitch ? "Press the arrow down, then the space bar. Then this closes by itself. Anyone near your locked Mac can give Claude work with it." : "The hidden window it works in. The keys you press go to it."))
                     .font(.system(size: 12)).foregroundStyle(.white.opacity(0.58))
             }
             Spacer()
@@ -130,7 +132,7 @@ private final class KeyView: NSView {
     // For VoiceOver, or nobody who cannot see it could answer a question here.
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .textArea }
-    override func accessibilityLabel() -> String? { "Claude\u{2019}s screen" }
+    override func accessibilityLabel() -> String? { shown("Claude\u{2019}s screen") }
     override func accessibilityValue() -> Any? { lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.contains { $0.isLetter } }.joined(separator: "\n") }
 
     private static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular), bold = NSFont.monospacedSystemFont(ofSize: 12, weight: .bold)
