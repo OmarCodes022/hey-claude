@@ -41,7 +41,7 @@ extension Controller {
         microphone.isNight = Chime.isNight
         let isOnBattery = Power.isOnBattery
         flow.idle = isOnBattery ? Flow.idleOnBattery : Flow.idle
-        Power.allowSleep(isOnBattery && session.state.talk == .off && !session.state.isWorking && !job.isOpen && relayed == nil)
+        Power.allowSleep(isOnBattery && session.state.talk == .off && !session.state.isWorking && !job.isOpen && behind.young(at: .now).isEmpty && relayed == nil)
     }
 
     /// For example with the lid closed, which turns off the Mac's own microphone.

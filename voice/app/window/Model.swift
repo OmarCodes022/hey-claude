@@ -61,7 +61,7 @@ final class Model: ObservableObject {
         if key == "tells_updates" { app.checkUpdates() }
         objectWillChange.send()
         guard restart, app.hasBegun else { return }
-        if app.session.state.isWorking || app.job.isOpen { app.restartsSoon = true } else { app.restartsForYou = true; app.session.restart() }  // work goes first
+        if app.session.state.isWorking || app.job.isOpen || !app.behind.jobs.isEmpty { app.restartsSoon = true } else { app.restartsForYou = true; app.session.restart() }  // work goes first
     }
 
     // The line of the name is where the dot is: this is how sure it has to be, on the same scale.
