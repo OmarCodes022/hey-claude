@@ -23,6 +23,7 @@ extension Controller {
             return tell(session.problem ?? "Claude is starting", until: { [weak self] in self?.session.state.isReady != false })
         }
         listener.stop()
+        if session.state.isWorking, permissions.waiting.isEmpty { stepAside() }  // the middle is for what you say now
         (calledAt, hidesWork, stopsUntil) = (now, false, 0)
         act(flow.update(talk, isBusy: session.state.isWorking, isVoice: false, hasJob: job.isOpen, at: now) + flow.called(at: now))
     }
@@ -56,7 +57,7 @@ extension Controller {
         log("pressed \(button.rawValue)")
         switch button {
         case .dismiss: dismiss()
-        case .stop: stopEverything()
+        case .stop: stop()
         case .yes, .no: listener.stop(); permissions.answer(button == .yes)
         case .show: note = nil; window.show()
         case .signIn: signIn()
@@ -76,7 +77,7 @@ extension Controller {
         if popup.state == .working || job.isOpen { hidesWork = true }
         if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
         callsAgainUntil = 0
-        let isTelling = listener.isSpeaking && !listener.isAsking || relayed != nil
+        let isTelling = listener.isSpeaking && !listener.isAsking || relayed != nil && !(relayed!.isResult && relayed!.sentAt == nil && !relayed!.isShown)  // a result that you have neither seen nor heard still comes
         if isTelling { listener.stop(); dropRelay() }
         // Whatever it still says about what came before. But not to hear a result would be as if the work had stopped.
         act(flow.dismiss(at: now, for: untold.isEmpty ? Flow.untilCalled : 0))
@@ -84,8 +85,58 @@ extension Controller {
         popup.dismiss()
     }
 
-    /// Ends the work, the talking and the questions.
-    func stopEverything() {
+    /// "Never mind": the newest request was not meant. When nothing is open it only makes him quiet.
+    func takeBack() {
+        guard untold.isEmpty else { return dismiss() }
+        if job.isOpen, session.state.isWorking {
+            log("takes the newest request back")
+            tookBackAt = now
+            guard joined else { return stopEverything() }
+            dismiss()  // he is still at an older one, and Escape would end both
+            tookBack = true
+            return session.note(Relay.takeBack(waiting ?? request))
+        }
+        // It may run behind already. Something you have set up long ago is not what you mean.
+        if let newest = behind.jobs.last, Date.now.timeIntervalSince(newest.since) < 60 { dismiss(); end([newest]) } else { dismiss() }
+    }
+
+    /// "Stop" ends the first of these that there is: what rings, what he says or does in front, the one job behind. With several he asks.
+    /// isSpoken: he begins to answer the word itself, and that is nothing to stop.
+    func stop(isSpoken: Bool = false) {
+        if !alarms.rung.isEmpty || now - rangAt < 10 {
+            log("ends the ringing")
+            rangAt = -.infinity
+            endRing()
+            laterRelays.removeAll { !$0.isResult }
+            if relayed?.isResult == false { dropRelay() }
+            note = nil
+            act(flow.dismiss(at: now))
+            return popup.dismiss()
+        }
+        let before = isSpoken ? now - 4 : now, works = session.state.isWorking && workBeganAt < before, talks = session.state.talk == .speaking && startedTalking < before
+        let isFront = job.isOpen || works || talks || relayed != nil || !permissions.waiting.isEmpty || !untold.isEmpty
+        guard !isFront else { return stopEverything() }
+        switch behind.meant() {
+        case .none: stopEverything()
+        case .one(let job):
+            if isSpoken { stopSaidAt = now }
+            act(isSpoken ? flow.dismiss(at: now, for: 8) : flow.close()); end([job])
+        case .which(let jobs):
+            let words = "Which one should I stop: " + jobs.map { "\u{201C}\($0.title)\u{201D}" }.joined(separator: ", or ") + "?"
+            relay(words, note: Relay.say(words))
+        }
+    }
+
+    /// Only he can end a call or a command that runs behind, by its id.
+    func end(_ jobs: [Behind.Job]) {
+        log("ends behind: \(jobs.map(\.title))")
+        let names = jobs.map { "\u{201C}\($0.title)\u{201D}" }.joined(separator: " and ")
+        for job in jobs { endedAt[job.id] = now }
+        relay("I could not stop \(names).", note: Relay.end(jobs.flatMap(\.steps), names))
+    }
+
+    /// Ends the work, the talking and the questions. all: also what runs behind.
+    func stopEverything(all: Bool = false) {
         endRing()
         timerWish = nil
         listener.stop()
@@ -93,13 +144,17 @@ extension Controller {
         (sent, awaitsSince) = (nil, nil)
         (note, report, untold, finished, callsAgainUntil) = (nil, "", "", [], 0)
         if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
+        let results = all ? [] : ([relayed].compactMap { $0?.sentAt == nil ? $0 : nil } + laterRelays).filter(\.isResult)  // of other jobs: you still hear them
         dropRelay()
-        (noteAtWork, laterRelays, waitsForYou, waitedAt) = (false, [], false, -.infinity)
+        (noteAtWork, laterRelays, waitsForYou, waitedAt) = (false, results, false, -.infinity)
+        if results.isEmpty { sign.forget() }
         job.drop()
         if !permissions.waiting.isEmpty { permissions.refuseAll() }
         if session.state.isWorking { stoppingSince = now }
-        session.stopWork()
+        if all { stoppedAllAt = now }
+        session.stopWork(all: all)
         act(flow.dismiss(at: now, for: 8))
+        if all, !behind.jobs.isEmpty { end(behind.jobs) }
     }
 
     /// Claude is gone, because of a new setting or by itself. What it was doing did not get done, so nothing it wrote is a result.
@@ -112,8 +167,10 @@ extension Controller {
         sent = nil
         if !permissions.waiting.isEmpty { permissions.refuseAll() }
         act(flow.close())
-        guard hadJob else { return }
-        let words = "I had to start again, so what I was working on did not get done."
+        behind.lostAll(at: .now)
+        let lost = behind.due(at: .now)
+        guard hadJob || lost != nil else { return }
+        let words = [hadJob ? "I had to start again, so what I was working on did not get done." : nil, lost].compactMap { $0 }.joined(separator: " ")
         tell(words)
         if !restartsForYou { relay(words, note: Relay.say(words)) }
         restartsForYou = false
