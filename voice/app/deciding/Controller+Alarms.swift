@@ -20,7 +20,7 @@ extension Controller {
             tell(words(due), until: { [weak self] in self.map { $0.now > end && Controller.unused() < 5 } ?? true })  // it stays until somebody can have read it
         }
         let isMacOnly = pausedUntil != nil || isShutOut  // no call then
-        guard !alarms.rung.isEmpty, isMacOnly || !microphone.isPaused else { return }  // in a meeting nobody talks into it
+        guard !alarms.rung.isEmpty, isMacOnly || !microphone.isAway else { return }  // in a meeting nobody talks into it
         let words = words(alarms.rung)
         alarms.remove(alarms.rung)
         guard isMacOnly else { return relay(words, note: Relay.say(words)) }
@@ -39,7 +39,7 @@ extension Controller {
             tell(words)
             return relay(words, note: Relay.say(words))
         }
-        guard waits > (isAtWork ? 30 : 10), state.isReady, !noteAtWork, !isYourTurn, state.talk != .speaking, relayed == nil, permissions.waiting.isEmpty else { return }
+        guard waits > (isAtWork ? 30 : 10), state.isReady, !noteAtWork, !isYourTurn, state.talk != .speaking, relayed == nil || microphone.isShared, permissions.waiting.isEmpty else { return }
         log("hands on what may be a timer")
         (wish.handedAt, wish.isBetween) = (now, isAtWork)
         timerWish = wish

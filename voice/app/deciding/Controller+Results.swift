@@ -42,7 +42,7 @@ extension Controller {
 
     /// The call tells you the result. But a call that started after the work did stays quiet about it, and there may be none.
     func checkUntold(_ state: Session.State) {
-        guard held == nil, !untold.isEmpty, !microphone.isPaused, state.talk != .speaking else { return }
+        guard held == nil, !untold.isEmpty, !microphone.isAway, state.talk != .speaking else { return }
         if Job.isTold(reportedAt, startedTalking, talkedAt) {
             // Told while it was still silent for something else, or in the same breath in which you dismissed him: at least show it.
             if cameFirst { relay(untold, note: Relay.result(untold)) } else if wasSilent && startedTalking > dismissedAt || startedTalking < min(reportedAt, dismissedAt) {
@@ -82,7 +82,7 @@ extension Controller {
     func checkRelay(_ state: Session.State) {
         if relayed == nil, !laterRelays.isEmpty { relayed = laterRelays.removeFirst(); relayed!.wait(at: now) }
         guard let relay = relayed else { return }
-        guard !microphone.isPaused else { return relayed!.wait(at: now) }
+        guard !microphone.isAway else { return relayed!.wait(at: now) }
         if relay.isTold(startedTalking, talkedAt) {
             if cameFirst, startedTalking > calledAt { return relayed = Relay(relay.words, note: relay.note, at: now) }
             if relay.isResult { comesBack() }

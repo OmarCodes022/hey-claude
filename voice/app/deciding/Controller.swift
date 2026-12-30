@@ -26,7 +26,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var said = ""  // the last thing Claude said
     var saidAt = Date.distantPast
     var report = ""  // the last thing the session wrote
-    var note: String?
+    var note: String?, covered: (note: String, more: Popup.Button?, ends: (text: String, isOver: () -> Bool)?)?  // and what the message about a used microphone lies on
     var spokeAt = Date.distantPast
     var quietAt = Date.distantPast  // the last moment nobody spoke
     var clickSince: Date?
@@ -274,7 +274,7 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     func tick() {
         let state = session.state, tickedAt = now
-        if let ends = noteEnds, note != ends.text || ends.isOver() { if note == ends.text { note = nil }; noteEnds = nil }
+        if let ends = noteEnds, note != ends.text || ends.isOver() { noteEnds = nil; if note == Self.shared { uncover() } else if note == ends.text { note = nil } }
         if now < callsAgainUntil, state.isReady { callsAgainUntil = 0; log("it is ready again, so the call comes"); called() }
         checkHold()
         if hasBegun, appWindow.model.learning == .listening, flow.isOpen { act(flow.close()) }  // you talk to the page, and not to Claude

@@ -102,13 +102,16 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         return true
     }
 
-    /// Lets go of the microphone while another app uses it.
+    /// You want it to hear nothing.
     var isPaused = false {
         didSet {
             guard isPaused != oldValue else { return }
             listen()
         }
     }
+    /// Another app uses the microphone. Then it only listens for its name: what you say there is not for Claude, and a "yes" is no answer to him.
+    var isShared = false
+    var isAway: Bool { isPaused || isShared }
 
     /// Push to talk does not need it all the time.
     var isNeeded = true {
@@ -130,6 +133,8 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         tries += 1
         if now != nil { listen() }
     }
+    /// The other app is done. When nothing came in at the end, for example because it had changed the microphone, begin anew at once.
+    func wake() { if mayListen, dead != nil { tries = 0; listen() } }
     private var tries = 0, triedAt = 0.0
     private var device: String?
 
@@ -156,6 +161,7 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         guard let source, let buffer = first(of: sample, as: source) else { return }
         if UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)).contains(where: { $0 != 0 }) { aliveAt = Self.uptime }
         hear(buffer)
+        guard !isShared else { return likeness = nil }
         gain.apply(to: buffer)  // after the name, whose sound must not change
         onSound(buffer, likeness)
         likeness = nil
@@ -195,10 +201,10 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         fresh += Int(buffer.frameLength)
         recent.removeFirst(max(0, recent.count - WakeNet.samples))
         guard fresh >= Self.step else { return }
-        measure(vDSP.rootMeanSquare(recent.suffix(fresh)))
+        if !isShared { measure(vDSP.rootMeanSquare(recent.suffix(fresh))) }
         let new = Array(recent.suffix(fresh))
         fresh = 0
-        if let learns { return learns(new) }
+        if let learns { return isShared ? () : learns(new) }
         if isComparing { likeness = playback.likeness(of: recent) }
         guard wakes else { return }
         if isTalkedOver, let voice, let net, let checker = ear.checker {

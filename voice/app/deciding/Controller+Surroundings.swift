@@ -10,27 +10,38 @@ extension Controller {
 
     /// Music and videos are silent while one of you talks. So the microphone hears you, and nothing the Mac plays.
     func keepQuiet() {
-        let areTalking = isYourTurn || listener.isAsking || now - (askedAt ?? -.infinity) < 30 || talk == .speaking && !flow.isSilent  // on a late speaker, a moment longer
+        let areTalking = !microphone.isAway && (isYourTurn || listener.isAsking || now - (askedAt ?? -.infinity) < 30 || talk == .speaking && !flow.isSilent)  // never what another app plays in a meeting; on a late speaker, a moment longer
         if areTalking { talkedTogetherAt = now }
         quieter.isOn = now - talkedTogetherAt < 0.5  // not on and off between two sentences
         quieter.follow()
         microphone.music.echo.isResting = quieter.isWorking
     }
 
-    /// Step aside when a meeting or a recording starts: measured, an open call makes the microphone 24 dB quieter there, even a muted one.
+    /// No call while a meeting or a recording goes on: measured, an open one makes the microphone 24 dB quieter there, even a muted one.
+    /// Its name is still heard, and then it says why it cannot talk.
     /// Afterwards the call comes back at once if there is still work, so that the result does not have to wait for it.
     func checkOtherApps() {
         let recording = OtherApps.recording()
         if !recording.isEmpty { recordedAt = .now }
         if let until = pausedUntil, until <= .now { pausedUntil = nil }
-        let isPaused = pausedUntil != nil || -recordedAt.timeIntervalSinceNow < 2  // apps often stop and start again
-        if isPaused, microphone.isPaused, session.state.talk != .off { session.hangUp() }  // it was just starting
-        guard isPaused != microphone.isPaused else { return }
-        log(pausedUntil != nil ? "paused" : isPaused ? "microphone is used by \(recording)" : "listening again")
+        let isPaused = pausedUntil != nil, isShared = !isPaused && -recordedAt.timeIntervalSinceNow < 2  // apps often stop and start again
+        let isAway = isPaused || isShared
+        if isAway, microphone.isAway, session.state.talk != .off { session.hangUp() }  // it was just starting
+        guard (isPaused, isShared) != (microphone.isPaused, microphone.isShared) else { return }
+        log(isPaused ? "paused" : isShared ? "microphone is used by \(recording)" : "listening again")
+        if isPaused { microphone.isPaused = true }  // first, so that nothing slips through
+        microphone.isShared = isShared
         microphone.isPaused = isPaused
-        menuBar.isPaused = isPaused || deafness != nil
-        if isPaused { act(flow.close()); session.hangUp() }
-        else if job.isOpen, untold.isEmpty, relayed == nil, session.state.talk == .off, session.state.isReady {
+        menuBar.isPaused = isAway || deafness != nil
+        if isAway {
+            if isShared, flow.isOpen { tellShared() }  // you were just talking
+            if listener.isAsking { listener.stop() }  // a yes is for the others now. Afterwards it asks again
+            act(flow.close())
+            session.hangUp()
+            return
+        }
+        microphone.wake()
+        if job.isOpen, untold.isEmpty, relayed == nil, session.state.talk == .off, session.state.isReady {
             log("the call comes back for the result")
             hasCalledBack = true
             session.startCall()
@@ -46,12 +57,12 @@ extension Controller {
 
     /// For example with the lid closed, which turns off the Mac's own microphone.
     func checkMicrophone() {
-        let new = (flow.isPush ? nil : microphone.dead).map {  // in push to talk only the call has to hear you
+        let new = (flow.isPush || microphone.isShared ? nil : microphone.dead).map {  // in push to talk only the call has to hear you, and a headset that you mute in a meeting is not broken
             "No sound comes from \($0). Is the lid closed, or is it muted?" }
         guard (new == nil) != (deafness == nil) else { return }
         if let new { tell(new) } else { log("it hears again"); if note == deafness { note = nil } }
         deafness = new
-        menuBar.isPaused = new != nil || microphone.isPaused
+        menuBar.isPaused = new != nil || microphone.isAway
     }
 
     /// more: a button that helps. Show opens Claude's screen, which says more about it.
