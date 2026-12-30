@@ -46,7 +46,14 @@ final class Permissions {
     /// What the question was about. Something that comes later is not covered by its answer, and gets a question of its own.
     private var asked: Set<Int> = []
     private var shown: [(id: Int, step: Step)] { waiting.filter { asked.contains($0.id) } }
-    func beginAsking() { asked = Set(waiting.map(\.id)) }
+    /// Other work runs beside this one. Then two questions can be about two different things, and a yes only counts for the one that was heard.
+    var hasOthers: () -> Bool = { false }
+    /// Gives back whether there is something new to ask.
+    @discardableResult func beginAsking() -> Bool {
+        let new = Set((hasOthers() ? Array(waiting.prefix(1)) : waiting).map(\.id))
+        defer { asked = new }
+        return new != asked || !hasOthers()
+    }
     var question: String { Step.question(for: shown.map(\.step)) }
     var details: String { shown.map(\.step.detail).joined(separator: "\n") }
 
