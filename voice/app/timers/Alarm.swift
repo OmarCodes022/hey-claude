@@ -69,21 +69,18 @@ struct Alarm: Codable, Equatable {
     /// To find it by: "18:00" or "09:05".
     var clock: String { let time = Calendar.current.dateComponents([.hour, .minute], from: at); return String(format: "%02d:%02d", time.hour ?? 0, time.minute ?? 0) }
     var stamp: String { let day = Calendar.current.dateComponents([.year, .month, .day], from: at); return String(format: "%04d-%02d-%02d ", day.year ?? 0, day.month ?? 0, day.day ?? 0) + clock }
-    var title: String { name.isEmpty ? seconds.map { "timer for \(Self.length($0))" } ?? "alarm" : name }
+    var title: String { label.english }
+    var label: Phrase { name.isEmpty ? seconds.map { "timer for \(length: $0)" } ?? "alarm" : Phrase(said: name) }
 
     /// What you hear and see when it rings.
-    func words(at now: Date) -> String {
-        let words = name.isEmpty ? seconds.map { "Your timer for \(Self.length($0)) is over." } ?? "This is your alarm for \(Self.text(at, now: now))." : "It is time: \(name)."
+    func words(at now: Date) -> Phrase {
+        let words: Phrase = name.isEmpty ? seconds.map { "Your timer for \(length: $0) is over." } ?? "This is your alarm for \(Self.text(at, now: now))." : "It is time: \(name)."
         return now.timeIntervalSince(at) < Self.late ? words : "\(words) That was at \(Self.text(at, now: now)), and I can only tell you now."
     }
 
-    static func length(_ seconds: Double) -> String {
-        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(Locale(identifier: "en_US")))
-    }
-
     /// Like "18:00", or "9:00 tomorrow", or with the date.
-    static func text(_ date: Date, now: Date) -> String {
-        let time = date.formatted(date: .omitted, time: .shortened), days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: now), to: Calendar.current.startOfDay(for: date)).day ?? 0
-        return switch days { case 0: time; case 1: time + " tomorrow"; case -1: time + " yesterday"; default: "\(time) on \(date.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "en_US"))))" }
+    static func text(_ date: Date, now: Date) -> Phrase {
+        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: now), to: Calendar.current.startOfDay(for: date)).day ?? 0
+        return switch days { case 0: "\(time: date)"; case 1: "\(time: date) tomorrow"; case -1: "\(time: date) yesterday"; default: "\(time: date) on \(day: date, Locale(identifier: "en_US"))" }
     }
 }

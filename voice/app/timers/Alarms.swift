@@ -8,7 +8,7 @@ final class Alarms {
     /// Rang, but nobody could say it yet. Until then they stay in the file.
     var rung: [Alarm] = []
     private(set) var ended: [Alarm] = []  // the last time
-    private(set) var news: String?  // for whoever can tell it
+    private(set) var news: Phrase?  // for whoever can tell it
     private var isUnsaved = false
 
     /// From a damaged file it keeps every one that can still be read, and puts the file aside.
@@ -21,14 +21,16 @@ final class Alarms {
         try? FileManager.default.removeItem(atPath: aside)
         try? FileManager.default.copyItem(atPath: file.path, toPath: aside)
         all = String(decoding: data, as: UTF8.self).matches(of: #/\{[^{}]*\}/#).flatMap { read(Data("[\($0.0)]".utf8)) ?? [] }.sorted { $0.at < $1.at }
-        (news, isUnsaved) = ("The file with your timers was damaged. Still set: \(list)", true)
+        (news, isUnsaved) = ("The file with your timers was damaged. Still set: \(Self.words(all))", true)
         keep()
     }
 
     var due: [Alarm] { all.filter { $0.at <= Self.now() && !rung.contains($0) } }
     var isSoon: Bool { all.first.map { $0.at.timeIntervalSince(Self.now()) < 1_800 } ?? false }
+    /// For Claude, in English.
     var list: String { Self.list(all) }
-    static func list(_ some: [Alarm]) -> String { some.isEmpty ? "none" : some.map { "\($0.title), \(Alarm.text($0.at, now: now())), in \(Pause.left($0.at, at: now()))" }.joined(separator: "; ") }
+    static func list(_ some: [Alarm]) -> String { words(some).english }
+    static func words(_ some: [Alarm]) -> Phrase { some.isEmpty ? "none" : some.map { "\($0.label), \(Alarm.text($0.at, now: now())), in \(Pause.left($0.at, at: now()))" }.joined(by: "; ") }
 
     /// since: when you spoke of one that both the call and the app may hand on. Then the second is not set again.
     /// Gives back what is wrong, or nothing. What could not be written down is not set, or it would be lost later without a word.
