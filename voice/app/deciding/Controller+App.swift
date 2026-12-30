@@ -8,6 +8,7 @@ extension Controller {
         Chime.level = settings.sound
         microphone.easily = settings.easily
         (popup.isAtTop, popup.screen) = (settings.isPopupAtTop, settings.popupScreen)
+        if let place = settings.signPlace, place != sign.place { sign.place = place }
         if wake != settings.wake {
             if !wake.isEmpty { microphone.use(net: settings.wakeSound, checker: settings.wakeChecker, isLong: settings.isLongName) }
             wake = settings.wake

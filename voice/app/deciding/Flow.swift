@@ -55,6 +55,9 @@ struct Flow {
     private var hushedAt = 0.0, askedAt = 0.0  // the wish was done; you called, or said the wish
     private var sparesUntil = 0.0, hasSpoken = false  // until then what he says is maybe still about the wish, and closes no ears; you, since askedAt
     private var isCut = false  // you called while it was talking
+    static let first = 1.2  // seconds after your name. No answer comes so soon, whatever the microphone has heard of you
+    private var namedAt = -Double.infinity
+    private(set) var cameFirst = false  // it began to talk just when you were about to. You did not hear that
     var isSilent: Bool { isDismissed || isCut && talk == .speaking }
     var isSilentUntilCalled: Bool { isDismissed && quietUntil == Self.untilCalled }
     private var lastWords: [String] = []
@@ -64,7 +67,7 @@ struct Flow {
         (leavesAt, hasComeBack, wasHeld) = (nil, false, false)
         let wasHushed = isHushed
         goOn()
-        (askedAt, hasSpoken) = (now, false)
+        (askedAt, namedAt, hasSpoken, cameFirst) = (now, [.off, .connecting, .thinking].contains(talk) ? -.infinity : now, false, false)
         if isOpen, talk == .listening { return openAfterName(at: now) }  // it already listens, so no sound
         var actions: [Action] = []
         if talk == .off, !(isOpen && chimeDue) { actions.append(.startCall) }  // it was not asked to start already
@@ -167,6 +170,7 @@ struct Flow {
             isCut = false  // what you interrupted is over, and what comes now is a new answer. With open ears it would hear itself
         case .speaking:
             if isHeld { isCut = true }  // you are not done yet
+            if old == .listening || old == .thinking, isOpen, !isHushed, now >= sparesUntil, now - namedAt < Self.first { (isCut, cameFirst) = (true, true) }  // you have only just called, so it is about something else
             if isCut || isOpen && now < sparesUntil { stayOpen(at: now) } else { actions += isHushed ? checkEnd(isVoice: isVoice, isPlaying: isPlaying, at: now) : close() }
         case .listening:
             isLeaving = false

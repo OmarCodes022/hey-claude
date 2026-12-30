@@ -14,6 +14,7 @@ extension Controller {
         if !due.isEmpty {
             log("a timer rings")
             Self.ring()
+            rangAt = now
             alarms.rung += due
             let end = now + 20
             tell(words(due), until: { [weak self] in self.map { $0.now > end && Controller.unused() < 5 } ?? true })  // it stays until somebody can have read it

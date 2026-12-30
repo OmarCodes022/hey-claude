@@ -6,23 +6,24 @@ extension Controller {
     // once it has finished. The Mac's voice is only there for when there is no call that could.
 
     func askPermission() {
+        guard !permissions.waiting.isEmpty else { listener.stop(); return (askedAt, offeredAt, asksAgain) = (nil, nil, false) }
+        guard permissions.beginAsking() || askedAt == nil else { return log("one more question, after this one") }
         listener.stop()
-        guard !permissions.waiting.isEmpty else { return (askedAt, offeredAt, asksAgain) = (nil, nil, false) }
         if !permissions.isOwn { offeredAt = nil }
-        permissions.beginAsking()
-        needsOwnVoice = false
+        needsOwnVoice = permissions.hasOthers()  // his voice may be at something else, and your yes would be about that
         log("asks: \(permissions.question)")
         act(flow.close())
         flow.speakUp()  // a wish was done just now, or you had dismissed him, but this is for you
         waitsUntil = nil
-        (askedAt, hasSpoken) = (now, session.state.talk != .speaking && now - startedTalking < 1.5)
+        (askedAt, hasSpoken) = (now, !needsOwnVoice && session.state.talk != .speaking && now - startedTalking < 1.5)
     }
 
     func checkPermission(_ state: Session.State) {
         guard let since = askedAt, !microphone.isPaused else { return }
         if state.isWorking { turnEndedAt = now }
         if state.talk == .speaking {
-            if relayed?.sentAt != nil || startedTalking == relaySpeech { (askedAt, needsOwnVoice) = (now, true) }  // it says what the app wrote, so a yes would be about that
+            if needsOwnVoice, !listener.isSpeaking { askedAt = now }  // the question comes when he has finished
+            else if relayed?.sentAt != nil || startedTalking == relaySpeech { (askedAt, needsOwnVoice) = (now, true) }  // it says what the app wrote, so a yes would be about that
             else if offeredAt != nil { if !state.isWorking, now - turnEndedAt > 0.4 { hasSpoken = true } }  // before that he only says that he takes care of it
             else if permissions.isOwn { if !listener.isAsking { askedAt = now } }  // it talks about something else
             else if startedTalking > since - 1.5 || now - since > 2 { hasSpoken = true }  // it often knows before we do. Else it still says something older

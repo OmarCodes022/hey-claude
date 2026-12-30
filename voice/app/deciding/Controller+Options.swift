@@ -83,7 +83,7 @@ extension Controller {
 
     /// Nobody talks, works or waits for a word.
     func isQuiet(_ state: Session.State) -> Bool {
-        !state.isWorking && (state.talk == .off || state.talk == .listening && -callSpokeAt.timeIntervalSinceNow > 3 && -saidAt.timeIntervalSinceNow > 3) && !flow.isOpen && untold.isEmpty && relayed == nil && permissions.waiting.isEmpty
+        !state.isWorking && behind.jobs.isEmpty && (state.talk == .off || state.talk == .listening && -callSpokeAt.timeIntervalSinceNow > 3 && -saidAt.timeIntervalSinceNow > 3) && !flow.isOpen && untold.isEmpty && relayed == nil && permissions.waiting.isEmpty
     }
 
     /// Claude itself asked for it, so not before it has told you.
