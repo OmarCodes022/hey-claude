@@ -24,7 +24,7 @@ enum Moving {
             try files.moveItem(at: new, to: home)
         } catch {
             let alert = NSAlert()
-            (alert.messageText, alert.informativeText) = ("Put Hey Claude into Applications", "Drag it there in the window of the installer, and open it from there. It could not do that itself: \(error.localizedDescription)")
+            (alert.messageText, alert.informativeText) = (shown("Put Hey Claude into Applications"), shown("Drag it there in the window of the installer, and open it from there. It could not do that itself: \(error.localizedDescription)"))
             NSApp.activate()
             alert.runModal()
             return true
@@ -34,7 +34,7 @@ enum Moving {
     }
 
     /// The app with the old name goes to the Trash, once. Both are the same app to macOS, so only one may be there. Gives back what you should know.
-    static func replaceOld() -> String? {
+    static func replaceOld() -> Phrase? {
         guard Bundle.main.bundlePath == home.path, Bundle(url: old)?.bundleIdentifier == Bundle.main.bundleIdentifier else { return nil }
         let startsAtLogin = Login.isOn || HookServer.reply(["start_at_login"])?.contains("start_at_login = on") == true  // the old one knows it best, if it runs
         close(old)

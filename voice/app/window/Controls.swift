@@ -21,25 +21,25 @@ private struct RowTitle: EnvironmentKey { static let defaultValue = "" }
 extension EnvironmentValues { var rowTitle: String { get { self[RowTitle.self] } set { self[RowTitle.self] = newValue } } }
 
 struct Row<Control: View>: View {
-    let title: String
-    var detail = ""
+    let title: Phrase
+    var detail: Phrase = ""
     @ViewBuilder let control: Control
     var body: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.95))
-                if !detail.isEmpty { Text(detail).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.52)).fixedSize(horizontal: false, vertical: true) }
+                Text(title.text).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.95))
+                if !detail.isEmpty { Text(detail.text).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.52)).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 0)
-            control.environment(\.rowTitle, title)
+            control.environment(\.rowTitle, title.text)
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
-        .accessibilityElement(children: .contain).accessibilityLabel(title)
+        .accessibilityElement(children: .contain).accessibilityLabel(title.text)
     }
 }
 
 struct Push: View {
-    let title: String
+    let title: Phrase
     var kind = Kind.plain
     var isOn = true, isSmall = false
     let action: () -> Void
@@ -47,7 +47,7 @@ struct Push: View {
     @State private var isHovered = false
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: isSmall ? 12 : 13, weight: .semibold)).fixedSize()
+            Text(title.text).font(.system(size: isSmall ? 12 : 13, weight: .semibold)).fixedSize()
                 .foregroundStyle(kind == .danger ? Color(red: 1, green: 0.58, blue: 0.54) : .white.opacity(0.95))
                 .padding(.horizontal, isSmall ? 11 : 14).padding(.vertical, isSmall ? 6 : 7)
                 .background(Capsule().fill(kind == .main ? orange.opacity(isHovered ? 1 : 0.92) : .white.opacity(isHovered ? 0.2 : 0.12))).contentShape(Capsule())
@@ -66,7 +66,7 @@ struct Flip: View {
                 .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2) }
                 .animation(.spring(duration: 0.2), value: isOn)
         }
-        .buttonStyle(.plain).accessibilityLabel(title).accessibilityValue(isOn ? "on" : "off").accessibilityAddTraits(.isToggle)
+        .buttonStyle(.plain).accessibilityLabel(title).accessibilityValue(shown(isOn ? "on" : "off")).accessibilityAddTraits(.isToggle)
     }
 }
 
@@ -91,15 +91,15 @@ struct Choice: View {
 
 /// One of a few, as a row with a round mark.
 struct Mark: View {
-    let title: String, detail: String, isOn: Bool
+    let title: Phrase, detail: Phrase, isOn: Bool
     let choose: () -> Void
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 12) {
                 Image(systemName: isOn ? "largecircle.fill.circle" : "circle").font(.system(size: 17)).foregroundStyle(isOn ? orange : .white.opacity(0.35))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.95))
-                    Text(detail).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.52))
+                    Text(title.text).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.95))
+                    Text(detail.text).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.52))
                 }
                 Spacer(minLength: 0)
             }
@@ -148,7 +148,7 @@ struct Slide: View {
         .frame(width: width, height: 24).contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { move(min(1, max(0, ($0.location.x - 8.5) / (width - 17)))) })
         .focusable().onMoveCommand { if $0 == .left || $0 == .right { move(min(1, max(0, value + ($0 == .right ? 0.05 : -0.05)))) } }
-        .accessibilityElement().accessibilityLabel(title).accessibilityValue("\(Int(value * 100)) percent")
+        .accessibilityElement().accessibilityLabel(title).accessibilityValue(shown("\(Int(value * 100)) percent"))
         .accessibilityAdjustableAction { move(min(1, max(0, value + ($0 == .increment ? 0.1 : -0.1)))) }
     }
 }
@@ -171,11 +171,12 @@ struct KeyField: View {
     let click: () -> Void
     var body: some View {
         Button(action: click) {
-            Text(isWaiting ? "Press a key" : label ?? "Off").font(.system(size: 13, weight: .semibold)).foregroundStyle(isWaiting ? orange : .white.opacity(label == nil ? 0.5 : 0.95))
+            Text(words).font(.system(size: 13, weight: .semibold)).foregroundStyle(isWaiting ? orange : .white.opacity(label == nil ? 0.5 : 0.95))
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .background(RoundedRectangle(cornerRadius: 7).fill(.white.opacity(isWaiting ? 0.001 : 0.1)))
                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(isWaiting ? orange : .white.opacity(0.18), lineWidth: isWaiting ? 1.5 : 1)).fixedSize()
         }
-        .buttonStyle(.plain).accessibilityLabel(row).accessibilityValue(isWaiting ? "Press a key" : label ?? "Off")
+        .buttonStyle(.plain).accessibilityLabel(row).accessibilityValue(words)
     }
+    private var words: String { isWaiting ? shown("Press a key") : label ?? shown("Off") }
 }

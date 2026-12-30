@@ -16,6 +16,8 @@ struct Words {
     /// As Claude calls it.
     static func name(_ code: String) -> String { all.first { $0.code == code }?.english ?? "English" }
     static func of(_ code: String) -> Words { all.first { $0.code == code }?.words ?? english }
+    /// The code for the language of this Mac, or English when the app does not know it.
+    static var ofMac: String { all.first { $0.code == MacNames.first }?.code ?? "en" }
 
     /// also: a language that works at the same time.
     init(locale: String, yes: Set<String>, no: Set<String>, dismiss: Set<String>, takeBack: Set<String>, stop: Set<String>, stopAll: Set<String>, polite: Set<String>, fillers: Set<String> = [],

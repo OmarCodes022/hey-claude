@@ -8,7 +8,7 @@ enum Login {
     /// After the app got another name or place.
     static func keep() { if !isOn { try? SMAppService.mainApp.register() } }
 
-    static func toggle(failed: @escaping (String) -> Void) -> MenuBar.Switch {
+    static func toggle(failed: @escaping (Phrase) -> Void) -> MenuBar.Switch {
         let app = SMAppService.mainApp
         return .init(title: "Start at login", isOn: { app.status == .enabled }, turn: {
             do {

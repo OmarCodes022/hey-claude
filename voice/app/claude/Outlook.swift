@@ -10,7 +10,7 @@ enum Outlook {
 
     /// before: what they asked for just before, since "the same again" says nothing alone. step: what he calls his first step.
     static func question(_ request: String, before: String = "", step: String = "", _ screen: [String], after seconds: Double) -> String {
-        let request = request + (before.isEmpty ? "" : "\nJust before that they asked for: \(before.prefix(300))") + (step.isEmpty ? "" : "\nThe assistant calls its step: \(step.prefix(120))")
+        let request = request + (before.isEmpty ? "" : "\nJust before that they asked for: \(before.prefix(300))") + (step.isEmpty ? "" : "\nThe assistant calls its step: \(step.prefix(120))") + (Phrase.language == "en" ? "" : "\nThe title is in \(Words.name(Phrase.language)).")
         if screen.isEmpty { return "It has only just begun, so there is only what they asked for. Say long only when these words alone make it clear, and false in doubt.\nThey asked for: \(request.prefix(1_000))" }
         return "It has been running for \(Int(seconds)) seconds.\nThey asked for: \(request.prefix(1_000))\nThe end of the screen:\n" + screen.filter { $0.contains { $0 != " " } }.suffix(18).map { String($0.prefix(150)) }.joined(separator: "\n")
     }

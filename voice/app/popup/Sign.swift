@@ -80,7 +80,7 @@ final class Sign: ObservableObject {
 
     static func age(_ since: Date, at now: Date) -> String {
         let minutes = max(0, Int(now.timeIntervalSince(since) / 60))
-        return minutes == 0 ? "Just started" : minutes < 60 ? "\(minutes) min" : minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+        return minutes == 0 ? shown("Just started") : minutes < 60 ? "\(minutes) min" : minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
     }
 
     // The list

@@ -7,8 +7,8 @@ struct RequestView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 7) {
-                Text("You said").font(.system(size: 13)).foregroundStyle(.white.opacity(0.85))
-                Text("\u{201C}\(request.spoken)\u{201D}").font(.system(size: 21, weight: .semibold)).tracking(-0.3).lineSpacing(1).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+                Text(shown("You said")).font(.system(size: 13)).foregroundStyle(.white.opacity(0.85))
+                Text(shown("\u{201C}\(request.spoken)\u{201D}")).font(.system(size: 21, weight: .semibold)).tracking(-0.3).lineSpacing(1).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
             }
             .frame(width: 200, alignment: .leading).offset(x: 20, y: 46)
             window.offset(x: 334, y: 44)
@@ -20,7 +20,7 @@ struct RequestView: View {
 
     private var window: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(request.window).font(.system(size: 12, weight: .semibold, design: isCode ? .monospaced : .default)).foregroundStyle(Color(hex: isCode ? 0xAAA3A0 : 0x645D59))
+            Text(request.window.text).font(.system(size: 12, weight: .semibold, design: isCode ? .monospaced : .default)).foregroundStyle(Color(hex: isCode ? 0xAAA3A0 : 0x645D59))
                 .frame(maxWidth: .infinity).frame(height: 25)
             Rectangle().fill(Color(hex: isCode ? 0x353231 : 0xE3DEDA)).frame(height: 1)
             VStack(alignment: .leading, spacing: 0) { content }.font(.system(size: 13.5)).padding(.horizontal, 16).padding(.top, 11)
@@ -39,20 +39,20 @@ struct RequestView: View {
             speech("Are you on your way?", 0xE6E2DF, 0x1F1C1B)
             VStack(alignment: .trailing, spacing: 4) {
                 speech("I\u{2019}m ten minutes late", 0x2279E0, 0xFFFFFF)
-                Text("Delivered").font(.system(size: 12)).foregroundStyle(Color(hex: 0x746C68))
+                Text(shown("Delivered")).font(.system(size: 12)).foregroundStyle(Color(hex: 0x746C68))
             }
             .frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 10).modifier(came(0))
         case .downloads:
-            Text("84 files").padding(.top, 2)
+            Text(shown("84 files")).padding(.top, 2)
             HStack(spacing: 10) { ForEach(0..<5, id: \.self) { _ in Folder().fill(Color(hex: 0xC8432F)).frame(width: 50, height: 39) } }.padding(.top, 10).modifier(came(0))
-            Text("Sorted into 5 folders").bold().padding(.top, 11).modifier(came(0.12))
+            Text(shown("Sorted into 5 folders")).bold().padding(.top, 11).modifier(came(0.12))
         case .films:
             HStack(spacing: 13) { poster(0x30406E, 0); poster(0xC8432F, 1); poster(0x2F6B5C, 2) }.modifier(came(0))
         case .code:
             VStack(alignment: .leading, spacing: 8) {
-                Text("1 test failed")
-                Text("Changed date.js").modifier(came(0))
-                Text("12 tests passed").bold().foregroundStyle(Color(hex: 0x6CD08A)).modifier(came(0.12))
+                Text(shown("1 test failed"))
+                Text(shown("Changed date.js")).modifier(came(0))
+                Text(shown("12 tests passed")).bold().foregroundStyle(Color(hex: 0x6CD08A)).modifier(came(0.12))
             }
             .font(.system(size: 12.5, design: .monospaced)).padding(.top, 4)
         case .photos:
@@ -61,13 +61,13 @@ struct RequestView: View {
         }
     }
 
-    private func event(_ title: String, _ detail: String) -> some View {
-        HStack { Text(title).fontWeight(.semibold); Spacer(); Text(detail) }
+    private func event(_ title: Phrase, _ detail: Phrase) -> some View {
+        HStack { Text(title.text).fontWeight(.semibold); Spacer(); Text(detail.text) }
             .foregroundStyle(Color(hex: 0x6D2C14)).padding(.horizontal, 11).frame(height: 36).background(Color(hex: 0xFAE3D9), in: RoundedRectangle(cornerRadius: 7))
     }
 
-    private func speech(_ text: String, _ color: UInt32, _ ink: UInt32) -> some View {
-        Text(text).foregroundStyle(Color(hex: ink)).padding(.horizontal, 13).frame(height: 36).background(Color(hex: color), in: RoundedRectangle(cornerRadius: 15))
+    private func speech(_ text: Phrase, _ color: UInt32, _ ink: UInt32) -> some View {
+        Text(text.text).foregroundStyle(Color(hex: ink)).padding(.horizontal, 13).frame(height: 36).background(Color(hex: color), in: RoundedRectangle(cornerRadius: 15))
     }
 
     private func poster(_ color: UInt32, _ index: Int) -> some View {

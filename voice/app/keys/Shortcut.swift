@@ -52,10 +52,13 @@ struct Shortcut: Equatable {
     }
 
     /// As menus show it.
-    var label: String {
-        if isDouble { return String(repeating: Self.kinds.first { $0.1 == modifiers }?.2 ?? "", count: 2) }
-        return Self.kinds.filter { modifiers & $0.1 != 0 }.map(\.2).joined() + (key == "escape" ? "esc" : key.count == 1 ? key.uppercased() : key.capitalized)
+    var name: Phrase {
+        if isDouble { return Phrase(said: String(repeating: Self.kinds.first { $0.1 == modifiers }?.2 ?? "", count: 2)) }
+        let signs = Self.kinds.filter { modifiers & $0.1 != 0 }.map(\.2).joined()
+        return "\(signs)\(Phrase(key: key == "escape" ? "esc" : key.count == 1 ? key.uppercased() : key.capitalized))"
     }
+    /// The same in English, for Claude and for the log.
+    var label: String { name.english }
 
     /// In a terminal, Control with a letter already means something.
     var belongsToTerminals: Bool { modifiers == controlKey && key.count == 1 }

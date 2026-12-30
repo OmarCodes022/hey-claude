@@ -4,7 +4,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: Model
-    static let pages = [("gearshape", "General"), ("mic", "Listening"), ("speaker.wave.2", "Sound and language"), ("capsule", "Pop-up"), ("sparkles", "Claude"), ("questionmark.circle", "Help")]
+    static let pages: [(String, Phrase)] = [("gearshape", "General"), ("mic", Phrase(said: "Listening", french: "\u{C9}coute")), ("speaker.wave.2", "Sound and language"), ("capsule", "Pop-up"), ("sparkles", "Claude"), ("questionmark.circle", "Help")]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -13,7 +13,7 @@ struct SettingsView: View {
                     Button { model.stopWaiting(); model.page = index } label: {
                         HStack(spacing: 9) {
                             Image(systemName: Self.pages[index].0).font(.system(size: 13, weight: .medium)).foregroundStyle(index == model.page ? .white : orange).frame(width: 18)
-                            Text(Self.pages[index].1).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(index == model.page ? 1 : 0.8)).fixedSize()
+                            Text(Self.pages[index].1.text).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(index == model.page ? 1 : 0.8)).fixedSize()
                         }
                         .padding(.horizontal, 9).frame(width: 170, height: 30, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 7).fill(index == model.page ? orange.opacity(0.85) : .white.opacity(0.001)))
@@ -24,7 +24,7 @@ struct SettingsView: View {
             }
             .padding(10).padding(.top, 34).frame(maxHeight: .infinity).background(.black.opacity(0.22))
             VStack(alignment: .leading, spacing: 13) {
-                Text(Self.pages[model.page].1).font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.95))
+                Text(Self.pages[model.page].1.text).font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.95))
                 ScrollView { VStack(alignment: .leading, spacing: 13) { page }.frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
             }
             .padding([.horizontal, .top], 16).padding(.bottom, 12)
@@ -70,8 +70,8 @@ private struct GeneralPage: View {
         .task { access.refresh() }
     }
 
-    private func key(_ key: HotKeys.Key, _ title: String, _ detail: String) -> some View {
-        Row(title: title, detail: model.waitsFor == key ? !model.problem.isEmpty ? model.problem : "Press it now, or tap Command twice" + (key == .talk && model.settings.isPushToTalk ? "" : ". Delete turns it off") : detail) {
+    private func key(_ key: HotKeys.Key, _ title: Phrase, _ detail: Phrase) -> some View {
+        Row(title: title, detail: model.waitsFor != key ? detail : !model.problem.isEmpty ? Phrase(said: model.problem) : key == .talk && model.settings.isPushToTalk ? "Press it now, or tap Command twice" : "Press it now, or tap Command twice. Delete turns it off") {
             KeyField(label: model.label(key), isWaiting: model.waitsFor == key) { model.wait(for: key) }
         }
     }
@@ -134,7 +134,7 @@ private struct ListeningPage: View {
         }
         Card {
             Row(title: "Listens for", detail: "How long you can wait before you talk, or stop to think") {
-                Picker(options: seconds.map { ($0.formatted(), $0 == 0 ? "Only after its name" : "\($0.formatted()) seconds") }, value: model.settings.listenSeconds.formatted()) { model.set("listen_seconds", Double($0)) }
+                Picker(options: seconds.map { ($0.formatted(), shown($0 == 0 ? "Only after its name" : "\($0.formatted()) seconds")) }, value: model.settings.listenSeconds.formatted()) { model.set("listen_seconds", Double($0)) }
             }
         }
     }
@@ -169,7 +169,7 @@ private struct PopupPage: View {
             HStack(spacing: 26) { place("Bottom", false); place("Top", true) }.padding(.vertical, 16).frame(maxWidth: .infinity)
             Line()
             Row(title: "Screen") {
-                Picker(options: [("", "Where the mouse is")] + NSScreen.screens.map { ($0.localizedName, $0.localizedName) }, value: model.settings.popupScreen ?? "") { model.set("popup_screen", $0.isEmpty ? nil : $0) }
+                Picker(options: [("", shown("Where the mouse is"))] + NSScreen.screens.map { ($0.localizedName, $0.localizedName) }, value: model.settings.popupScreen ?? "") { model.set("popup_screen", $0.isEmpty ? nil : $0) }
             }
         }
         Card {
@@ -177,7 +177,7 @@ private struct PopupPage: View {
         }
     }
 
-    private func place(_ title: String, _ isTop: Bool) -> some View {
+    private func place(_ title: Phrase, _ isTop: Bool) -> some View {
         let isOn = model.settings.isPopupAtTop == isTop
         return Button { model.set("popup_at_top", isTop) } label: {
             VStack(spacing: 7) {
@@ -186,7 +186,7 @@ private struct PopupPage: View {
                     .frame(width: 132, height: 82)
                     .overlay(alignment: isTop ? .top : .bottom) { Capsule().fill(.black.opacity(0.85)).frame(width: 46, height: 11).padding(8) }
                     .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(isOn ? orange : .white.opacity(0.2), lineWidth: isOn ? 2.5 : 1))
-                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(isOn ? 1 : 0.6))
+                Text(title.text).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(isOn ? 1 : 0.6))
             }
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
@@ -198,11 +198,11 @@ private struct ClaudePage: View {
     var body: some View {
         Card {
             Row(title: "Ask for my permission", detail: Asking.all.first { $0.value == model.settings.permissions }?.detail ?? "") {
-                Choice(options: Asking.all.map { ($0.value, $0.title) }, value: model.settings.permissions) { model.ask($0) }
+                Choice(options: Asking.all.map { ($0.value, $0.title.text) }, value: model.settings.permissions) { model.ask($0) }
             }
             Line()
             if !model.settings.apps.isEmpty {
-                Row(title: "Your usual apps", detail: model.settings.apps.joined(separator: ", ") + ". Asked for together, so one yes lasts for the day") { Push(title: "Forget") { model.set("apps", nil, restart: true) } }
+                Row(title: "Your usual apps", detail: "\(model.settings.apps.joined(separator: ", ")). Asked for together, so one yes lasts for the day") { Push(title: "Forget") { model.set("apps", nil, restart: true) } }
                 Line()
             }
             Row(title: "Do simple things at once", detail: model.settings.permissions == "manual" ? "Off, because you want to be asked every time" : "New, try it: pause, play, the next song, the volume, opening an app") {
@@ -216,17 +216,17 @@ private struct ClaudePage: View {
             Row(title: "Which Claude") { Picker(options: Model.models, value: model.model) { if $0 != model.model { model.set("model", $0, restart: true) } } }
             Line()
             Row(title: "How long it thinks", detail: "Longer is smarter, and slower") {
-                Choice(options: [("low", "Short"), ("medium", "Medium"), ("high", "Long")], value: model.settings.effort) { if $0 != model.settings.effort { model.set("effort", $0, restart: true) } }
+                Choice(options: [("low", shown("Short")), ("medium", shown("Medium")), ("high", shown("Long"))], value: model.settings.effort) { if $0 != model.settings.effort { model.set("effort", $0, restart: true) } }
             }
             Line()
-            Row(title: "Works in", detail: model.settings.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~")) { Push(title: "Change") { model.chooseFolder() } }
+            Row(title: "Works in", detail: Phrase(said: model.settings.folder.replacingOccurrences(of: NSHomeDirectory(), with: "~"))) { Push(title: "Change") { model.chooseFolder() } }
             Line()
             Row(title: "Keep other pings quiet", detail: Notifiers.note) { Flip(isOn: model.settings.quietsOthers) { model.set("quiet_others", !model.settings.quietsOthers, restart: true) } }
             Line()
             Row(title: "Show in the Claude app", detail: "Whoever is signed in there with your account can follow and steer it") { Flip(isOn: model.settings.showsSession) { model.set("show_in_app", !model.settings.showsSession, restart: true) } }
         }
         Card { Row(title: "Start fresh", detail: "Begins a new talk. Claude forgets the earlier ones") { Push(title: "Start fresh") { model.startFresh() } } }
-        Text("A change here starts Claude again, once the work that is running is done.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5))
+        Text(shown("A change here starts Claude again, once the work that is running is done.")).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5))
     }
 }
 

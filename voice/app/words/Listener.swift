@@ -59,7 +59,7 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
         if isListening { rest() }
         voice.stopSpeaking(at: .immediate)
         let words = AVSpeechUtterance(string: text)
-        words.voice = Self.best
+        words.voice = Self.best[Phrase.language == "fr" ? "fr" : "en"]!
         voice.speak(words)
     }
 
@@ -69,9 +69,12 @@ final class Listener: NSObject, AVSpeechSynthesizerDelegate {
         voice.stopSpeaking(at: .immediate)
     }
 
-    /// A man's voice, like the one of the call. Daniel is on every Mac.
-    private static let best = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en-") && $0.gender == .male && !$0.voiceTraits.contains(.isNoveltyVoice) }
-        .max { ($0.name.hasPrefix("Daniel") ? 1 : 0, $0.quality.rawValue) < ($1.name.hasPrefix("Daniel") ? 1 : 0, $1.quality.rawValue) }
+    /// A man's voice, like the one of the call, in the language of the app. Daniel is on every Mac, and so is Thomas for French.
+    private static let best = ["en": man("en-", "Daniel"), "fr": man("fr-FR", "Thomas")]
+    private static func man(_ language: String, _ usual: String) -> AVSpeechSynthesisVoice? {
+        AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(language) && $0.gender == .male && !$0.voiceTraits.contains(.isNoveltyVoice) }
+            .max { ($0.name.hasPrefix(usual) ? 1 : 0, $0.quality.rawValue) < ($1.name.hasPrefix(usual) ? 1 : 0, $1.quality.rawValue) } ?? AVSpeechSynthesisVoice(language: language)
+    }
 
     /// Only after the question, or it would hear itself.
     nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish _: AVSpeechUtterance) {

@@ -16,18 +16,23 @@ final class MenuBar: NSObject {
         renderer.scale = 2
         item.button?.image = renderer.nsImage
         item.button?.setAccessibilityLabel("Hey Claude")
-        item.button?.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: "Open the menu") { [weak self] in self?.showMenu(); return true }])
+
         item.button?.target = self
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
 
     /// What you can turn on and off, in the order of the menu.
-    struct Switch { let title: String, isOn: () -> Bool, turn: () -> Void; var onTitle: () -> String? = { nil } }
+    struct Switch { let title: Phrase, isOn: () -> Bool, turn: () -> Void; var onTitle: () -> String? = { nil } }
     var switches: [Switch] = []
 
-    /// For talking, to show it.
-    var shortcut: String? { didSet { item.button?.toolTip = "Talk to Claude" + (shortcut.map { " (\($0))" } ?? "") } }
+    /// For talking, to show it. Set again whenever a setting has changed, and the language is one.
+    var shortcut: String? {
+        didSet {
+            item.button?.toolTip = shown("Talk to Claude") + (shortcut.map { " (\($0))" } ?? "")
+            item.button?.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: shown("Open the menu")) { [weak self] in self?.showMenu(); return true }])
+        }
+    }
 
     /// Faded while another app has the microphone.
     var isPaused = false {
@@ -41,23 +46,23 @@ final class MenuBar: NSObject {
 
     private func showMenu() {
         let menu = NSMenu()
-        let talk = NSMenuItem(title: "Talk to Claude" + (shortcut.map { "  \($0)" } ?? ""), action: #selector(talk), keyEquivalent: "")
+        let talk = NSMenuItem(title: shown("Talk to Claude") + (shortcut.map { "  \($0)" } ?? ""), action: #selector(talk), keyEquivalent: "")
         talk.target = self
         menu.addItem(talk)
-        let window = NSMenuItem(title: "Show Claude\u{2019}s screen", action: #selector(show), keyEquivalent: "")
+        let window = NSMenuItem(title: shown("Show Claude\u{2019}s screen"), action: #selector(show), keyEquivalent: "")
         window.target = self
         menu.addItem(window)
-        let settings = NSMenuItem(title: "Settings\u{2026}", action: #selector(open), keyEquivalent: "")
+        let settings = NSMenuItem(title: shown("Settings\u{2026}"), action: #selector(open), keyEquivalent: "")
         settings.target = self
         menu.addItem(settings)
         menu.addItem(.separator())
         for (index, option) in switches.enumerated() {
-            let entry = NSMenuItem(title: option.isOn() ? option.onTitle() ?? option.title : option.title, action: #selector(turn), keyEquivalent: "")
+            let entry = NSMenuItem(title: option.isOn() ? option.onTitle() ?? option.title.text : option.title.text, action: #selector(turn), keyEquivalent: "")
             (entry.target, entry.tag, entry.state) = (self, index, option.isOn() ? .on : .off)
             menu.addItem(entry)
         }
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Hey Claude", action: #selector(NSApplication.terminate), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: shown("Quit Hey Claude"), action: #selector(NSApplication.terminate), keyEquivalent: ""))
         item.menu = menu
         item.button?.performClick(nil)
         item.menu = nil

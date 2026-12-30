@@ -26,13 +26,13 @@ final class Session {
     private var failures = 0
     private var isStopping = false, couldRun = true, knowsSnapshot = true
     var onSaid: (_ byClaude: Bool, _ text: String) -> Void = { _, _ in }
-    private(set) var limit: String?  // of your plan, while it is reached
+    private(set) var limit: Phrase?  // of your plan, while it is reached
     private var wasCutByLimit = false
     private var answersNote = false
     private var limitAt = Date.distantPast, planListAt = 0.0, letInAt = 0.0, waitsSpoken = false, early = Early()
     /// Then a call would only be cut off in the middle of a sentence. After ten minutes it is worth a try: you may have got more.
-    var limitNow: String? { -limitAt.timeIntervalSinceNow < 600 ? limit : nil }
-    var onLimit: (String) -> Bool = { _ in false }  // whether you were waiting for something then
+    var limitNow: Phrase? { -limitAt.timeIntervalSinceNow < 600 ? limit : nil }
+    var onLimit: (Phrase) -> Bool = { _ in false }  // whether you were waiting for something then
     var onLater: () -> Void = {}
     var onBegan: (_ id: String, _ title: String?) -> Void = { _, _ in }, onEnded: (_ id: String, _ end: Behind.End) -> Void = { _, _ in }
     var onJoined: () -> Void = {}  // and now he is at both
@@ -43,7 +43,7 @@ final class Session {
     var doneItself: String?  // a simple wish that the app has done, on its way to Claude
     var onEcho: () -> Void = {}  // it got something that was meant for the app
     var onReport: (String) -> Void = { _ in }  // what the session wrote
-    var onProblem: (String) -> Void = { _ in }
+    var onProblem: (Phrase) -> Void = { _ in }
     var onJob: (String) -> Void = { _ in }  // it got something to do
     var onTurn: () -> Void = {}  // it finished an answer
     var onCut: () -> Void = {}  // it is not there any more, whatever it was doing
@@ -87,7 +87,7 @@ final class Session {
         }
     }
 
-    private(set) var problem: String?
+    private(set) var problem: Phrase?
     /// It usually takes a second or two. A new version may look different, so that the app cannot read it.
     var isSlow: Bool { !state.isReady && startedAt != .distantPast && -startedAt.timeIntervalSinceNow > 25 }
     func start() {
@@ -104,17 +104,17 @@ final class Session {
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
                      "--disallowedTools", "AskUserQuestion,EnterPlanMode",
                      ] + (knowsSnapshot ? ["--system-prompt-snapshot", "off"] : []) + [  // or an old conversation keeps its old instructions
-                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language, barred: Hands.barred(asksNever: settings.hasFullAccess)), "--append-system-prompt", Briefing.session(settings.call, key: settings.isPushToTalk ? settings.talkKey : nil, apps: settings.apps, ways: Ways.all, asksNever: settings.hasFullAccess, hasHands: Hands.isThere, used: Used.apps(), learned: Ways.learned, lacks: Permit.allCases.filter { $0.state == .off }.map(\.rawValue), plainBrowser: settings.usesBrowser && Reach.hasExtension == true ? nil : Reach.plainBrowser)]
+                     "--settings", Permissions.hook(whileLocked: settings.whileLocked, language: settings.language, barred: Hands.barred(asksNever: settings.hasFullAccess)), "--append-system-prompt", Briefing.session(settings.call, key: settings.isPushToTalk ? settings.talkKey.english : nil, apps: settings.apps, ways: Ways.all, asksNever: settings.hasFullAccess, hasHands: Hands.isThere, used: Used.apps(), learned: Ways.learned, lacks: Permit.allCases.filter { $0.state == .off }.map(\.rawValue), plainBrowser: settings.usesBrowser && Reach.hasExtension == true ? nil : Reach.plainBrowser)]
             + Hands.arguments(asksNever: settings.hasFullAccess)
             + [settings.usesBrowser && Reach.hasExtension == true ? "--chrome" : "--no-chrome"]  // without the extension it would only ask about it
-            + (settings.showsSession && !settings.isShownByScript ? ["--remote-control", "Voice (hidden session)"] : [])
+            + (settings.showsSession && !settings.isShownByScript ? ["--remote-control", shown("Voice (hidden session)")] : [])
         let command = words.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
         try? FileManager.default.createDirectory(atPath: settings.folder, withIntermediateDirectories: true)  // it may have been moved or deleted
         let runs = terminal.run(command, in: settings.folder)
         OtherApps.terminal = terminal.pid
         problem = runs ? nil : "Claude cannot work in \(settings.folder). Is it on a drive that is not there?"
         if runs { couldRun = true; return }
-        if couldRun { onProblem("Claude cannot work in \(settings.folder). Is it on a drive that is not there?") }  // once
+        if couldRun, let problem { onProblem(problem) }  // once
         couldRun = false
         start(in: 10)
     }

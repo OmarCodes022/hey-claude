@@ -18,8 +18,8 @@ extension Model {
 
     /// The one of the Mac, if the app knows it. Only until somebody chose one.
     func guessLanguage() {
-        guard !settings.hasLanguage, let mine = Locale.preferredLanguages.first?.prefix(2), mine != "en", Words.all.contains(where: { $0.code == mine }) else { return }
-        set("language", String(mine))
+        guard !settings.hasLanguage, Words.ofMac != "en" else { return }
+        set("language", Words.ofMac)
     }
 
     /// It is on from the beginning. The switch is right there, and it never comes back on by itself.
@@ -126,7 +126,7 @@ extension Model {
     var isTrusted: Bool { app.hasBegun && app.session.state.isReady }
 
     /// What to do right now, because the first time nobody knows that there is a sound to wait for.
-    var tryHint: String {
+    var tryHint: Phrase {
         if tried > 0 { return tried == 1 ? "Now ask your question" : tried == 2 ? "It thinks" : "That is how it works" }
         if app.calledAt >= triedAt { return app.flow.isOpen ? "Wait for the sound" : "I heard no question. Try again" }
         return "Watch the pop-up on your screen"

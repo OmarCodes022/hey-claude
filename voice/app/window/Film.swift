@@ -13,7 +13,7 @@ struct Film: View {
             }
         }
         .accessibilityElement().accessibilityAddTraits(.isImage)
-        .accessibilityLabel("You ask from an armchair, then the picture moves in to the computer, where the Claude bubble listens and does the work")
+        .accessibilityLabel(shown("You ask from an armchair, then the picture moves in to the computer, where the Claude bubble listens and does the work"))
     }
 }
 
@@ -34,7 +34,7 @@ struct FilmFrame: View {
             Canvas { context, _ in
                 context.scaleBy(x: wide, y: high)
                 context.translateBy(x: -left, y: -top)
-                Room.draw(&context, time: isStill ? 0 : time, at: at, asked: Request.all[number % Request.all.count].asked)
+                Room.draw(&context, time: isStill ? 0 : time, at: at, asked: Request.all[number % Request.all.count].asked.text)
             }
             Desktop(number: number, at: at, time: isStill ? 0 : time)
                 .scaleEffect(x: Self.screen.width * wide / Self.size.width, y: Self.screen.height * high / Self.size.height, anchor: .topLeading)
@@ -47,8 +47,8 @@ struct FilmFrame: View {
 /// One request, and what one sees of it on the computer.
 struct Request {
     enum Kind { case day, message, downloads, films, code, photos }
-    let kind: Kind, asked: String, answer: String, window: String
-    var spoken: String { asked.prefix(1).uppercased() + asked.dropFirst() }
+    let kind: Kind, asked: Phrase, answer: Phrase, window: Phrase
+    var spoken: String { asked.text.prefix(1).uppercased() + asked.text.dropFirst() }
 
     /// Seconds from the beginning of a request: the picture moves in, Claude works, and it is done.
     static let goes = 2.4, works = 4.7, done = 6.2, length = 9.6
@@ -115,7 +115,7 @@ private struct Desktop: View {
             if number > 0, change < 1 { RequestView(request: Request.all[index == 0 ? last : index - 1], since: 9).opacity(1 - change) }
             RequestView(request: Request.all[index], since: at - Request.done).opacity(number == 0 ? 1 : change)
             Logo(time: time, size: 84).offset(x: 5, y: 256)
-            Bubble(answer: Request.all[index].answer, at: at, time: time).offset(x: 125, y: 272)
+            Bubble(answer: Request.all[index].answer.text, at: at, time: time).offset(x: 125, y: 272)
         }
         .frame(width: FilmFrame.size.width, height: FilmFrame.size.height, alignment: .topLeading).clipped()
     }
@@ -131,7 +131,7 @@ private struct Bubble: View {
         HStack(spacing: 14) {
             Burst(state: hears ? .listening : isDone ? .speaking : .working, level: voice, time: time)
             VStack(alignment: .leading, spacing: 4) {
-                Text(hears ? "I hear you" : isDone ? answer : "Working").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(.white)
+                Text(hears ? shown("I hear you") : isDone ? answer : shown("Working")).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(.white)
                 if hears { wave }
             }
             Spacer(minLength: 0)

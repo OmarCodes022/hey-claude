@@ -31,7 +31,7 @@ enum Notifiers {
     }
     nonisolated(unsafe) private static var known: (at: Date, names: [String])?
 
-    static var note: String {
+    static var note: Phrase {
         let names = names(), some = Array(Set(names)).sorted().prefix(3).joined(separator: ", ")
         return names.isEmpty ? "For tools that ping when Claude Code is done. You have none" : "Only in this app: \(some)\(Set(names).count > 3 ? " and more" : "")"
     }

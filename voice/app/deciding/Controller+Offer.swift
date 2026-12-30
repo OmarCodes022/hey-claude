@@ -24,9 +24,9 @@ extension Controller {
         guard settings.tellsUpdates, settings.isSetUp, case .newer(let version) = Updates.shared.known, isFree(update),
               Self.mayOffer(version, skipped: settings.skippedVersion, later: settings.offersAgainAt, at: Date.now.timeIntervalSince1970),
               state.isReady, note == nil, popup.state == .hidden, !appWindow.model.isOpen, !isLocked, Self.unused() < 30, canLeave(state) else { return }
-        let text = "Hey Claude \(version) is there"
+        let text: Phrase = "Hey Claude \(version) is there"
         tell(text, more: .update)
-        offer = (version, text, now, 0)
+        offer = (version, text.english, now, 0)
     }
     private func isFree(_ update: Update) -> Bool { switch update { case .loading, .ready: false; default: true } }
 

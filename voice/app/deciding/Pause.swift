@@ -31,9 +31,7 @@ enum Pause: Equatable {
         Calendar.current.nextDate(after: now, matching: DateComponents(hour: hour, minute: minute, second: 0), matchingPolicy: .nextTime) ?? now + Self.day
     }
 
-    static func text(_ end: Date) -> String {
-        end.formatted(date: .omitted, time: .shortened) + (Calendar.current.isDateInToday(end) ? "" : " tomorrow")
-    }
+    static func text(_ end: Date) -> Phrase { Calendar.current.isDateInToday(end) ? "\(time: end)" : "\(time: end) tomorrow" }
 
     static func left(_ end: Date, at now: Date = .now) -> String {
         let minutes = max(1, Int((end.timeIntervalSince(now) / 60).rounded(.up)))

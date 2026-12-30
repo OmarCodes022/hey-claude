@@ -98,7 +98,7 @@ extension Controller {
         Chime.play()
         comesBack()
         let end = now + 20
-        tell(words, more: .show, until: { [weak self] in self.map { $0.now > end && Controller.unused() < 5 } ?? true })  // like a timer
+        tell(said: words, more: .show, until: { [weak self] in self.map { $0.now > end && Controller.unused() < 5 } ?? true })  // like a timer
     }
 
     /// You have read it there, so nobody has to tell it. What else waits still comes.
@@ -136,14 +136,14 @@ extension Controller {
             if relayed!.isHopeless {  // something keeps ending the call, so it is only shown
                 log("not told, only shown")
                 relayed = nil
-                tell(relay.words, more: .show)
+                tell(said: relay.words, more: .show)
             }
             return
         }
         if relay.isResult, Self.isIn(heardLines.filter { $0.at > relay.madeAt - 3 }.map(\.text).joined(separator: " "), relay.words) { log("told already"); comesBack(); return relayed = nil }
         guard !isTaken else { return relayed!.wait(at: now) }  // your turn, or another question, comes first
         if relay.isResult, state.talk == .off, Self.isAlone(isLocked: isLocked, unused: Self.unused(), sinceCall: now - max(calledAt, jobAt)) {
-            if !relay.isShown { relayed!.isShown = true; tell(relay.words, more: .show) }  // he says it as soon as somebody is there, or calls
+            if !relay.isShown { relayed!.isShown = true; tell(said: relay.words, more: .show) }  // he says it as soon as somebody is there, or calls
             return relayed!.wait(at: now)
         }
         guard state.isReady else { return }
@@ -160,7 +160,7 @@ extension Controller {
     }
 
     /// Your plan has nothing left. Whoever waits for something hears it, once and as a whole sentence. Gives back whether somebody did.
-    func reachedLimit(_ words: String) -> Bool {
+    func reachedLimit(_ words: Phrase) -> Bool {
         let isWaiting = job.isOpen || !behind.jobs.isEmpty || laterSince != nil, isNew = now - saidLimitAt > 8
         (report, finished) = ("", [])  // what it wrote so far is no result
         if isNew, isWaiting || now - calledAt < 45 { sayLimit(words) } else if isNew { log("the plan is used up, but nobody waits") }  // you hear it when you ask for something
@@ -168,13 +168,13 @@ extension Controller {
     }
 
     /// Claude's own voice cannot say it, so this is what the Mac's voice is for.
-    func sayLimit(_ words: String) {
+    func sayLimit(_ words: Phrase) {
         saidLimitAt = now
         act(flow.close())
         session.hangUp()
         let end = now + 12
         tell(words, until: { [weak self] in self.map { $0.now > end } ?? true })
-        macSays(words)
+        macSays(words.text)
     }
 
     /// You do not want to hear it, or it is over.

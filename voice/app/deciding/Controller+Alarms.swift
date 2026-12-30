@@ -23,8 +23,8 @@ extension Controller {
         guard !alarms.rung.isEmpty, isMacOnly || !microphone.isAway else { return }  // in a meeting nobody talks into it
         let words = words(alarms.rung)
         alarms.remove(alarms.rung)
-        guard isMacOnly else { return relay(words, note: Relay.say(words)) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.macSays(words) }  // after the sound
+        guard isMacOnly else { return relay(words.text, note: Relay.say(words.text)) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.macSays(words.text) }  // after the sound
     }
 
     /// The voice of the call has a timer of its own, which ends with the call. When you spoke of one and no command for timers follows, the app hands your
@@ -35,9 +35,9 @@ extension Controller {
         if let handedAt = wish.handedAt { if now - handedAt > 90 { timerWish = nil }; return }
         if now - wish.firstAt > 120 {  // Claude is not there
             timerWish = nil
-            let words = "You spoke of a timer, and I may not have set it. Please ask me again if you want one."
+            let words: Phrase = "You spoke of a timer, and I may not have set it. Please ask me again if you want one."
             tell(words)
-            return relay(words, note: Relay.say(words))
+            return relay(words.text, note: Relay.say(words.text))
         }
         guard waits > (isAtWork ? 30 : 10), state.isReady, !noteAtWork, !isYourTurn, state.talk != .speaking, relayed == nil || microphone.isShared, permissions.waiting.isEmpty else { return }
         log("hands on what may be a timer")
@@ -56,9 +56,9 @@ extension Controller {
     private func setTimer(_ text: String) -> String? {
         let wish = timerWish, count = alarms.all.count, problem = alarms.set(text, since: wish?.handedAt == nil ? nil : wish?.date)
         guard let wish, wish.handedAt != nil, alarms.all.count > count else { return problem }
-        let words = "Your timer is set: \(alarms.list).", end = now + 4
+        let words: Phrase = "Your timer is set: \(Alarms.words(alarms.all)).", end = now + 4
         tell(words, until: { [weak self] in self.map { $0.now > end } ?? true })
-        if wish.isBetween { relay(words, note: Relay.say(words)) }  // he is in the middle of something else, and says nothing about it
+        if wish.isBetween { relay(words.text, note: Relay.say(words.text)) }  // he is in the middle of something else, and says nothing about it
         return problem
     }
 
@@ -68,7 +68,7 @@ extension Controller {
         if !alarms.rung.isEmpty { alarms.remove(alarms.rung) }
     }
 
-    private func words(_ all: [Alarm]) -> String { all.map { $0.words(at: Alarms.now()) }.joined(separator: " ") }
+    private func words(_ all: [Alarm]) -> Phrase { all.map { $0.words(at: Alarms.now()) }.joined(by: " ") }
 
     /// For the last half hour. Before that it may sleep, and rings late when it wakes.
     private func stayAwake(_ isOn: Bool) {

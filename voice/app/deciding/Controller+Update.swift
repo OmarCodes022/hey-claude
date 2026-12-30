@@ -2,7 +2,7 @@ import AppKit
 
 /// One press, and the newer version is there. Never in the middle of something, and when it does not work, the old one stays.
 extension Controller {
-    enum Update: Equatable { case no, loading(Double), ready(URL), failed(String) }
+    enum Update: Equatable { case no, loading(Double), ready(URL), failed(Phrase) }
 
     /// shows: also in the pop-up, for who pressed it there.
     func startUpdate(shows: Bool = false) {
@@ -22,7 +22,7 @@ extension Controller {
         }
     }
 
-    private func failed(_ why: String) {
+    private func failed(_ why: Phrase) {
         update = .failed(why)
         tell(why)
     }

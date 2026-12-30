@@ -17,6 +17,8 @@ extension Controller {
             let isStart = language.isEmpty
             language = settings.language
             if !isStart || language != "en" { change(to: language) }
+            appWindow.retitle()
+            window.retitle()
         } else if hasBegun, settings.hasLiveWords, !hasCaptions, !language.isEmpty { startCaptions() }
         useShortcuts()
     }
@@ -32,12 +34,12 @@ extension Controller {
     func useShortcuts() {
         // In push to talk there would be no way to talk without it.
         let problems = keys.use(settings.shortcuts.filter { !(settings.isPushToTalk && $0.key == "talk" && $0.value.lowercased() == "off") })
-        popup.hint = settings.howToCall + " to interrupt"
+        popup.hint = shown("\(settings.howToCall) to interrupt")
         stayQuick(settings.isPushToTalk || keys.hasDouble)
-        popup.keys = [.dismiss: keys.shortcuts[.dismiss]?.label, .stop: keys.shortcuts[.stop]?.label, .yes: keys.shortcuts[.yes]?.label, .no: keys.shortcuts[.no]?.label].compactMapValues { $0 }
-        menuBar.shortcut = keys.shortcuts[.talk]?.label
+        popup.keys = [.dismiss: keys.shortcuts[.dismiss]?.name.text, .stop: keys.shortcuts[.stop]?.name.text, .yes: keys.shortcuts[.yes]?.name.text, .no: keys.shortcuts[.no]?.name.text].compactMapValues { $0 }
+        menuBar.shortcut = keys.shortcuts[.talk]?.name.text
         log("shortcuts: " + HotKeys.Key.allCases.map { "\($0.name) \(keys.shortcuts[$0]?.label ?? "off")" }.joined(separator: ", "))
-        if !problems.isEmpty { tell(problems.joined(separator: ". ")) } else if note?.hasPrefix("The shortcut") == true { note = nil }
+        if !problems.isEmpty { tell(problems.joined(by: ". ")) } else if note?.hasPrefix("The shortcut") == true { note = nil }
     }
 
     /// The one before it goes on until the new one is there, which can take a minute the first time.
@@ -53,7 +55,7 @@ extension Controller {
             } catch {
                 log("no \(words.locale): \(error)")
                 guard language == new else { return }
-                settings.set("language", nil)  // or Claude and the app would speak two languages
+                settings.set("language", "en")  // or Claude and the app would speak two languages
                 (language, languageNote) = ("en", "Could not get it. Check the internet, and choose it again")
                 if Words.now.locale != Words.english.locale { change(to: "en") }
                 if hasBegun { session.restart() }
@@ -99,7 +101,7 @@ extension Controller {
 
     var pauseSwitch: MenuBar.Switch {
         .init(title: "Pause for an hour", isOn: { [weak self] in self?.pausedUntil != nil }, turn: { [weak self] in self?.pause(until: self?.pausedUntil == nil ? .now + Pause.hour : nil) },
-              onTitle: { [weak self] in self?.pausedUntil.map { "Paused until \(Pause.text($0))" } })
+              onTitle: { [weak self] in self?.pausedUntil.map { shown("Paused until \(Pause.text($0))") } })
     }
 
     /// It is saved, because it must not listen again only because the Mac or the app was restarted.

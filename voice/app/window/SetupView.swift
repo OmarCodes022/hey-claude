@@ -25,8 +25,8 @@ struct SetupView: View {
 /// The frame of a step: a title, its middle, and the way on.
 struct SetupStep<Middle: View>: View {
     @ObservedObject var model: Model
-    let title: String, text: String
-    var next = "Continue"
+    let title: Phrase, text: Phrase
+    var next: Phrase = "Continue"
     var isReady = true
     var go: (() -> Void)?
     var isAlone = false  // not one of many
@@ -35,8 +35,8 @@ struct SetupStep<Middle: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(title).font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
-            Text(text).font(.system(size: 13.5)).foregroundStyle(.white.opacity(0.62)).multilineTextAlignment(.center).frame(width: 480).fixedSize(horizontal: false, vertical: true).padding(.top, 7)
+            Text(title.text).font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
+            Text(text.text).font(.system(size: 13.5)).foregroundStyle(.white.opacity(0.62)).multilineTextAlignment(.center).frame(width: 480).fixedSize(horizontal: false, vertical: true).padding(.top, 7)
             Spacer(minLength: 8)
             middle
             Spacer(minLength: 8)
@@ -54,23 +54,23 @@ struct SetupStep<Middle: View>: View {
 }
 
 struct CheckRow: View {
-    let title: String, detail: String, state: Checks.State
-    var button = ""
+    let title: Phrase, detail: Phrase, state: Checks.State
+    var button: Phrase = ""
     var action: () -> Void = {}
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: state == .fine ? "checkmark.circle.fill" : state == .missing ? "exclamationmark.circle.fill" : "circle.dashed").font(.system(size: 19))
                 .foregroundStyle(state == .fine ? Look.good : state == .missing ? orange : .white.opacity(0.35))
-                .accessibilityLabel(state == .fine ? "Ready" : state == .missing ? "Missing" : "Not done yet")
+                .accessibilityLabel(shown(state == .fine ? "Ready" : state == .missing ? "Missing" : "Not done yet"))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.95))
-                if !detail.isEmpty { Text(detail).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.52)).fixedSize(horizontal: false, vertical: true) }
+                Text(title.text).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.95))
+                if !detail.isEmpty { Text(detail.text).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.52)).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 0)
             if !button.isEmpty { Push(title: button, kind: .main, action: action) }
         }
         .padding(.horizontal, 14).padding(.vertical, 10).accessibilityElement(children: .contain)
-        .accessibilityValue(state == .fine ? "ready" : state == .missing ? "missing" : "not checked yet")
+        .accessibilityValue(shown(state == .fine ? "ready" : state == .missing ? "missing" : "not checked yet"))
     }
 }
 
@@ -152,7 +152,7 @@ private struct Allow: View {
 private struct Try: View {
     @ObservedObject var model: Model
     var body: some View {
-        let hasName = model.app.microphone.hasNet && !model.settings.isPushToTalk, key = model.label(.talk) ?? "the burst in the menu bar"
+        let hasName = model.app.microphone.hasNet && !model.settings.isPushToTalk, key = model.label(.talk).map { Phrase(said: $0) } ?? "the burst in the menu bar"
         SetupStep(model: model, title: "Now for real", text: model.settings.isPushToTalk ? "Hold \(key), wait for the sound, then ask: \u{201C}What can you do?\u{201D}" : hasName ? "Say \u{201C}\(model.settings.call)\u{201D}, wait for the sound, then ask: \u{201C}What can you do?\u{201D}" : "Press \(key), wait for the sound, then ask: \u{201C}What can you do?\u{201D}",
              next: model.tried == 3 ? "Continue" : "Skip") {
             VStack(spacing: 18) {
@@ -164,7 +164,7 @@ private struct Try: View {
                     CheckRow(title: "It answered", detail: "", state: model.tried > 2 ? .fine : .waiting)
                 }
                 .frame(width: 360)
-                Text(model.app.note ?? model.tryHint).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center).frame(width: 460)
+                Text(model.app.shownNote ?? model.tryHint.text).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center).frame(width: 460)
             }
         }
         .task { model.beginTrying() }
@@ -174,10 +174,10 @@ private struct Try: View {
 /// The app may work while the Mac is locked, but Claude Code wants to hear that from you as well.
 struct LockedRow: View {
     @ObservedObject var model: Model
-    var title = "Work while the Mac is locked"
+    var title: Phrase = "Work while the Mac is locked"
     var body: some View {
         Row(title: title, detail: model.settings.isLockedAllowed ? "It is on" : "Claude Code wants you to turn that on yourself. One switch, only once") {
-            if model.settings.isLockedAllowed { Image(systemName: "checkmark.circle.fill").font(.system(size: 19)).foregroundStyle(Look.good).accessibilityLabel("On") }
+            if model.settings.isLockedAllowed { Image(systemName: "checkmark.circle.fill").font(.system(size: 19)).foregroundStyle(Look.good).accessibilityLabel(shown("On")) }
             else { Push(title: "Open the switch") { model.openLockedSwitch() } }
         }
     }
@@ -186,14 +186,15 @@ struct LockedRow: View {
 private struct Done: View {
     @ObservedObject var model: Model
     var body: some View {
+        let quiet = Phrase(said: "Dismiss", french: "Silence"), stop = Phrase(said: "Stop", french: "Arr\u{EA}tez")  // to be said, and not the names of buttons
         SetupStep(model: model, title: "It is ready", text: "It lives in the menu bar. Click the burst to talk, right-click it for the settings.", next: "Finish", go: { model.finishSetup() }) {
             Card {
                 if model.settings.whileLocked { LockedRow(model: model); Line() }
-                Row(title: "To interrupt it", detail: "A cough or a friend does not stop it") { Text(model.settings.howToCall).modifier(Hint()) }
+                Row(title: "To interrupt it", detail: "A cough or a friend does not stop it") { Text(model.settings.howToCall.text).modifier(Hint()) }
                 Line()
-                Row(title: "Quiet, but keep working") { Text("Dismiss").modifier(Hint()) }
+                Row(title: "Quiet, but keep working") { Text(quiet.text).modifier(Hint()) }
                 Line()
-                Row(title: "End everything") { Text("Stop").modifier(Hint()) }
+                Row(title: "End everything") { Text(stop.text).modifier(Hint()) }
             }
             .frame(width: 450)
         }

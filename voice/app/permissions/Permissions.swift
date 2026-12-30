@@ -54,8 +54,8 @@ final class Permissions {
         defer { asked = new }
         return new != asked || !hasOthers()
     }
-    var question: String { Step.question(for: shown.map(\.step)) }
-    var details: String { shown.map(\.step.detail).joined(separator: "\n") }
+    var question: Phrase { Step.question(for: shown.map(\.step)) }
+    var details: String { shown.map(\.step.detail.text).joined(separator: "\n") }
 
     /// Your answer counts for all of them. A yes also covers more of the same until this work is done.
     func answer(_ yes: Bool) { finish(shown, yes) }

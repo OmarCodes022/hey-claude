@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class Popup: ObservableObject {
     enum State { case hidden, connecting, listening, following, thinking, speaking, working, stopping, stopped, asking, note }
-    enum Button: String { case dismiss = "Dismiss", stop = "Stop", yes = "Yes", no = "No", show = "Show", signIn = "Sign in", open = "Open", update = "Update", later = "Remind me later", skip = "Skip this version" }
+    enum Button: String { case dismiss = "Dismiss", stop = "Stop", yes = "Yes", no = "No", show = "Show", signIn = "Sign in", open = "Open", update = "Update", later = "Remind me later", skip = "Skip this version"; var words: Phrase { Phrase(key: rawValue) } }
 
     @Published fileprivate(set) var state = State.hidden
     @Published fileprivate(set) var text = ""
@@ -22,7 +22,7 @@ final class Popup: ObservableObject {
     private(set) var touchedPoint = CGPoint.zero
     var talk: () -> Void = {}  // a click on the pill itself: the same as its name
     @Published var hears = false  // you, right now
-    @Published var hint = "Say \u{201C}Claude\u{201D} to interrupt"  // how to interrupt it
+    @Published var hint = shown("Say \u{201C}Claude\u{201D} to interrupt")  // how to interrupt it
     @Published var isHeld = false  // you hold the key, so it listens until you let go
     @Published var hasWork = false  // so there is something to stop
     @Published var doing = ""  // what it is busy with, while it works
@@ -93,7 +93,7 @@ final class Popup: ObservableObject {
     }
 
     /// What it says, for the flight.
-    var line: String { state == .working ? doing.isEmpty ? "Working" : doing : text }
+    var line: String { state == .working ? doing.isEmpty ? shown("Working") : doing : text }
     /// Where a bubble opens, as a closed one.
     var spot: CGRect? {
         guard let area = Panel.screen(screen)?.visibleFrame else { return nil }
@@ -148,7 +148,12 @@ private final class Panel: NSPanel {
         isVisible ? CGRect(x: frame.minX + pill.minX, y: frame.maxY - pill.maxY, width: pill.width, height: pill.height) : nil
     }
 
-    static func screen(_ name: String?) -> NSScreen? { NSScreen.screens.first { $0.localizedName == name } ?? NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main }
+    /// macOS calls the one of the Mac in another way since the app has French texts. The settings can still have the name from before.
+    private static func builtIn(_ name: String?) -> NSScreen? {
+        guard name?.hasPrefix("Built-in") == true else { return nil }
+        return NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { CGDisplayIsBuiltin($0) != 0 } == true }
+    }
+    static func screen(_ name: String?) -> NSScreen? { NSScreen.screens.first { $0.localizedName == name } ?? builtIn(name) ?? NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main }
 
     /// Just above the Dock, or just below the menu bar.
     func present(atTop: Bool, on name: String?) {
@@ -170,7 +175,7 @@ private struct PopupView: View {
         VStack {
             if !popup.isAtTop { Spacer() }
             if popup.state != .hidden {
-                TimelineView(.animation(minimumInterval: 1 / 60)) { Pill(popup: popup, time: popup.moved(to: $0.date)) }
+                TimelineView(.animation(minimumInterval: 1 / 60)) { Pill(popup: popup, time: popup.moved(to: $0.date)).id(Phrase.language) }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { popup.frame = $0 }
                     .transition(.scale(scale: 0.4, anchor: popup.isAtTop ? .top : .bottom).combined(with: .opacity).combined(with: .offset(y: popup.isAtTop ? -30 : 30)))
             }

@@ -6,16 +6,18 @@ final class Settings {
         .appendingPathComponent("Claude Voice")
     private static let file = folder.appendingPathComponent("settings.json")
 
-    private var values: [String: Any] = [:]
+    /// The screen follows the language at once. Somebody new begins in the one of their Mac.
+    private var values: [String: Any] = [:] { didSet { followLanguage() } }
+    private func followLanguage() { Phrase.language = text("language") ?? (isSetUp ? "en" : Words.ofMac) }
     private var readAt: Date?
     /// Somebody wrote a mistake into the file. A copy of it is kept before anything is saved.
     private(set) var isBroken = false { didSet { if isBroken { news = "There was a mistake in the settings file. A copy of it is in settings-broken.json" } } }
-    var news: String?  // for whoever can tell it
+    var news: Phrase?  // for whoever can tell it
     private(set) var isSaved = true
 
     init() {
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        _ = reload()
+        if !reload() { followLanguage() }  // there is no file yet
     }
 
     /// Reads the file again if somebody changed it. A file with a mistake in it changes nothing.
@@ -140,8 +142,8 @@ final class Settings {
     var isPushToTalk: Bool { talkMode == "push_to_talk" }
     var talkMode: String { text("talk_mode") == "push_to_talk" ? "push_to_talk" : "hands_free" }
     /// As it is shown. Without one that works, it is the usual one.
-    var talkKey: String { (Shortcut(shortcuts["talk"] ?? "") ?? Shortcut(HotKeys.Key.talk.usual))?.label ?? "" }
-    var howToCall: String { isPushToTalk ? "Hold \(talkKey)" : !FileManager.default.fileExists(atPath: wakeSound.path) ? "Press \(talkKey)" : "Say \u{201C}\(call)\u{201D}" }
+    var talkKey: Phrase { (Shortcut(shortcuts["talk"] ?? "") ?? Shortcut(HotKeys.Key.talk.usual))?.name ?? "" }
+    var howToCall: Phrase { isPushToTalk ? "Hold \(talkKey)" : !FileManager.default.fileExists(atPath: wakeSound.path) ? "Press \(talkKey)" : "Say \u{201C}\(call)\u{201D}" }
     /// What you say to call it.
     var call: String { isLongName ? "Hey Claude" : "Claude" }
     var isLongName: Bool { wake != "claude" }

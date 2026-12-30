@@ -12,7 +12,7 @@ enum Removal {
             DispatchQueue.main.async {
                 guard let error else { return NSApp.terminate(nil) }
                 let alert = NSAlert()
-                (alert.messageText, alert.informativeText) = ("Not everything could be removed", error.localizedDescription)
+                (alert.messageText, alert.informativeText) = (shown("Not everything could be removed"), error.localizedDescription)
                 alert.runModal()
             }
         }

@@ -9,9 +9,9 @@ enum Report {
             Hey Claude \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"), \(ProcessInfo.processInfo.operatingSystemVersionString)
             Claude Code \(claude)
 
-            Settings: \(own)
+            \(shown("Settings: \(own)"))
 
-            The last things that happened, without what was said:
+            \(shown("The last things that happened, without what was said:"))
             \(clean(log))
             """
     }
@@ -21,17 +21,17 @@ enum Report {
     static func issue(claude: String, version: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?", mac: String = ProcessInfo.processInfo.operatingSystemVersionString) -> URL {
         var page = URLComponents(string: "https://github.com/OmarCodes022/hey-claude/issues/new")!
         let text = """
-            ### What happened?
+            ### \(shown("What happened?"))
 
 
-            ### What did you expect?
+            ### \(shown("What did you expect?"))
 
 
-            ### How can it be seen again?
+            ### \(shown("How can it be seen again?"))
             1.\u{20}
 
-            ### Anything else?
-            A picture, or the report from Settings, Help, "Something went wrong?". It has nothing in it that you said.
+            ### \(shown("Anything else?"))
+            \(shown("A picture, or the report from Settings, Help, \"Something went wrong?\". It has nothing in it that you said."))
 
 
             ---

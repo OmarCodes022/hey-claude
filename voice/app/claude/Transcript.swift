@@ -12,7 +12,7 @@ final class Transcript {
     var onText: (String) -> Void = { _ in }
     var onTurn: () -> Void = {}
     var onLater: () -> Void = {}  // something that ran in the background has ended, and it goes on by itself
-    var onLimit: (String) -> Void = { _ in }  // your plan has nothing left for now, in the words of Claude Code
+    var onLimit: (Phrase) -> Void = { _ in }  // your plan has nothing left for now, in the words of Claude Code
     var onSize: (Int) -> Void = { _ in }  // of the whole conversation, in tokens
     var onJob: (String) -> Void = { _ in }  // the voice handed something over to the session
     var onAside: (Aside) -> Void = { _ in }  // work moved behind or ended there, or a request got in while he was busy
@@ -50,11 +50,19 @@ final class Transcript {
     }
 
     /// "You've hit your 5-hour limit · resets 12am (Europe/Paris)", as one would say it.
-    static func limit(_ text: String) -> String? {
+    static func limit(_ text: String) -> Phrase? {
         guard text.range(of: #"^You['\x{2019}]ve hit your .*limit|^(Call ended\. )?Usage limit reached"#, options: .regularExpression) != nil else { return nil }
         guard let at = text.range(of: #"[Rr]esets [^(\u{B7}]+"#, options: .regularExpression) else { return "Your Claude plan is used up for now." }
         let time = text[at].dropFirst(7).trimmingCharacters(in: CharacterSet(charactersIn: " ."))
-        return "Your Claude plan is used up. It works again \(time.contains(" at ") ? "on" : "at") \(time)."
+        let when = Phrase(said: time, french: french(time))
+        return time.contains(" at ") ? "Your Claude plan is used up. It works again on \(when)." : "Your Claude plan is used up. It works again at \(when)."
+    }
+    /// "Dec 29 at 11am" is "29 décembre à 11:00". Anything else stays as it is.
+    private static func french(_ time: String) -> String {
+        guard let parts = time.wholeMatch(of: #/(?:([A-Z][a-z]{2})[a-z]* ([0-9]{1,2}),? at )?([0-9]{1,2})(?::([0-9]{2}))? ?([ap])m/#), let hour = Int(parts.3) else { return time }
+        let clock = "\(hour % 12 + (parts.5 == "p" ? 12 : 0)):\(parts.4 ?? "00")", months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        guard let day = parts.2, let month = months.firstIndex(where: { $0 == parts.1 ?? "" }) else { return clock }
+        return "\(day) \(["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][month]) à \(clock)"
     }
 
     private func read(_ line: Data) {
