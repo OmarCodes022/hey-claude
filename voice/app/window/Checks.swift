@@ -4,7 +4,7 @@ import Foundation
 /// What the setup looks at. Each has an answer, and says what to do when it is missing.
 struct Checks: Equatable {
     enum State { case waiting, fine, missing }
-    struct Item: Equatable { var state = State.waiting, detail = "" }
+    struct Item: Equatable { var state = State.waiting, detail: Phrase = "" }
     var mac = Item(), claude = Item(), login = Item(), call = Item()
     var isFine: Bool { [mac, claude, login, call].allSatisfy { $0.state == .fine } }
 
@@ -17,7 +17,7 @@ struct Checks: Equatable {
             (all.login.detail, all.call.detail) = ("Checked when Claude Code is there", "Checked when you are signed in")
             return all
         }
-        all.claude = Item(state: .fine, detail: "Version \(await claudeVersion() ?? "unknown")")
+        all.claude = Item(state: .fine, detail: "Version \(await claudeVersion().map { Phrase(said: $0) } ?? "unknown")")
         all.login = login(await shell(Terminal.inPlaces("claude auth status")))
         guard all.login.state == .fine else { all.call.detail = "Checked when you are signed in"; return all }
         let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()

@@ -21,8 +21,8 @@ struct LearnView: View {
                             .overlay { if !isSaid, index == model.words.count { Circle().strokeBorder(orange, lineWidth: 2) } }
                     }
                 }
-                .accessibilityElement().accessibilityLabel(isDone || isBusy ? "All recorded" : "\(model.words.count) of \(Model.names)")
-                Text(model.app.microphone.isAway ? "Another app uses the microphone" : model.learnHint).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.75)).padding(.top, 18)
+                .accessibilityElement().accessibilityLabel(shown(isDone || isBusy ? "All recorded" : "\(model.words.count) of \(Model.names)"))
+                Text(model.app.microphone.isAway ? shown("Another app uses the microphone") : model.learnHint).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.75)).padding(.top, 18)
                 HStack(spacing: 10) {
                     if model.learning == .failed { Push(title: "Try again") { model.beginLearning() } }
                     if close == nil, model.isHardToLearn, !isDone, !isBusy { Push(title: "Hold a key instead") { model.holdKeyInstead() } }

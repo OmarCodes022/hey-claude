@@ -28,8 +28,8 @@ final class AppWindow: NSObject, NSWindowDelegate {
         show(LearnView(model: model) { [weak self] in self?.showSettings() }.padding(.top, 40).ignoresSafeArea(), "Your voice")
     }
 
-    private func show(_ view: some View, _ title: String) {
-        let new = window ?? {
+    private func show(_ view: some View, _ title: Phrase) {
+        window = window ?? {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 560), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
             window.titlebarAppearsTransparent = true
             window.appearance = NSAppearance(named: .darkAqua)
@@ -39,13 +39,18 @@ final class AppWindow: NSObject, NSWindowDelegate {
             window.center()
             return window
         }()
-        new.title = title
-        new.contentView = NSHostingView(rootView: view.frame(width: 680, height: 560).background(Look.back).environment(\.colorScheme, .dark))
-        window = new
+        guard let new = window else { return }
+        self.title = title
+        retitle()
+        new.contentView = NSHostingView(rootView: InLanguage(model: model, page: view.frame(width: 680, height: 560).background(Look.back).environment(\.colorScheme, .dark)))
         model.isOpen = true
         NSApp.activate(ignoringOtherApps: true)
         new.makeKeyAndOrderFront(nil)
     }
+
+    private var title: Phrase = ""
+    /// Also in another language.
+    func retitle() { window?.title = title.text }
 
     func close() { window?.close() }
 
@@ -54,6 +59,13 @@ final class AppWindow: NSObject, NSWindowDelegate {
         onClose?()
         onClose = nil
         DispatchQueue.main.async { [self] in if !model.isOpen { window?.contentView = NSView() } }  // or it goes on moving, unseen
+    }
+
+    /// Another language, and all of the page is drawn anew: SwiftUI skips a row whose words look the same to it.
+    private struct InLanguage<Page: View>: View {
+        @ObservedObject var model: Model
+        let page: Page
+        var body: some View { page.id(Phrase.language) }
     }
 
     /// For pictures of it, also while the Mac is locked.

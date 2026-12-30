@@ -16,8 +16,8 @@ final class Model: ObservableObject {
     @Published var level = 0.0  // of the microphone
     @Published var score = 0.0  // how much the last sound was like the name
     @Published var waitsFor: HotKeys.Key?  // a new shortcut
-    @Published var problem = ""  // with that shortcut
-    @Published var update = ""
+    @Published var problem = ""  // in the language of the app, with that shortcut
+    @Published var update: Phrase = ""
     @Published var report: String?
     @Published var checks = Checks()
     @Published var isChecking = false
@@ -97,7 +97,7 @@ final class Model: ObservableObject {
 
     // Shortcuts
 
-    func label(_ key: HotKeys.Key) -> String? { app.keys.shortcuts[key]?.label }
+    func label(_ key: HotKeys.Key) -> String? { app.keys.shortcuts[key]?.name.text }
 
     func wait(for key: HotKeys.Key) {
         if waitsFor == key { return stopWaiting() }
@@ -132,10 +132,10 @@ final class Model: ObservableObject {
     }
 
     private func take(_ text: String, for key: HotKeys.Key, withCommand: Bool = false) {
-        if text == "off", key == .talk, settings.isPushToTalk { return problem = "Push to talk needs this one" }
+        if text == "off", key == .talk, settings.isPushToTalk { return problem = shown("Push to talk needs this one") }
         if text != "off" {
-            guard let new = Shortcut(text) else { return problem = withCommand ? "Every app needs that one. Add Control or Option to it" : "Add Control or Option to it" }
-            if let other = app.keys.shortcuts.first(where: { $0.key != key && $0.value == new })?.key { return problem = "That is already the one for \(other.name)" }
+            guard let new = Shortcut(text) else { return problem = shown(withCommand ? "Every app needs that one. Add Control or Option to it" : "Add Control or Option to it") }
+            if let other = app.keys.shortcuts.first(where: { $0.key != key && $0.value == new })?.key { return problem = shown("That is already the one for \(other.words)") }
         }
         var all = settings.shortcuts
         all[key.name] = text
@@ -161,7 +161,7 @@ final class Model: ObservableObject {
         let panel = NSOpenPanel()
         (panel.canChooseFiles, panel.canChooseDirectories, panel.canCreateDirectories) = (false, true, true)
         panel.directoryURL = URL(fileURLWithPath: settings.folder)
-        panel.prompt = "Work here"
+        panel.prompt = shown("Work here")
         if panel.runModal() == .OK, let url = panel.url { set("folder", url.path, restart: true) }
     }
 
@@ -214,7 +214,7 @@ final class Model: ObservableObject {
 
     var isUpdating: Bool { switch app.update { case .loading, .ready: true; default: false } }
     var hasNewer: Bool { if case .newer = Updates.shared.known { !isUpdating && !update.isEmpty } else { false } }
-    var updateText: String {
+    var updateText: Phrase {
         switch app.update {
         case .no: update
         case .loading(let done): done > 0 ? "Downloading, \(Int(done * 100))%" : "Looking"
@@ -237,19 +237,19 @@ final class Model: ObservableObject {
     }
 
     func makeReport() {
-        report = "Collecting"
-        Task { report = Report.make(settings, claude: await Checks.claudeVersion() ?? "not found") }
+        report = shown("Collecting")
+        Task { report = Report.make(settings, claude: await Checks.claudeVersion() ?? shown("not found")) }
     }
 
     func reportBug() {
-        Task { NSWorkspace.shared.open(Report.issue(claude: await Checks.claudeVersion() ?? "not found")) }
+        Task { NSWorkspace.shared.open(Report.issue(claude: await Checks.claudeVersion() ?? shown("not found"))) }
     }
 
     func removeEverything() {
         let alert = NSAlert()
-        (alert.messageText, alert.informativeText) = ("Remove Hey Claude?", "The app, its settings, its log and the sound of your voice go to the Trash. What Claude made for you stays.")
-        alert.addButton(withTitle: "Remove")
-        alert.addButton(withTitle: "Cancel")
+        (alert.messageText, alert.informativeText) = (shown("Remove Hey Claude?"), shown("The app, its settings, its log and the sound of your voice go to the Trash. What Claude made for you stays."))
+        alert.addButton(withTitle: shown("Remove"))
+        alert.addButton(withTitle: shown("Cancel"))
         if alert.runModal() == .alertFirstButtonReturn { Removal.run() }
     }
 }

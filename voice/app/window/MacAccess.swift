@@ -9,8 +9,8 @@ enum MacAccess: String, CaseIterable {
     /// Since 27.3, macOS has one switch for the files, all apps, the screen and the keyboard, where Accessibility was before.
     static var hasOneSwitch: Bool { ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)) }
 
-    var title: String { switch self { case .files: "All your files"; case .click: Self.hasOneSwitch ? "Your Mac and all apps" : "Click and type"; case .screen: "See the screen" } }
-    /// The name of the page in System Settings, because the way there is what people look for.
+    var title: Phrase { switch self { case .files: "All your files"; case .click: Self.hasOneSwitch ? "Your Mac and all apps" : "Click and type"; case .screen: "See the screen" } }
+    /// The name of the page in System Settings, because the way there is what people look for. In the English of macOS, see MacNames.
     var page: String {
         switch self {
         case .files: "Full Disk Access"
@@ -18,10 +18,10 @@ enum MacAccess: String, CaseIterable {
         case .screen: "Screen & System Audio Recording"
         }
     }
-    var detail: String { page }
+    var detail: Phrase { "\(mac: page)" }
     /// The same for each of them, so it is said once.
-    static var how: String { "In each list, turn on Hey Claude. \(confirm)" }
-    static var confirm: String { hasOneSwitch ? "When macOS asks, choose \u{201C}Bypass System Protections\u{201D}, not \u{201C}Choose Apps\u{201D}, and confirm. " : "" }
+    static var how: Phrase { "In each list, turn on Hey Claude. \(confirm)" }
+    static var confirm: Phrase { hasOneSwitch ? "When macOS asks, choose \u{201C}\(mac: "Bypass System Protections")\u{201D}, not \u{201C}\(mac: "Choose Apps")\u{201D}, and confirm. " : "" }
 
     var permit: Permit { switch self { case .click: .apps; case .files: .files; case .screen: .screen } }
 

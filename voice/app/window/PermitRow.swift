@@ -21,7 +21,7 @@ struct SmallRow: View {
     var body: some View {
         let all = state.now.permits, isOpen = Permit.small.contains { all[$0] == .notAsked }, refused = Permit.small.filter { all[$0] == .off }
         CheckRow(title: "Contacts, calendar, photos and more",
-                 detail: isOpen ? "Optional. Short questions of macOS, now instead of in the middle of the work" : refused.isEmpty ? "All allowed" : "Optional. Not allowed: \(refused.map(\.rawValue).joined(separator: ", ")). Turn it on there if you want it",
+                 detail: isOpen ? "Optional. Short questions of macOS, now instead of in the middle of the work" : refused.isEmpty ? "All allowed" : "Optional. Not allowed: \(refused.map { Phrase(key: $0.rawValue) }.joined(by: ", ")). Turn it on there if you want it",
                  state: isOpen || !refused.isEmpty ? .waiting : .fine, button: isOpen ? "Ask me" : refused.isEmpty ? "" : "Open") {
             Task { if isOpen { await Permit.askTheSmall() } else { await refused[0].ask() } }
         }

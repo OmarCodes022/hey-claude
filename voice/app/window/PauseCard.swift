@@ -26,7 +26,7 @@ struct PauseCard: View {
                         Line()
                         Row(title: "Until \(Pause.text(chosen))", detail: "That is in \(Pause.left(chosen))") {
                             HStack(spacing: 10) {
-                                DatePicker("Until", selection: $time, displayedComponents: .hourAndMinute).datePickerStyle(.stepperField).labelsHidden().controlSize(.large)
+                                DatePicker(shown("Until"), selection: $time, displayedComponents: .hourAndMinute).datePickerStyle(.stepperField).labelsHidden().controlSize(.large).environment(\.locale, Phrase.locale)
                                 Push(title: "Pause", kind: .main) { pause(until: chosen) }
                             }
                         }
