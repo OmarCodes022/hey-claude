@@ -105,7 +105,7 @@ extension Controller {
 
     /// In push to talk the microphone is only on for what needs it: a call, your yes or no, and the settings.
     func checkNeeds() {
-        microphone.isNeeded = !flow.isPush || flow.isOpen || session.state.talk != .off || askedAt != nil || listener.isAsking || appWindow.model.isOpen
+        microphone.isNeeded = !flow.isPush || !microphone.isShared && (flow.isOpen || session.state.talk != .off || askedAt != nil || listener.isAsking || appWindow.model.isOpen)
     }
 
     /// macOS slows down an app that seems to do nothing. Then it would miss a double tap, and be late for the key.
