@@ -38,7 +38,7 @@ It is your own Claude Code, now with ears and a voice.
 | "Fix the failing test in my website" | code and commands |
 
 - **It hears its name over the music your Mac plays,** and while it talks. It listens only for that name then, not for a cough or a friend.
-- **It works while you do something else.** Say "dismiss" to make it quiet, and "stop" to end everything.
+- **It works while you do something else,** and on several things at once. Say "dismiss" to make it quiet, and "stop everything" to end it all.
 - **You can go on talking.** After an answer it listens for 4 more seconds, without its name.
 
 ## It learns your voice
