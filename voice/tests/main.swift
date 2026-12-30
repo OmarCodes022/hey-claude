@@ -589,7 +589,7 @@ for (text, seconds, name) in [("5m pasta", 300, "pasta"), ("5 minutes pasta", 30
 for text in ["", "pasta", "at six", "0m", "25:00", "18:60", "2026-12-30 09:00 gone", "2027-02-30 09:00 no such day", "2027-13-01 09:00", "5 eggs", "10 sandwiches", "99999h", "-5m", "600000m", "1h30", "1h30 pasta", "5m30", "1 hour and 30 minutes", "1 hour 30", "18h30 appeler maman", "18h appeler maman", "18h", "7h", "7h pilules", "7 h", "\u{E0} 7h", "dans 7h", "13h", "6:00 pm call mum", "7:00 am", "7:00 a.m.", "18:00 tomorrow", "15:00 on friday", "20:00 call mum tomorrow", "5m every day", "5m tous les jours", "2027-01-31 09:00 every day", "18:00 demain"] { check("no timer: \(text)", alarm(text) == nil) }
 check("what you hear", alarm("5m pasta")!.words(at: clock + 300) == "It is time: pasta." && alarm("5m")!.words(at: clock + 301) == "Your timer for 5 minutes is over." && alarm("1h30m")!.title == "timer for 1 hour, 30 minutes")
 check("late, he says so", alarm("5m pasta")!.words(at: clock + 7_200).contains("I can only tell you now") && !alarm("5m pasta")!.words(at: clock + 360).contains("only tell you now"))
-check("and the next day too", alarm("5m pasta")!.words(at: clock + 86_400).contains("yesterday") && Alarm.text(clock + 86_400, now: clock).hasSuffix("tomorrow") && Alarm.text(clock + 3 * 86_400, now: clock).contains("January"))
+check("and the next day too", alarm("5m pasta")!.words(at: clock + 86_400).contains("yesterday") && Alarm.text(clock + 86_400, now: clock).english.hasSuffix("tomorrow") && Alarm.text(clock + 3 * 86_400, now: clock).contains("January"))
 for said in ["Can you set a timer in the background for like in 5 minutes?", "Remind me at six to call mum.", "Wake me up at 7", "Tell me in half an hour", "Mets un minuteur de cinq minutes", "Rappelle-moi d'appeler maman", "R\u{E9}veille-moi \u{E0} sept heures", "Dis-moi dans dix minutes"] { check("may be a timer: \(said)", TimerWish.isMeant(said)) }
 for said in ["Stop the music.", "What time is it?", "Dismiss.", "Play Alarma by Rosal\u{ED}a", "Open Slack", "How long is the film?"] { check("no timer: \(said)", !TimerWish.isMeant(said)) }
 func same(_ a: String, _ b: String, after: Double = 20) -> Bool { Alarm(b, now: clock + after)!.isSame(as: alarm(a)!) }
@@ -899,6 +899,7 @@ check("elsewhere it stays", !Moving.isOnlyVisiting("/Applications/Hey Claude.app
 check("what is only to be said is no work", Relay.isToSay(Relay.say("x")) && Relay.isToSay(Relay.result("x")) && Relay.isToSay(Relay.question("x")) && !Relay.isToSay("\(Relay.mark), which I did not type: my Mac is unlocked now."))
 
 MainActor.assumeIsolated { signs() }
+MainActor.assumeIsolated { texts() }
 
 print(failures == 0 ? "All good" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)
