@@ -1,0 +1,72 @@
+/// What has to be allowed, in the setup and from the settings. The names of macOS itself are not here, see MacNames.
+extension French {
+    static let permissions: KeyValuePairs = [
+        "Let Claude work on your Mac": "Laissez Claude travailler sur votre Mac",
+        "Turn on Hey Claude in these three lists, only once. This is how Claude sees, clicks and types in your apps, and gets to your files.": "Activez Hey Claude dans ces trois listes, une seule fois. C'est ainsi que Claude voit, clique et écrit dans vos apps, et accède à vos fichiers.",
+        "Open the next one": "Ouvrir la suivante",
+        "Give access": "Donner l'accès",
+        "All set. Nothing stops Claude now.": "Tout est prêt. Plus rien ne bloque Claude.",
+        "Claude changes files, runs commands and sends things without asking first. Have a backup. You can change this in the settings.": "Claude modifie des fichiers, lance des commandes et envoie des choses sans demander d'abord. Faites une sauvegarde. Cela se change dans les réglages.",
+        "{}Not in the list? Press + there, and choose Hey Claude in Applications. If a company manages this Mac and does not allow it, Hey Claude cannot work here.": "{}Absent de la liste ? Cliquez sur +, puis Hey Claude dans Applications. Si une entreprise gère ce Mac et ne l'autorise pas, Hey Claude ne peut pas fonctionner ici.",
+        "When macOS asks, choose \u{201C}{}\u{201D}, not \u{201C}{}\u{201D}, and confirm. ": "Choisissez « {} », et non « {} », puis confirmez. ",
+        "No interruptions": "Sans interruption",
+        "Claude just works, without stopping to ask you for permission.": "Claude avance, sans s'arrêter pour vous demander la permission.",
+        "Your data stays yours": "Vos données, à vous",
+        "Nothing is hosted, and nothing about you comes to us. Requests go to Claude, through your own Claude Code.": "Rien n'est hébergé, rien ne vient chez nous. Vos demandes vont à Claude, par votre Claude Code.",
+        "Open source": "Open source",
+        "Read all of the code yourself.": "Lisez tout le code vous-même.",
+        "See it on GitHub": "Le voir sur GitHub",
+
+        // The three lists
+        "All your files": "Tous vos fichiers",
+        "Your Mac and all apps": "Votre Mac et toutes les apps",
+        "Click and type": "Cliquer et écrire",
+        "See the screen": "Voir l'écran",
+        "In each list, turn on Hey Claude. {}": "Dans chaque liste, activez Hey Claude. {}",
+        "Mac permissions": "Autorisations du Mac",
+        "This counts for everything Claude does here. {}": "Cela vaut pour tout ce que Claude fait ici. {}",
+        "Done": "OK",
+
+        // The others
+        "A few things to allow": "Quelques autorisations",
+        "It needs these to hear you and to work.": "Il en a besoin pour vous entendre et pour travailler.",
+        "Microphone": "Micro",
+        "To hear its name, and you": "Pour entendre son nom, et vous",
+        "Sound of other apps": "Son des autres apps",
+        "So that a video cannot call it, and it does not hear itself": "Pour qu'une vidéo ne puisse pas l'appeler, et qu'il ne s'entende pas lui-même",
+        "It was refused. Turn on Hey Claude there{}": "C'est refusé pour l'instant. Activez-y Hey Claude{}",
+        ", at the end of the page": ", en bas de la page",
+        "Allow": "Autoriser",
+        "Contacts, calendar, photos and more": "Contacts, calendrier, photos et autres",
+        "Optional. Short questions of macOS, now instead of in the middle of the work": "Facultatif. De courtes questions de macOS, maintenant plutôt qu'en plein travail",
+        "All allowed": "Tout est autorisé",
+        "Optional. Not allowed: {}. Turn it on there if you want it": "Facultatif. Refusé : {}. Vous pouvez l'activer là-bas",
+        "contacts": "contacts", "calendar": "calendrier", "reminders": "rappels", "photos": "photos", "camera": "caméra", "location": "localisation", "bluetooth": "Bluetooth",
+        "Ask me": "Me demander",
+        "Your browser": "Votre navigateur",
+        "Claude can use websites where you are signed in": "Claude peut utiliser les sites où votre compte est connecté",
+        "It turns green once the extension is there. If a company manages this Mac, it may have to allow that first": "Ce sera vert dès que l'extension est là. Si une entreprise gère ce Mac, elle doit peut-être d'abord l'autoriser",
+        "Add Anthropic\u{2019}s Claude extension, so that Claude can use websites where you are signed in": "Ajoutez l'extension Claude d'Anthropic, pour que Claude puisse utiliser les sites où votre compte est connecté",
+        "It needs the Claude extension": "Il lui faut l'extension Claude",
+        "Apps on another desktop": "Apps sur un autre bureau",
+        "Claude gets there, also from an app in full screen. A setting of macOS": "Claude y accède, même depuis une app en plein écran. C'est un réglage de macOS",
+
+        // The folder
+        "The folder {}": "Le dossier {}",
+        "Claude works there": "Claude y travaille",
+        "You chose no. Press Trust to be asked again": "Vous avez refusé. Cliquez sur Approuver pour qu'il redemande",
+        "Claude Code keeps stopping there": "Claude Code s'y arrête sans cesse",
+        "Claude asks about it in its window. Press the down arrow and then Return for yes": "Claude le demande dans sa fenêtre. Pour oui, flèche vers le bas, puis Retour",
+        "Claude asks something in its window first. Answer it there with the arrow keys and Return": "Claude a d'abord une question dans sa fenêtre. Répondez-y avec les flèches et Retour",
+        "Claude does not get ready. Its window shows why": "Claude n'arrive pas à démarrer. Sa fenêtre dit pourquoi",
+        "Trust": "Approuver",
+        "Try again": "Réessayer",
+
+        // After an update
+        "Version {} is here": "La version {} est là",
+        "It works best with {}. Everything else is as you left it.{}": "Il lui manque encore {}. Tout le reste est comme avant.{}",
+        "one more thing": "une chose",
+        "a few more things": "quelques petites choses",
+        "Say \u{201C}Claude\u{201D} ten times, so that it knows you": "Dites « Claude » dix fois, pour qu'il vous reconnaisse",
+    ]
+}
