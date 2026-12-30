@@ -19,7 +19,7 @@ extension Controller {
     }
 
     func checkPermission(_ state: Session.State) {
-        guard let since = askedAt, !microphone.isPaused else { return }
+        guard let since = askedAt, !microphone.isAway else { return }
         if state.isWorking { turnEndedAt = now }
         if state.talk == .speaking {
             if needsOwnVoice, !listener.isSpeaking { askedAt = now }  // the question comes when he has finished
@@ -156,7 +156,7 @@ extension Controller {
         clickGoneAt = nil
         if clickSince == nil { clickSince = .now; flow.speakUp() }  // he tells you of it
         if state.talk == .speaking || !settings.isSetUp { clickTold = true }  // in the setup you are looking at it
-        if !clickTold, !canTell, !microphone.isPaused, -clickSince!.timeIntervalSinceNow > Self.patience {
+        if !clickTold, !canTell, !microphone.isAway, -clickSince!.timeIntervalSinceNow > Self.patience {
             clickTold = true
             macSays("There is a question on the screen that only you can answer.")
         }
