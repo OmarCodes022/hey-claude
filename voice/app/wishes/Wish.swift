@@ -24,7 +24,8 @@ enum Wish: Equatable {
     var isToHear: Bool { switch self { case .pause, .mute, .open: false; default: true } }
 
     /// For the pop-up, and for Claude.
-    var done: String {
+    var done: String { shown(words) }
+    var words: Phrase {
         switch self {
         case .pause: "Paused"
         case .play: "Playing"
