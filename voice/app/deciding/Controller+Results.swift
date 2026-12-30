@@ -42,7 +42,9 @@ extension Controller {
 
     /// The call tells you the result. But a call that started after the work did stays quiet about it, and there may be none.
     func checkUntold(_ state: Session.State) {
-        guard held == nil, !untold.isEmpty, !microphone.isAway, state.talk != .speaking else { return }
+        // His last words can get here a moment after the work has ended. In a call he says them himself, but there is none now.
+        if microphone.isShared, state.talk == .off, !wasBusy, !report.isEmpty, now - reportedAt > 0.3, now - stoppedAt > 5, laterSince == nil, held == nil { workEnded() }
+        guard held == nil, !untold.isEmpty, !microphone.isPaused, state.talk != .speaking else { return }
         if Job.isTold(reportedAt, startedTalking, talkedAt) {
             // Told while it was still silent for something else, or in the same breath in which you dismissed him: at least show it.
             if cameFirst { relay(untold, note: Relay.result(untold)) } else if wasSilent && startedTalking > dismissedAt || startedTalking < min(reportedAt, dismissedAt) {
@@ -51,6 +53,12 @@ extension Controller {
                 log("its result was not heard")
             }
             if endedJobAt < reportedAt, laterSince == nil { comesBack() }  // told within another answer
+            return untold = ""
+        }
+        if microphone.isShared {
+            guard state.talk == .off else { return }
+            relay(untold, note: Relay.result(untold))  // see showResult
+            job.drop()
             return untold = ""
         }
         let isQuiet = state.talk == .listening && !microphone.isTalking && (hasCalledBack || now - reportedAt > (isLate ? 3 : 15) && -callSpokeAt.timeIntervalSinceNow > 6)
@@ -79,10 +87,38 @@ extension Controller {
         laterRelays.append(new)
     }
 
+    /// Another app has the microphone, so nobody talks and nobody listens: what is done only shows, one after the other. He tells it afterwards, unless you have put it away.
+    private func showResult() {
+        guard note == nil, askedAt == nil else { return }
+        let words: String
+        if relayed!.isResult, !relayed!.isShown { (words, relayed!.isShown) = (relayed!.words, true) }
+        else if let next = laterRelays.firstIndex(where: { $0.isResult && !$0.isShown }) { (words, laterRelays[next].isShown) = (laterRelays[next].words, true) }
+        else { return }
+        log("shows it, and tells it later")
+        Chime.play()
+        comesBack()
+        let end = now + 20
+        tell(words, more: .show, until: { [weak self] in self.map { $0.now > end && Controller.unused() < 5 } ?? true })  // like a timer
+    }
+
+    /// You have read it there, so nobody has to tell it. What else waits still comes.
+    func putAway() -> Bool {
+        guard microphone.isAway, popup.state == .note, let read = note else { return false }
+        if relayed?.isShown == true, relayed?.words == read { dropRelay() }
+        else if let at = laterRelays.firstIndex(where: { $0.isShown && $0.words == read }) { laterRelays.remove(at: at) }
+        else { return false }
+        note = nil
+        if !job.isOpen { popup.dismiss() }
+        return true
+    }
+
     func checkRelay(_ state: Session.State) {
         if relayed == nil, !laterRelays.isEmpty { relayed = laterRelays.removeFirst(); relayed!.wait(at: now) }
         guard let relay = relayed else { return }
-        guard !microphone.isAway else { return relayed!.wait(at: now) }
+        guard !microphone.isAway else {
+            if microphone.isShared { showResult() }
+            return relayed!.wait(at: now)
+        }
         if relay.isTold(startedTalking, talkedAt) {
             if cameFirst, startedTalking > calledAt { return relayed = Relay(relay.words, note: relay.note, at: now) }
             if relay.isResult { comesBack() }

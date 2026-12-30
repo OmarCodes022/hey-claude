@@ -90,6 +90,7 @@ extension Controller {
     /// Leave me alone: ends the talking, the listening or the message, until you call again. Work goes on, and its result is still said.
     func dismiss() {
         if note == Self.shared, popup.state == .note { return leaveShared() }
+        if putAway() { return }
         endRing()
         if popup.state == .note, job.isOpen, session.state.talk != .speaking { return note = nil }  // only the note, the work is still there
         if let offer, note == offer.text { answerOffer(.later) }
