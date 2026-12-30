@@ -63,8 +63,7 @@ final class Terminal {
         // You hear and see this app already. So what somebody added to Claude Code to tell them that it is done can stay quiet here:
         // the first is for your own hooks to look at, the second is what a common one listens to.
         (all["CLAUDE_VOICE"], all["CLAUDE_NOTIFIER_DISABLE"]) = ("1", "1")
-        // All work stays in the turn you asked for it. What ends later in the background, his voice tells as if somebody else had sent it.
-        (all["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"], all["BASH_DEFAULT_TIMEOUT_MS"]) = ("1", "600000")
+        all["BASH_DEFAULT_TIMEOUT_MS"] = "600000"
         all["LANG"] = all["LANG"] ?? "en_US.UTF-8"
         return all.map { "\($0.key)=\($0.value)" }
     }

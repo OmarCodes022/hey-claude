@@ -2,13 +2,16 @@ import Foundation
 
 /// The one Claude that does everything, in a hidden terminal, and the voice call in it.
 final class Session {
+    enum Step { case none, begins, command, tool }  // begins: a command whose key is not there yet
     struct State: Equatable {
         var talk = Flow.Talk.off
         var isMuted = false
         var isHidden = false  // the call goes on, but its line cannot be seen
         var isBusy = false
-        var hasAgents = false  // working in the background
-        var isWorking: Bool { isBusy || hasAgents }
+        var hasAgents = false  // helpers at work behind
+        var isWorking: Bool { isBusy }  // on what is in front. What runs behind ends alone, see Behind
+        var step = Step.none  // what runs, and could go on behind
+        var holdsUp = false  // and a typed request waits for it. One from the call has no such mark, see letIn
         var needsClick = false  // a question on its screen that only you can answer
         var isReady = false
         var refusal: String?  // why there is no voice call, in the words of Claude Code
@@ -26,13 +29,17 @@ final class Session {
     private(set) var limit: String?  // of your plan, while it is reached
     private var wasCutByLimit = false
     private var answersNote = false
-    private var limitAt = Date.distantPast, planListAt = 0.0
+    private var limitAt = Date.distantPast, planListAt = 0.0, letInAt = 0.0, waitsSpoken = false, early = Early()
     /// Then a call would only be cut off in the middle of a sentence. After ten minutes it is worth a try: you may have got more.
     var limitNow: String? { -limitAt.timeIntervalSinceNow < 600 ? limit : nil }
     var onLimit: (String) -> Bool = { _ in false }  // whether you were waiting for something then
     var onLater: () -> Void = {}
+    var onBegan: (_ id: String, _ title: String?) -> Void = { _, _ in }, onEnded: (_ id: String, _ end: Behind.End) -> Void = { _, _ in }
+    var onJoined: () -> Void = {}  // and now he is at both
+    var onWaits: (String) -> Void = { _ in }  // a request came while he may be at another one
     var onOwnTurn: () -> Void = {}  // it works, but not for you
     var onDoing: (String) -> Void = { _ in }
+    var onStep: (String) -> Void = { _ in }  // how he calls it himself, when his tool has room for that
     var doneItself: String?  // a simple wish that the app has done, on its way to Claude
     var onEcho: () -> Void = {}  // it got something that was meant for the app
     var onReport: (String) -> Void = { _ in }  // what the session wrote
@@ -51,25 +58,27 @@ final class Session {
         }
         terminal.onChange = { [weak self] in self?.look() }
         terminal.onEnd = { [weak self] in self?.ended() }
-        transcript.onTalk = { [weak self] in self?.talks += 1; self?.onSaid($0, $1) }
-        transcript.onStep = { [weak self] in self?.onDoing(Doing.words($0, $1)) }
-        transcript.onJob = { [weak self] text in
-            guard let self else { return }
-            if text.contains(Relay.mark) { return answersNote = Relay.isToSay(text) }
-            answersNote = false
-            guard told != .asked else { return }
-            if Command(text) != nil || text == doneItself { doneItself = nil; return onEcho() }  // the call hands it on as well, but the app has already done it
-            if text.hasPrefix("Your claude.ai usage"), !wasCutByLimit { return onOwnTurn() }  // it goes on by itself, but nobody waits for anything
-            (hasJob, wasCutByLimit) = (true, false)
-            onJob(text)
+        transcript.onTalk = { [weak self] in self?.talks += 1; if $0 || self?.early.take($1) != true { self?.onSaid($0, $1) } }
+        transcript.onStep = { [weak self] in
+            self?.onDoing(Doing.words($0, $1))
+            if let name = $1["description"] as? String { self?.onStep(name) }
         }
+        transcript.onAside = { [weak self] in
+            switch $0 {
+            case .began(let id, let title): self?.onBegan(id, title)
+            case .ended(let id, let end): self?.onEnded(id, end)
+            case .waits(let text): self?.waitsSpoken = Command(text) == nil; self?.onWaits(text)
+            case .asked(let text): self?.waitsSpoken = false; self?.onJoined(); self?.took(text)
+            }
+        }
+        transcript.onJob = { [weak self] in self?.waitsSpoken = false; self?.took($0) }
         transcript.onLater = { [weak self] in self?.onLater() }
         transcript.onLimit = { [weak self] in
             guard let self else { return }
             (limit, limitAt, wasCutByLimit) = ($0, .now, onLimit($0))
         }
         transcript.onSize = { [weak self] in self?.tidy.size = $0 }
-        transcript.onTurn = { [weak self] in self?.onTurn() }
+        transcript.onTurn = { [weak self] in self?.waitsSpoken = false; self?.onTurn() }
         transcript.onText = { [weak self] text in
             guard let self else { return }
             limit = nil
@@ -89,7 +98,7 @@ final class Session {
         settings.session = id
         Notifiers.set(quiet: settings.quietsOthers)  // each time, because a new one may be there
         startedAt = Date()
-        (state, told, typing, tidy) = (State(), .no, [], Tidy())
+        (state, told, typing, tidy, waitsSpoken, early) = (State(), .no, [], Tidy(), false, Early())
         transcript.follow(id)
         let words = [settings.isShownByScript && !settings.showsSession ? "claude" : settings.claude, known == nil ? "--session-id" : "--resume", id, "--name", Briefing.name,
                      "--model", settings.model, "--effort", settings.effort, "--permission-mode", settings.permissions,
@@ -108,6 +117,17 @@ final class Session {
         if couldRun { onProblem("Claude cannot work in \(settings.folder). Is it on a drive that is not there?") }  // once
         couldRun = false
         start(in: 10)
+    }
+
+    /// A request, or a note of the app, has reached him.
+    private func took(_ text: String) {
+        if text.contains(Relay.mark) { return answersNote = Relay.isToSay(text) }
+        answersNote = false
+        guard told != .asked else { return }
+        if Command(text) != nil || text == doneItself { doneItself = nil; return onEcho() }  // the call hands it on as well, but the app has already done it
+        if text.hasPrefix("Your claude.ai usage"), !wasCutByLimit { return onOwnTurn() }  // it goes on by itself, but nobody waits for anything
+        (hasJob, wasCutByLimit) = (true, false)
+        onJob(text)
     }
 
     func stop() {
@@ -171,10 +191,10 @@ final class Session {
         if state.isHidden { state.isMuted = muted }  // nothing will show it
     }
 
-    /// Ends what the session is working on. Escape does not end background agents: that takes another key, twice.
-    func stopWork() {
+    /// Ends what he does in front. all: the helpers behind too, which takes another key, twice. Calls and commands behind know no key: he ends those himself.
+    func stopWork(all: Bool = false) {
         if state.isBusy { terminal.send("\u{1B}") }
-        guard state.hasAgents else { return }
+        guard all, state.hasAgents else { return }
         for wait in [0.3, 0.7] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [terminal] in terminal.send("\u{18}\u{0B}") } }
     }
 
@@ -275,6 +295,8 @@ final class Session {
             looksAgain = true  // one at a time, however often the screen is drawn
             DispatchQueue.main.asyncAfter(deadline: .now() + Steady.moment / 2) { [weak self] in self?.looksAgain = false; self?.look() }
         }
+        for text in early.look(lines, state, at: uptime) { onSaid(false, text) }
+        letIn()
         if state.needsClick, limit != nil, Self.isAboutPlan(lines) { closePlanList() }
         if state.talk == .listening { askedAt = 0 }
         if state.talk != .off, uptime < unwantedUntil, uptime - hungUpAt > 0.7 { hangUp() }
@@ -284,6 +306,18 @@ final class Session {
         if tidy.isRunning { state.isBusy = false }
         if told == .asked || told == .yes && !hasJob && -toldAt.timeIntervalSinceNow < 5 { state.isBusy = false }  // that is not work of yours
         brief()
+    }
+
+    /// The step that runs goes on behind, unharmed, and he takes the request that waits. "Send now" only moves it for something typed. For words from
+    /// the call there is another key, but only for commands. For a tool the app types a line of its own, and then the first key works.
+    private func letIn() {
+        guard !state.needsClick, uptime - letInAt > 2, state.holdsUp || waitsSpoken && state.step != .none else { return }
+        letInAt = uptime
+        if state.holdsUp { return terminal.send("\u{18}\u{13}") }
+        if state.step == .command { return terminal.send("\u{02}") }
+        guard state.step == .tool else { return letInAt = 0 }
+        waitsSpoken = false  // one line is enough
+        note(Relay.makesRoom)
     }
 
     /// With an empty plan, Claude Code shows a list of what you can do, like buying more. Nobody asked for it, and it blocks the
@@ -298,7 +332,7 @@ final class Session {
         terminal.send("\u{1B}")
     }
 
-    private static let agent = #"^ +[^ ] .+ \d+s · ↓ .+ tokens"#, ended = #" (stopped|done|failed|completed|killed) · "#
+    private static let agent = #"^ +[^ ] .+ \d+s · [↑↓] .+ tokens"#, ended = #" (stopped|done|failed|completed|killed) · "#
 
     /// What Claude writes can have the same words. So only the end of the screen counts, and only in the form that Claude Code has.
     private static let list = #"(^|· |\()(esc to cancel|enter to (confirm|select|continue))($|[ ,)])"#, busy = #"(· |\()esc to interrupt"#, bottom = 24
@@ -308,8 +342,11 @@ final class Session {
     private static let noLogin = begin + #"(Your login has expired|Voice calls need a (login|Claude\.ai account)|Voice mode needs a claude)"#
     private static let noCall = begin + #"(Voice calls couldn.t|Voice mode (is|are|needs?)|Couldn.t (start the call|add voice calls|renew your login|save your renewed login|open the microphone)|The voice service is busy|This network blocks|Update Claude Code to make voice calls|No (microphone|speaker) found|Claude Code can.t use (the|a) microphone)"#
 
+    /// While he only writes there is no step to move, and the key would cut him off.
+    private static let step = #"^[^ ] (Calling|Running) .*…|^ +⎿ +Running…"#, command = #"^ +\(ctrl\+b to run in background\)"#, queued = #"^ +⎿ +Queued · ctrl\+x ctrl\+s to send now"#
+
     static func read(_ all: [String]) -> State {
-        var state = State()
+        var state = State(), waits = false
         let last = all.lastIndex { $0.contains { $0 != " " } } ?? 0
         for (at, line) in all.enumerated() {
             guard at > last - bottom else { continue }
@@ -320,6 +357,9 @@ final class Session {
                     : line.contains("· thinking") ? .thinking : .listening
             }
             if plain.range(of: busy, options: .regularExpression) != nil { state.isBusy = true }
+            if line.range(of: step, options: .regularExpression) != nil, state.step == .none { state.step = line.contains("\u{23BF}") ? .begins : .tool }
+            if line.range(of: command, options: .regularExpression) != nil { state.step = .command }
+            if line.range(of: queued, options: .regularExpression) != nil { waits = true }
             if line.range(of: agent, options: .regularExpression) != nil, line.range(of: ended, options: .regularExpression) == nil { state.hasAgents = true }
             if plain.range(of: list, options: .regularExpression) != nil, !plain.hasSuffix(".") { state.needsClick = true }
             if line.hasPrefix("❯") { state.isReady = true }
@@ -331,6 +371,8 @@ final class Session {
         // The first time Claude Code runs, it shows some pages before its prompt. The last of them only wants Return, and that is its last line.
         if !state.isReady, all.last(where: { $0.contains { $0 != " " } })?.trimmingCharacters(in: CharacterSet(charactersIn: " .\u{2026}")).lowercased() == "press enter to continue" { state.needsClick = true }
         if state.needsClick { state.isReady = false }  // a list to choose from has the same mark
+        if !state.isBusy { state.step = .none }
+        state.holdsUp = state.step != .none && waits
         return state
     }
 

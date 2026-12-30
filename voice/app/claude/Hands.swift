@@ -25,8 +25,10 @@ enum Hands {
     /// What Claude Code has to be told, to offer it from the start. This app is closed to it: Claude changes its settings with a command, and
     /// must not press the buttons with which you answer.
     /// sees: you gave the right to see the screen. macOS asked its second question about it in the setup, so none comes later for a game.
+    /// There while you say something. Mitten sends, buys and deletes nothing then.
+    static var talking: URL { Settings.folder.appendingPathComponent("talking") }
     static func arguments(asksNever: Bool, sees: Bool = CGPreflightScreenCaptureAccess()) -> [String] {
-        guard asksNever, isThere, let servers = try? JSONSerialization.data(withJSONObject: ["mcpServers": ["hands": ["command": program.path, "args": (sees ? ["--pictures"] : []) + ["--learn", Ways.recipes.path, "--closed", "local.claude-voice"], "alwaysLoad": true] as [String: Any]]]) else { return [] }
+        guard asksNever, isThere, let servers = try? JSONSerialization.data(withJSONObject: ["mcpServers": ["hands": ["command": program.path, "args": (sees ? ["--pictures"] : []) + ["--learn", Ways.recipes.path, "--hold-while", talking.path, "--closed", "local.claude-voice"], "alwaysLoad": true] as [String: Any]]]) else { return [] }
         return ["--mcp-config", String(decoding: servers, as: UTF8.self)]
     }
 }
