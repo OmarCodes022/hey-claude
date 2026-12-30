@@ -15,6 +15,7 @@ final class Transcript {
     var onLimit: (String) -> Void = { _ in }  // your plan has nothing left for now, in the words of Claude Code
     var onSize: (Int) -> Void = { _ in }  // of the whole conversation, in tokens
     var onJob: (String) -> Void = { _ in }  // the voice handed something over to the session
+    var onAside: (Aside) -> Void = { _ in }  // work moved behind or ended there, or a request got in while he was busy
     var onStep: (_ tool: String, _ input: [String: Any]) -> Void = { _, _ in }
 
     /// Only what is new from now on.
@@ -59,6 +60,7 @@ final class Transcript {
     private func read(_ line: Data) {
         guard let entry = try? JSONSerialization.jsonObject(with: line) as? [String: Any], entry["isSidechain"] as? Bool != true
         else { return }
+        if let aside = Aside.read(entry) { onAside(aside) }
         if entry["subtype"] as? String == "voice_call_talk", let content = entry["content"] as? String {
             var said: [(byClaude: Bool, text: String)] = []
             for part in content.split(separator: "\n") {
