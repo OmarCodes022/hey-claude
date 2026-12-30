@@ -5,7 +5,7 @@ extension Controller {
     func called() {
         guard hasBegun else { return appWindow.showSetup(at: appWindow.model.step) }
         if let pausedUntil { return tell("Paused until \(Pause.text(pausedUntil))", until: { [weak self] in self?.pausedUntil == nil }) }
-        guard !microphone.isPaused else { return tell("Another app is using the microphone", until: { [weak self] in self?.microphone.isPaused != true }) }
+        guard !microphone.isShared else { return tellShared() }
         if let deafness, !flow.isPush { return tell(deafness) }  // the call has the microphone too, and may well hear you
         note = nil
         if askedAt != nil {  // first the question that is waiting
@@ -26,6 +26,25 @@ extension Controller {
         if session.state.isWorking, permissions.waiting.isEmpty { stepAside() }  // the middle is for what you say now
         (calledAt, hidesWork, stopsUntil) = (now, false, 0)
         act(flow.update(talk, isBusy: session.state.isWorking, isVoice: false, hasJob: job.isOpen, at: now) + flow.called(at: now))
+    }
+
+    static let shared = "Another app is using the microphone"
+    /// Long enough to read, and then out of the way of the other app: the pop-up itself leaves 2.5 s after it. An offer of an update comes again by itself.
+    func tellShared() {
+        if note != Self.shared { covered = popup.more == .update ? nil : note.map { ($0, popup.more, noteEnds) } }
+        let end = now + 2.5
+        tell(Self.shared, until: { [weak self] in self.map { $0.now > end || !$0.microphone.isShared } ?? true })
+    }
+
+    private func leaveShared() {
+        uncover()
+        if note == nil, !job.isOpen { popup.dismiss() }
+    }
+    /// What was there before, since nobody may have read it: a timer that rang, a result.
+    func uncover() {
+        note = nil
+        if let covered { (note, popup.more, noteEnds) = covered }
+        covered = nil
     }
 
     /// It heard words, and the call wrote none. Only after its name or the key: otherwise it may have been talk with somebody else.
@@ -49,7 +68,7 @@ extension Controller {
         if session.state.talk != .speaking, hasNewSound() { return log("like its name, but a sound had just begun") }
         log("name heard")
         if session.state.talk == .speaking, !flow.isSilent, -quietAt.timeIntervalSinceNow < 2 { return }
-        if askedAt != nil { return nameInQuestion() }  // yes and no need no name, anything else does
+        if askedAt != nil, !microphone.isShared { return nameInQuestion() }  // yes and no need no name, anything else does
         called()
     }
 
@@ -70,6 +89,7 @@ extension Controller {
 
     /// Leave me alone: ends the talking, the listening or the message, until you call again. Work goes on, and its result is still said.
     func dismiss() {
+        if note == Self.shared, popup.state == .note { return leaveShared() }
         endRing()
         if popup.state == .note, job.isOpen, session.state.talk != .speaking { return note = nil }  // only the note, the work is still there
         if let offer, note == offer.text { answerOffer(.later) }
@@ -77,7 +97,7 @@ extension Controller {
         if popup.state == .working || job.isOpen { hidesWork = true }
         if [.connecting, .off].contains(session.state.talk) { session.hangUp() }
         callsAgainUntil = 0
-        let isTelling = listener.isSpeaking && !listener.isAsking || relayed != nil && !(relayed!.isResult && relayed!.sentAt == nil && !relayed!.isShown)  // a result that you have neither seen nor heard still comes
+        let isTelling = listener.isSpeaking && !listener.isAsking || relayed != nil && !(relayed!.isResult && (microphone.isAway || relayed!.sentAt == nil && !relayed!.isShown))  // a result that you have neither seen nor heard still comes. While another app has the microphone, only putAway knows which one you mean
         if isTelling { listener.stop(); dropRelay() }
         // Whatever it still says about what came before. But not to hear a result would be as if the work had stopped.
         act(flow.dismiss(at: now, for: untold.isEmpty ? Flow.untilCalled : 0))
