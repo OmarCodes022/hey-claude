@@ -35,12 +35,12 @@ enum Access {
     }
 
     static var answerInTests: Bool?
-    private static func agrees(_ question: String, _ details: String) -> Bool {
+    private static func agrees(_ question: Phrase, _ details: Phrase) -> Bool {
         if let answerInTests { return answerInTests }  // nobody is there to click
         let alert = NSAlert()
-        (alert.messageText, alert.informativeText) = (question, details + " Work that is running now ends.")
-        alert.addButton(withTitle: "Turn On")
-        alert.addButton(withTitle: "Cancel")
+        (alert.messageText, alert.informativeText) = (question.text, shown("\(details) Work that is running now ends."))
+        alert.addButton(withTitle: shown("Turn On"))
+        alert.addButton(withTitle: shown("Cancel"))
         NSApp.activate()
         return alert.runModal() == .alertFirstButtonReturn
     }

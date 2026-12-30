@@ -7,8 +7,8 @@ struct Step {
     let kind: String
     /// The same for "If risky", which should ask as little as it can: the same program, the same tool, or any other file.
     let wide: String
-    let title: String  // a few words, to say
-    let detail: String  // everything, to read
+    let title: Phrase  // a few words, to say
+    let detail: Phrase  // everything, to read
     let isSerious: Bool  // asked every time, even the same again
     let isClickOnly: Bool  // Claude wants this one answered on its own screen
 
@@ -21,7 +21,7 @@ struct Step {
     private static let serious = #"\b(rm|rmdir|unlink|sudo|dd|mkfs\w*|erase\w*|rmtree|delete\w*|remove\w*|trash|destroy|pay|purchase|order|checkout|buy|transfer|force|reset|publish|deploy|push|terraform|merge|shred|truncate|kill\w*)\b"#
 
     /// One of this app itself.
-    init(title: String, detail: String) {
+    init(title: Phrase, detail: Phrase) {
         (kind, wide, self.title, self.detail, isSerious, isClickOnly) = ("own", "own", title, detail, true, false)
     }
 
@@ -32,7 +32,7 @@ struct Step {
         isClickOnly = Self.clickOnly.contains(parts.last!)
         if tool == "Bash" {
             let command = input["command"] as? String ?? ""
-            detail = command
+            detail = Phrase(said: command)
             if Permissions.isAboutOptions(command) { (kind, wide, title, isSerious) = ("own", "own", "change a setting of Hey Claude", true); return }
             let programs = Self.programs(in: command), isPlain = !command.contains { "&|;<>()$`\\\n".contains($0) }
             isSerious = Self.isSerious(command)
@@ -40,19 +40,19 @@ struct Step {
             wide = isPlain && programs.count == 1 ? "run \(programs[0])" : kind  // behind a sign of the shell, anything can follow
             // The one that matters is named, wherever it stands.
             let worst = programs.first(where: Self.isSerious) ?? programs.first ?? "shell"
-            title = "run a \(worst) command" + (programs.count > 1 ? " with \(programs.count - 1) other\(programs.count == 2 ? "" : "s")" : "")
-                + (isSerious && !Self.isSerious(worst) ? " that may be hard to undo" : "")
+            let others: Phrase = programs.count < 2 ? "" : programs.count == 2 ? " with 1 other" : " with \(programs.count - 1) others"
+            title = "run a \(worst) command\(others)\(isSerious && !Self.isSerious(worst) ? " that may be hard to undo" : "")"
         } else if let path = (input["file_path"] ?? input["notebook_path"]) as? String {
             let folder = (path as NSString).deletingLastPathComponent, isOwn = path.hasPrefix(Settings.folder.path)
             // Files that begin with a dot, or are in such a folder, decide what other programs do.
             isSerious = isOwn || (path as NSString).standardizingPath.contains("/.") || path.contains("/../") || path.contains("/Library/")
-            (kind, wide, title, detail) = ("files in \(folder)", "files", isOwn ? "change the files of Hey Claude itself" : "change \((path as NSString).lastPathComponent)", path)
+            (kind, wide, title, detail) = ("files in \(folder)", "files", isOwn ? "change the files of Hey Claude itself" : "change \((path as NSString).lastPathComponent)", Phrase(said: path))
         } else {
             let name = Self.words(parts.last!), place = parts.count == 3 ? parts[1].replacingOccurrences(of: "claude_ai_", with: "").replacingOccurrences(of: "_", with: " ") : ""
             let short = name.lowercased().hasPrefix(place.lowercased() + " ") ? String(name.dropFirst(place.count + 1)) : name
             isSerious = Self.isSerious(name) || (input["command"] ?? input["script"] ?? input["code"]).map { Self.isSerious("\($0)") } ?? false
             let onlyReads = !isSerious && short.lowercased().split(separator: " ").first.map { Self.reading.contains(String($0)) } ?? false
-            (kind, wide, title, detail) = (onlyReads ? tool : "\(tool) \(all)", tool, place.isEmpty ? "use \(short)" : "use \(place) to \(short)", "\(tool) \(all)")
+            (kind, wide, title, detail) = (onlyReads ? tool : "\(tool) \(all)", tool, place.isEmpty ? "use \(short)" : "use \(place) to \(short)", Phrase(said: "\(tool) \(all)"))
         }
     }
 
@@ -78,12 +78,12 @@ struct Step {
     }
 
     /// One question for all of them. It must not end in an answer, and not contain the name that calls Claude.
-    static func question(for steps: [Step]) -> String {
-        let titles = steps.map(\.title).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        guard titles.count > 2 else { return "I need to \(titles.joined(separator: " and ")). Is that fine?" }
+    static func question(for steps: [Step]) -> Phrase {
+        let titles = steps.map(\.title).reduce(into: [Phrase]()) { if !$0.contains($1) { $0.append($1) } }
+        guard titles.count > 2 else { return "I need to \(titles.joined(by: " and ")). Is that fine?" }
         // What is hard to undo is never hidden behind "more things".
         let first = titles.filter { title in steps.contains { $0.title == title && $0.isSerious } }, all = first + titles.filter { !first.contains($0) }
-        let named = max(2, min(4, first.count)), rest = all.count - named
-        return "I need to \(all[..<named].joined(separator: ", "))" + (rest > 0 ? ", and \(rest) more thing\(rest == 1 ? "" : "s")" : "") + ". Is that fine?"
+        let named = max(2, min(4, first.count)), rest = all.count - named, more: Phrase = rest == 0 ? "" : rest == 1 ? ", and 1 more thing" : ", and \(rest) more things"
+        return "I need to \(all[..<named].joined(by: ", "))\(more). Is that fine?"
     }
 }

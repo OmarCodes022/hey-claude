@@ -4,7 +4,7 @@ import Foundation
 /// once, whether you accept that it never asks, and whether you trust its folder.
 /// They are read there, so that you can answer them with a yes or no like all others. Any other list is still yours to click.
 struct ScreenQuestion: Equatable {
-    let title: String, detail: String
+    let title: Phrase, detail: Phrase
     private(set) var names: [String] = []  // of the apps
     private(set) var folder: String?  // that it wants to be trusted
     /// It warns of nothing but files in that folder. It can also name servers and settings, and then a person has to read it.
@@ -20,19 +20,20 @@ struct ScreenQuestion: Equatable {
             let apps = part.filter { $0.hasPrefix("\u{25C9} ") }.map { String($0.dropFirst(2)) }
             guard !apps.isEmpty, part.contains(where: { $0.hasPrefix("Allow for this session") || $0.hasPrefix("\(Self.mark) Allow for this session") }) else { return nil }
             names = apps.map { $0.replacingOccurrences(of: #" \([^()]*\)$"#, with: "", options: .regularExpression) }
-            self.title = "use " + (names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " + names.last! : names[0])
-            (detail, yes) = ((apps + part.filter { $0.hasPrefix("With full access") || $0.hasPrefix("This approval") }).joined(separator: "\n"), "Allow for this session")
+            let all: Phrase = names.count > 1 ? "\(names.dropLast().joined(separator: ", ")) and \(names.last!)" : Phrase(said: names[0])
+            self.title = "use \(all)"
+            (detail, yes) = (Phrase(said: (apps + part.filter { $0.hasPrefix("With full access") || $0.hasPrefix("This approval") }).joined(separator: "\n")), "Allow for this session")
         } else if title == "Take over the screen?", part.contains("Allow") || part.contains(Self.mark + " Allow") {
             (self.title, detail, yes) = ("take over the screen", "Then I use your mouse and keyboard until I am done", "Allow")
         } else if title.hasPrefix("WARNING:"), title.hasSuffix("Bypass Permissions mode"), part.contains(where: { $0.hasSuffix("Yes, I accept") }) {
             // In its own words, because you accept it and nobody else.
             let warning = part.dropFirst().prefix { !$0.hasPrefix("https:") && !$0.contains("No, exit") }.joined(separator: " ")
-            (self.title, detail, yes) = ("never ask you again. Claude Code warns that this can be dangerous, and that you take the responsibility", warning, "Yes, I accept")
+            (self.title, detail, yes) = ("never ask you again. Claude Code warns that this can be dangerous, and that you take the responsibility", Phrase(said: warning), "Yes, I accept")
         } else if title == "Trust this folder?", part.contains(where: { $0.hasSuffix("Yes, I trust this folder") }), let folder = part.first(where: { $0.hasPrefix("/") }) {
             self.folder = folder
             let rest = part.filter { $0 != title && $0 != folder && !$0.hasSuffix("No, exit") && !$0.hasSuffix("Yes, I trust this folder") }.joined(separator: " ")
             isPlainFolder = rest.range(of: #"^Files here can run code without asking\. Learn more: \S+( \S+)?$"#, options: .regularExpression) != nil
-            (self.title, detail, yes) = ("trust its folder", folder, "Yes, I trust this folder")
+            (self.title, detail, yes) = ("trust its folder", Phrase(said: folder), "Yes, I trust this folder")
         } else { return nil }
     }
 

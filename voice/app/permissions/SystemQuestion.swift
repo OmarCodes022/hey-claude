@@ -9,7 +9,7 @@ enum SystemQuestion {
     nonisolated(unsafe) static var pretended: Bool?  // in tests
     /// The window of your password app, which our own tool opens when Claude needs a login. Without that it is your own business.
     private static let logins = "com.apple.AutoFillPanelService"
-    static let needsFinger = "Your password app is open. Choose the login, and confirm it with your finger."
+    static let needsFinger: Phrase = "Your password app is open. Choose the login, and confirm it with your finger."
     static func isOpen(whileWorking: Bool = false) -> Bool {
         if let pretended { return pretended }
         return shows(askers) || whileWorking && shows([logins])
@@ -25,17 +25,17 @@ enum SystemQuestion {
 
     /// In words to say. macOS writes down what it asks, but only an administrator may read that.
     /// Nothing for a question about another app: whoever uses that sits in front of it.
-    static func words() async -> String? {
+    static func words() async -> Phrase? {
         if pretended == nil, !shows(askers), shows([logins]) { return needsFinger }
         let written = await Checks.shell(#"/usr/bin/log show --last 15s --style compact --predicate 'process == "tccd" AND (eventMessage CONTAINS "AUTHREQ_PROMPTING" OR eventMessage CONTAINS "Prompting for access to indirect object") OR process == "replayd" AND eventMessage CONTAINS "userAcknowledgementAlert" OR process == "tccd" AND eventMessage CONTAINS "AUTHREQ_SUBJECT"'"#, seconds: 5)
         let (what, app) = read(written)
         if what != nil, app != "Hey Claude" { return nil }
-        let question = what.map { "macOS asks if \(app ?? "an app") may \($0)." } ?? "macOS asks something."
-        return question + (hasVoiceControl ? " Say: click Allow, or: click Don\u{2019}t Allow." : " Only you can answer it, on the screen.")
+        let who = app.map { Phrase(said: $0) } ?? "an app", question: Phrase = what.map { "macOS asks if \(who) may \($0)." } ?? "macOS asks something."
+        return hasVoiceControl ? "\(question) Say: click \(mac: "Allow"), or: click \(mac: "Don\u{2019}t Allow")." : "\(question) Only you can answer it, on the screen."
     }
 
     /// The newest question in it.
-    static func read(_ written: String) -> (what: String?, app: String?) {
+    static func read(_ written: String) -> (what: Phrase?, app: String?) {
         // The question about the screen comes from another part of macOS, which first looks up for whom.
         let lines = written.split(separator: "\n")
         if let at = lines.lastIndex(where: { $0.contains("userAcknowledgementAlert") }), let pid = lines[at].range(of: #"replayd\[\d+"#, options: .regularExpression).map({ lines[at][$0].dropFirst(8) }),
@@ -55,7 +55,7 @@ enum SystemQuestion {
         return (known[service] ?? "do something new", id == Bundle.main.bundleIdentifier ? "Hey Claude" : id.contains("claude-code") ? "Claude Code" : app)
     }
 
-    private static let known = [
+    private static let known: [String: Phrase] = [
         "AddressBook": "see your contacts", "Calendar": "see your calendar", "Reminders": "see your reminders", "Photos": "see your photos",
         "MediaLibrary": "see your music", "Microphone": "use the microphone", "Camera": "use the camera", "SpeechRecognition": "use speech recognition",
         "AudioCapture": "listen to what other apps play", "ScreenCapture": "record the screen", "AppleEvents": "control another app",
