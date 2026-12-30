@@ -1,0 +1,15 @@
+/* What macOS shows in its own questions, in the language of the Mac. In the app itself, the French is in app/french. */
+NSMicrophoneUsageDescription = "Pour entendre quand vous dites « Claude », puis ce que vous demandez.";
+NSAudioCaptureUsageDescription = "Pour que « Claude » dans une vidéo ne l’appelle pas, pour vous entendre malgré la musique, et pour afficher ce que dit Claude.";
+NSCameraUsageDescription = "Pour que Claude puisse utiliser la caméra quand vous le demandez.";
+NSLocationUsageDescription = "Pour que Claude sache où vous êtes quand vous cherchez quelque chose à proximité.";
+NSLocationWhenInUseUsageDescription = "Pour que Claude sache où vous êtes quand vous cherchez quelque chose à proximité.";
+NSBluetoothAlwaysUsageDescription = "Pour que Claude puisse utiliser vos appareils Bluetooth quand vous le demandez.";
+NSLocalNetworkUsageDescription = "Pour que Claude puisse utiliser les appareils de votre réseau, comme des enceintes ou des lampes, quand vous le demandez.";
+NSAppleMusicUsageDescription = "Pour que Claude puisse utiliser votre bibliothèque musicale quand vous le demandez.";
+NSAppleEventsUsageDescription = "Pour que Claude puisse contrôler vos apps quand vous le demandez.";
+NSContactsUsageDescription = "Pour que Claude puisse trouver des personnes quand vous le demandez.";
+NSCalendarsFullAccessUsageDescription = "Pour que Claude puisse lire et modifier votre calendrier quand vous le demandez.";
+NSRemindersFullAccessUsageDescription = "Pour que Claude puisse lire et modifier vos rappels quand vous le demandez.";
+NSPhotoLibraryUsageDescription = "Pour que Claude puisse trouver et ajouter des photos quand vous le demandez.";
+NSSpeechRecognitionUsageDescription = "Pour comprendre votre oui ou votre non, et pour afficher les mots pendant que Claude parle. Tout reste sur votre Mac.";
