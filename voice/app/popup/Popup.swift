@@ -29,6 +29,8 @@ final class Popup: ObservableObject {
     @Published var more: Button?  // what helps with this note
     private(set) var changedAt = Date.now.timeIntervalSinceReferenceDate  // to the state it is in
     fileprivate var frame = CGRect.zero
+    /// Where it is on the screen, for the small sign that steps aside. Nothing while it is hidden.
+    var place: CGRect? { state == .hidden ? nil : panel.place(of: frame) }
     private var hiding: Task<Void, Never>?
     @Published var isAtTop = false { didSet { if isAtTop != oldValue { move() } } }
     var screen: String? { didSet { if screen != oldValue { move() } } }  // its name, or the one with the mouse
@@ -80,6 +82,24 @@ final class Popup: ObservableObject {
         }
     }
 
+    /// Without a sound or a trace: a flight goes on from here, and the next one opens anew.
+    func vanish() {
+        hiding?.cancel()
+        hiding = nil
+        hover.leave()
+        isExpanded = false
+        panel.orderOut(nil)
+        (state, text) = (.hidden, "")
+    }
+
+    /// What it says, for the flight.
+    var line: String { state == .working ? doing.isEmpty ? "Working" : doing : text }
+    /// Where a bubble opens, as a closed one.
+    var spot: CGRect? {
+        guard let area = Panel.screen(screen)?.visibleFrame else { return nil }
+        return CGRect(x: area.midX - 28, y: isAtTop ? area.maxY - 80 : area.minY + 24, width: 56, height: 56)
+    }
+
     /// Not at once, so that you can finish reading, and never while the mouse is on it.
     private func hide() {
         guard hiding == nil, state != .hidden else { return }
@@ -128,10 +148,11 @@ private final class Panel: NSPanel {
         isVisible ? CGRect(x: frame.minX + pill.minX, y: frame.maxY - pill.maxY, width: pill.width, height: pill.height) : nil
     }
 
+    static func screen(_ name: String?) -> NSScreen? { NSScreen.screens.first { $0.localizedName == name } ?? NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main }
+
     /// Just above the Dock, or just below the menu bar.
     func present(atTop: Bool, on name: String?) {
-        let screen = NSScreen.screens.first { $0.localizedName == name } ?? NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
-        guard let area = screen?.visibleFrame else { return }
+        guard let area = Self.screen(name)?.visibleFrame else { return }
         setFrameOrigin(NSPoint(x: area.midX - frame.width / 2, y: atTop ? area.maxY - frame.height : area.minY))
         orderFrontRegardless()
     }

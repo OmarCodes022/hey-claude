@@ -100,6 +100,8 @@ final class Settings {
     /// Apps you have allowed before. The next time one of them is needed, it asks for all of them at once, so that one yes lasts for the day.
     var apps: [String] { (values["apps"] as? [Any] ?? []).compactMap { $0 as? String } }
     func allowed(_ names: [String]) { set("apps", Array((names + apps.filter { !names.contains($0) }).prefix(12))) }
+    /// Where the small sign for long work was dragged to, in the words of `Edge`.
+    var signPlace: String? { text("sign_place") }
     var isPopupAtTop: Bool { flag("popup_at_top") ?? false }
     /// The name of a screen. Without it, the one with the mouse.
     var popupScreen: String? { text("popup_screen").flatMap { $0 == "mouse" ? nil : $0 } }
@@ -198,5 +200,5 @@ final class Settings {
     private func text(_ key: String) -> String? { values[key] as? String }
     private func flag(_ key: String) -> Bool? { values[key] as? Bool }
     /// Without the paths and the conversation, for a report.
-    var harmless: [String: Any] { values.filter { !["claude", "folder", "made_folder", "session", "popup_screen"].contains($0.key) } }
+    var harmless: [String: Any] { values.filter { !["claude", "folder", "made_folder", "session", "popup_screen", "sign_place"].contains($0.key) } }
 }
