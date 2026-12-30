@@ -68,18 +68,19 @@ final class Controller: NSObject, NSApplicationDelegate {
     var stoppedAt = 0.0
     var stoppedUntil = 0.0
     var hidesWork = false
+    var isHeldBack = false, heardYouAt = -Double.infinity  // you say something, so nothing is sent
     var stopsUntil = 0.0
 
     // Results
     var reportedAt = 0.0
     var untold = ""
     var dismissedAt = 0.0
-    var wasSilent = false  // when it began to talk the last time
+    var wasSilent = false, cameFirst = false  // when it began to talk the last time; and only because you had just called
     var isLate = false  // the call started after the work did, and knows nothing of it
     var wasOff = true
     var relayed: Relay?, callsForRelayAt: Double?, laterRelays: [Relay] = []  // what Claude has to tell you for the app
     var noteAtWork = false  // the session only answers such a note, so what it writes is no result
-    var relaySpeech = -1.0, needsOwnVoice = false
+    var relaySpeech = -1.0, toldRelay: Relay?, oddSince: Double?, needsOwnVoice = false
     var offer: (version: String, text: String, at: Double, seen: Double)?  // of an update, while it is on the screen
     var doneWords: (String, at: Double)?, heardHimAt = -Double.infinity, saidMoreAt = -Double.infinity, lookedAt = 0.0  // of simple wishes
     var isLocked = false, lockedOutAt: Double?
@@ -105,6 +106,22 @@ final class Controller: NSObject, NSApplicationDelegate {
     var hasSpoken = false  // about the question that waits now
     var restartsSoon = false, startsFresh = false, pausesSoon: Pause?  // what Claude changed itself
     var laterSince: Double?, laterEndedAt = 0.0, laterText: String?  // work that ended by itself, and what came of it
+    var endedInNote = false  // work behind ended while he was at a note of the app
+    var laterTexts: [String] = [], laterWaits = false, laterSaid = ""  // of those before it; he was just telling something else, or it was your turn; what you heard him say meanwhile
+    var behind = Behind() { didSet { if behind.jobs != oldValue.jobs { behind.keep() } } }
+    let sign = Signs()
+    var endedJobAt = -Double.infinity, askedWhatAt = -Double.infinity  // one behind has ended; the app has asked what came of it
+    var held: Double?, heldLine: (text: String, at: Double)?, heardLines: [(text: String, at: Double)] = []  // see Controller+Held; what you have heard him say
+    var stopSaidAt = -Double.infinity  // for a job behind
+    var trim = Trim()  // of what he says to a result
+    var workBeganAt = -Double.infinity
+    var aside: (title: String, since: Date, request: Int)?, looks = (request: -1, count: 0)  // what he does in front has gone to the edge; how often he was asked about it, see Controller+Outlook
+    var titles: [Int: String] = [:], before = "", stepName = ""  // what Claude calls each request; the one before this; what he calls his first step
+    var landsAt = 0.0  // a small bubble is on its way to the middle
+    var requests = 0, joined = false, waiting: String?  // how many there were; he is at more than one in the same turn; the one that he has not got yet
+    var rangAt = -Double.infinity, tookBack = false  // what he writes next can be that it was too late
+    var stoppedAllAt = -Double.infinity, tookBackAt = -Double.infinity, endedAt: [String: Double] = [:], stoppedIds: Set<String> = [], askedTwice: Set<String> = []  // you ended all; jobs behind that he was asked to end; what he has ended
+    var request = ""  // what runs beside, and your newest words that he works on
     var systemAsks = false, systemNote: String?, remindsAt: Double?  // a window of macOS itself
 
     // Surroundings
@@ -155,19 +172,29 @@ final class Controller: NSObject, NSApplicationDelegate {
         permissions.onPrompt = { [weak self] in await self?.prompted($0) }
         permissions.isLocked = { [weak self] in self?.isShutOut ?? false }
         permissions.onLocked = { [weak self] in self?.lockedOutAt = self?.now; self?.log("the Mac is locked, so nobody can say yes") }
-        permissions.isWide = { [weak self] in self?.settings.permissions != "manual" }
+        permissions.isWide = { [weak self] in self?.settings.permissions != "manual" && self?.behind.jobs.isEmpty != false }
+        permissions.hasOthers = { [weak self] in self?.behind.jobs.isEmpty == false }
         permissions.onOption = { [weak self] words, answer in self?.option(words, answer: answer) }
         popup.press = { [weak self] in self?.press($0) }
+        sign.bubble = { [weak self] in self.flatMap { app in app.popup.place.map { ($0, app.popup.line) } } }
+        sign.middle = { [weak self] in self?.popup.spot }
+        sign.stop = { [weak self] id in self?.stopBehind(id) }
+        sign.placed = { [weak self] in self?.settings.set("sign_place", $0) }
         popup.talk = { [weak self] in self?.log("clicked"); self?.called() }
         session.onSaid = { [weak self] byClaude, text in MainActor.assumeIsolated { self?.heard(byClaude, text) } }
         session.onReport = { [weak self] text in MainActor.assumeIsolated { self?.wrote(text) } }
         session.onLimit = { [weak self] in self?.reachedLimit($0) ?? false }
         session.onLater = { [weak self] in self?.endsLater() }
+        session.onBegan = { [weak self] in self?.wentBehind($0, $1) }
+        session.onEnded = { [weak self] in self?.endedBehind($0, $1) }
+        session.onStep = { [weak self] in if self?.stepName.isEmpty == true { self?.stepName = $0 } }
         session.onDoing = { [weak self] in if self?.popup.doing != $0 { self?.popup.doing = $0 } }
         session.onEcho = { [weak self] in self?.gotEcho() }
         session.onOwnTurn = { [weak self] in self?.noteAtWork = true }
         session.onJob = { [weak self] text in MainActor.assumeIsolated { self?.gotJob(text) } }
-        session.onTurn = { [weak self] in MainActor.assumeIsolated { self?.hasTurned = true } }
+        session.onTurn = { [weak self] in MainActor.assumeIsolated { self?.hasTurned = true; self?.joined = false; self?.waiting = nil } }
+        session.onJoined = { [weak self] in if self?.job.isOpen == true { self?.joined = true } }
+        session.onWaits = { [weak self] in self?.gotNext($0) }
         session.onCut = { [weak self] in MainActor.assumeIsolated { self?.wasCut() } }
         session.onProblem = { [weak self] text in MainActor.assumeIsolated { self?.tell(text, more: .show) } }
         microphone.onCall = { [weak self] in MainActor.assumeIsolated { self?.nameHeard() } }
@@ -177,7 +204,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         microphone.onSound = { [weak self] sound, likeness in DispatchQueue.main.async { MainActor.assumeIsolated { self?.listener.hear(sound, likeness); self?.overheard.hear(sound) } } }
         overheard.onLost = { [weak self] in self?.gotLost($0) }
         microphone.voice = callSound
-        callSound.onSound = { [weak self] sound in DispatchQueue.main.async { MainActor.assumeIsolated { self?.captions.hear(sound) } } }
+        callSound.onSound = { [weak self] sound in DispatchQueue.main.async { MainActor.assumeIsolated { self?.captions.hear(sound); self?.trimSound(sound) } } }
         listener.onWords = { [weak self] in self?.answered(inWords: $0, isNo: $1) }
         listener.onPlayed = { [weak self] in self?.log("not from you: \($0)") }
         menuBar.openSettings = { [weak self] in self?.appWindow.showSettings() }
@@ -189,6 +216,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         hasBegun = true
         settings.news = settings.news ?? alarms.news
         session.start()
+        tellLost()
         menuBar.isPaused = false
         menuBar.switches = [pauseSwitch, Login.toggle { [weak self] in self?.tell($0) }] + Access.switches(settings) { [weak self] in self?.accessChanged() }
         useSettings()
@@ -213,6 +241,8 @@ final class Controller: NSObject, NSApplicationDelegate {
             controller.checkPower()
             controller.checkSystemQuestion()
             controller.checkAlarms()
+            controller.checkBehind()
+            controller.checkOutlook()
         }
         Task {
             if await !microphone.start() { tell("Turn on the microphone for Hey Claude in System Settings") }
@@ -279,15 +309,17 @@ final class Controller: NSObject, NSApplicationDelegate {
         // Never two voices. And not one while you hold the key: the call takes each pause for the end, and one would hear how it begins to answer.
         // Being silent for good costs nothing while nothing can come: then the tap rests, and is back as soon as he thinks or works.
         let canRest = flow.isSilentUntilCalled && state.talk == .listening && !state.isWorking && now - max(dismissedAt, laterEndedAt) > 15
-        silencer.isOn = (flow.isSilent && !canRest || flow.isHeld || listener.isSpeaking) && state.talk != .off
+        silencer.isOn = (flow.isSilent && !canRest || flow.isHeld || listener.isSpeaking || trim.isMuted) && state.talk != .off
         microphone.isTalkedOver = state.talk == .speaking && !silencer.isOn
-        if startedTalking == tickedAt { wasSilent = flow.isSilent || flow.isHeld }
+        if startedTalking == tickedAt { (wasSilent, cameFirst) = (flow.isSilent || flow.isHeld, flow.isSilent && flow.cameFirst) }
         checkPermission(state)
         checkStopping(state)
         keepEars()
-        if wasBusy, !isAtWork { workEnded() }
+        if wasBusy, !isAtWork { workEnded() } else if !wasBusy, isAtWork { workBeganAt = now }
         if wasOff, state.talk != .off { isLate = isAtWork } else if !wasBusy, isAtWork { isLate = false }
         (wasBusy, wasOff) = (isAtWork, state.talk == .off)
+        if trim.isOn, relayed == nil, held == nil, state.talk != .speaking, now - talkedAt > 1.5 { trim.over() }
+        checkHeld(state)
         checkUntold(state)
         checkLater(state)
         checkUnheard(state)
@@ -333,7 +365,14 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func hears(_ isOn: Bool) { if popup.hears != isOn { popup.hears = isOn } }
 
     private func obey(_ command: Command) {
-        if command == .stop { stopEverything() } else { dismiss() }
+        switch command {
+        case .stop: stop(isSpoken: true)
+        case .stopAll: stopEverything(all: true)
+        case .takeBack: takeBack()
+        case .dismiss:
+            dismiss()
+            session.hangUp()  // the voice of the call has heard it too. It says so at length, and then hears nothing for nine minutes, not even its name
+        }
     }
 
     func heard(_ byClaude: Bool, _ text: String) {
@@ -360,7 +399,11 @@ final class Controller: NSObject, NSApplicationDelegate {
             echoes.count += 1
             return act(flow.dismiss(at: now, for: 4))  // better quiet than in a loop
         }
-        if !flow.isHushed { (said, saidAt) = (text, .now) }  // else nobody hears it, so nobody reads it
+        if held != nil { heldLine = (text, now) } else if Self.isOdd(text) { silenceOdd() }
+        if !flow.isSilent { heardLines = heardLines.suffix(9) + [(text, now)] }
+        if laterWaits, !flow.isHushed { laterSaid += " " + text }
+        let shown = trim.take(text) ?? text
+        if !flow.isHushed { (said, saidAt) = (shown, .now) }  // else nobody hears it, so nobody reads it
         if !flow.isHushed, flow.isHeld || unheard.since == startedTalking { unheard.words = text }
         flow.said(text)
     }
