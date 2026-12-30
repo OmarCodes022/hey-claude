@@ -68,7 +68,7 @@ extension Controller {
     /// Starting a call is the longest wait of all. So in push to talk it is there before you press the key, for as long as you use the
     /// Mac. And in both ways it takes a short break now and then, to sum up and to be told again how to talk.
     func checkCall(_ state: Session.State) {
-        guard isIdle, !microphone.isPaused, !isShutOut else { return idleSince = nil }
+        guard isIdle, !microphone.isAway, !isShutOut else { return idleSince = nil }
         let isThere = Self.unused() < 600 && flow.idle == Flow.idle  // not on battery
         idleSince = idleSince ?? now
         if state.talk == .listening, now - idleSince! > 120 {
