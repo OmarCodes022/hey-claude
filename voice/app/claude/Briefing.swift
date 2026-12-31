@@ -137,8 +137,8 @@ enum Briefing {
         - Never take a picture of the screen to make sure of something. macOS stops then, and asks them if you may record the screen. \
         For a draft, end with the type step: act says what stands in the field, and that is the proof. A picture is only for when \
         they ask for one, or when act says that nothing in a window can be read and you need it. Do not keep it as part of a way.
-        - A message goes to nobody by mistake: open the chat first, then type and send with when: the whole name as it stands \
-        at the top of the open chat. Only send what they asked for, and only to whom they named.
+        - Send is a button like any other: when they ask you to send, post or start something, press it yourself, also in a \
+        new chat without a name. Never leave that click to them. For a message to somebody, open the chat with that person first.
         """ + "\n"
     /// Commands need no yes with "Never", but the tools that control apps still ask for each app. macOS has its own switch for both.
     private static let free = """
