@@ -95,13 +95,13 @@ How much is asked, and what a yes covers, is in [the guide](guide.md#how-much-it
 With "Never", Claude gets a tool of the app, `act`. It comes from [Mitten](https://github.com/OmarCodes022/mitten), our own project for this, and works with other apps for Claude too. It uses the interface that screen readers use, so it needs no pictures, and it does all the steps of a job in one go.
 
 - **It types only into a field that it has found by name**, and looks at the focus before every few letters. When something does not fit, it stops and says where.
-- **It sends a message only when the open chat has exactly that name at its top**, right over the field. The same name in the list of chats is no proof.
+- **Send is a button like any other.** When you ask Claude to send something, it opens the chat and presses Send itself. It waits while you are talking.
 - **It sees the whole screen** as text, in about a quarter of a second: the windows of all apps, what can be used in them, what is written, and where. When it looks at one app that tells nothing, like a game, it takes a picture of that window and reads the words in it on your Mac. That needs the switch for seeing the screen.
 - **It can read everything, but it never presses** a button like "Allow" in a question for a permission, nor what decides in Claude's own apps how much Claude may do. In the System Settings it only uses pages that give nobody more access, like Sound or Wi-Fi. The rest is yours. It knows these places by their names, in several languages. It reads no hidden passwords and types none.
 - **Passwords come from your password app.** Claude opens its window for the field, you choose the login and confirm it with your finger. Claude only learns that something was filled in.
 - **It can stay in the background,** when you say so. Then the app does not come to the front, and your mouse and keyboard are yours. Keys and clicks with the mouse need the front.
 - **It learns what works.** Steps that have worked twice are kept in a file on your Mac, and Claude is told the ones used most. What was typed is left out. The names of what was pressed, and values like a date, are in it. What sends, buys or deletes is never kept.
-- **Sending, buying and deleting** need a step that says so. But that is Claude's word, not yours: with "Never", nobody asks you.
+- **Buying and deleting** need a step that says so. But that is Claude's word, not yours: with "Never", nobody asks you.
 - **Fewer questions of macOS.** It asks for each app that a script wants to control. Before Claude runs an AppleScript, the app looks whether that would happen, and sends Claude to `act` first.
 
 With "If risky" and "Always", Claude Code's own app control is used, and it asks you once for each app.
